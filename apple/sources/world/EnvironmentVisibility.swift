@@ -25,6 +25,10 @@ struct EnvironmentVisibility {
     return insideBuilding && level == .ground && candidate == .upper
   }
 
+  func hidesStair(_ stair: DungeonLayout.Stair) -> Bool {
+    level != stair.from && level != stair.to
+  }
+
   /// A projection-correct segment ends at each protected point. Orthographic rays have separate
   /// origins, so using a perspective line from the camera eye would miss edge-of-screen blockers.
   static func obstructs(

@@ -20,7 +20,8 @@ Swift 6 language mode, RealityKit rendering, SwiftUI interface and Swift Testing
 | CameraRig / WorldCamera / CameraProjection | Fixed diagonal orientation, smooth hero/pair framing and shared projection / camera entity | Consumes focus state; no combat or input authority |
 | MannequinLibrary / Mannequin | Checked Blender body poses and matching 17-joint hierarchy with plain rigid limb proxies | Animation consumes accepted phases/displacement; cannot schedule damage |
 | AttackWarningGeometry | Conservative subdivided warning triangles, floor-union coverage and origin-hull clearance | Pure geometry; cannot schedule contact or move actors |
-| DuelStage | Shared dungeon terrain, separate weapons, resolved mannequin poses, cached reachable wind-up warnings and three sound effects | Consumes state/events; cannot award damage |
+| EnvironmentVisibility / EnvironmentPresentation | Building/floor membership, projection-aware visual cutaways, grouped terrain, bounded fades | Visual state only; cannot change collision, actors or damage |
+| DuelStage | Environment delegation, separate weapons, resolved mannequin poses, cached reachable wind-up warnings and three sound effects | Consumes state/events; cannot award damage |
 | PlaytestRunner | DEBUG-only command routes and evidence | Uses ordinary input; cannot inject health, attacks or outcomes |
 
 ## Swift conventions

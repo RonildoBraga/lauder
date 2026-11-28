@@ -120,7 +120,7 @@
       case .defence: 3
       case .recovery: 4
       case .focus: 5
-      case .sprint: 4
+      case .sprint: 5
       }
     }
 
@@ -455,7 +455,7 @@
         mark("faster sprint spends stamina")
         advance()
       case 2:
-        if world.run.hero.stamina > 0.001 {
+        if world.run.hero.stamina > 0 {
           let x = world.run.hero.position.x
           if x < -18 { retreating = true }
           if x > 6 { retreating = false }
@@ -463,7 +463,21 @@
         }
         completed = 3
         movementStart = world.run.hero.position
-        mark("sprint exhaustion returns to ordinary travel")
+        mark("sprint exhausts actual stamina")
+        advance()
+      case 3:
+        if stageSeconds < 0.5 {
+          return .init(stick: stick(towards: [-1, 0]), keyboardSprint: true)
+        }
+        let distance = simd_distance(movementStart, world.run.hero.position)
+        guard !world.simulation.isSprinting, distance > 0.8,
+          distance < DuelSimulation.movementSpeed * stageSeconds * 1.1
+        else {
+          fail("Held sprint after exhaustion did not remain ordinary travel", world: world)
+          return .init()
+        }
+        completed = 4
+        mark("held exhausted sprint stays at ordinary speed")
         advance()
       default:
         if stageSeconds < 0.7 { return .init() }
@@ -473,7 +487,7 @@
           fail("Released sprint did not recover safely outdoors", world: world)
           return .init()
         }
-        completed = 4
+        completed = 5
         mark("released sprint recovers")
         finish(world)
       }

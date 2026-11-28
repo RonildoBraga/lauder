@@ -9,6 +9,7 @@ final class EnvironmentPresentation {
   private let roof = Entity()
   private var floorGroups: [DungeonLayout.Level: Entity] = [:]
   private var wallGroups: [DungeonLayout.Level: Entity] = [:]
+  private var stairGroups: [Int: Entity] = [:]
   private var roofBounds: [(minimum: SIMD3<Float>, maximum: SIMD3<Float>)] = []
   private var wallTops: [(entity: Entity, minimum: SIMD3<Float>, maximum: SIMD3<Float>)] = []
   private var appearances: [ObjectIdentifier: Appearance] = [:]
@@ -138,6 +139,11 @@ final class EnvironmentPresentation {
         group, hidden: visibility.hidesStorey(level) || (hidesUpperFromOutside && level == .upper),
         deltaTime: deltaTime)
     }
+    for stair in DungeonLayout.stairs {
+      if let group = stairGroups[stair.id] {
+        apply(group, hidden: visibility.hidesStair(stair), deltaTime: deltaTime)
+      }
+    }
     cutWallCount = 0
     for wall in wallTops {
       let nearest = simd_clamp(
@@ -195,6 +201,10 @@ final class EnvironmentPresentation {
 
   private func buildStairs() {
     for stair in DungeonLayout.stairs {
+      let group = Entity()
+      group.name = "environment.stair-group.\(stair.id)"
+      stairGroups[stair.id] = group
+      root.addChild(group)
       let from = DungeonLayout.level(stair.from).elevation
       let to = DungeonLayout.level(stair.to).elevation
       let horizontal = stair.end - stair.start
@@ -208,7 +218,7 @@ final class EnvironmentPresentation {
       ramp.name = "environment.stairs.\(stair.id)"
       let direction = SIMD3<Float>(horizontal.x, slope, horizontal.y)
       ramp.orientation = simd_quatf(from: [0, 0, 1], to: simd_normalize(direction))
-      root.addChild(ramp)
+      group.addChild(ramp)
       // Thin crossbars are painted treads over the continuous traversal ramp.
       for index in 0...12 {
         let t = Float(index) / 12
@@ -218,7 +228,7 @@ final class EnvironmentPresentation {
           position: [point.x, from + slope * t + 0.012, point.y],
           color: UIColor(red: 0.62, green: 0.56, blue: 0.42, alpha: 1))
         tread.name = "environment.tread.\(stair.id).\(index)"
-        root.addChild(tread)
+        group.addChild(tread)
       }
     }
   }

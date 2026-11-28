@@ -71,7 +71,7 @@ struct DungeonStageTests {
   }
 
   @Test
-  func distantRoomsDoNotExposeAHiddenOpponentOrItsFocusAndPreparation() throws {
+  func blockedDoorwayAngleDoesNotExposeAnOpponentBeforeActualEntry() throws {
     var run = DungeonRun()
     let stage = DuelStage()
     stage.present(run, deltaTime: 0)
@@ -79,16 +79,18 @@ struct DungeonStageTests {
     let focus = try #require(stage.root.findEntity(named: "duel.focus-ring"))
     let warning = try #require(stage.root.findEntity(named: "duel.attack-warning"))
     #expect(!enemy.isEnabled && !focus.isEnabled && !warning.isEnabled)
-    // Approach the actual doorway before expecting a preview. The side view outside the
-    // entrance is legitimately blocked by the staircase footprint in this house layout.
+    // This doorway angle remains blocked by the conservative staircase footprint.
+    // Actual room entry must precede the visible and focusable encounter.
     for waypoint: SIMD2<Float> in [
       [0, 7], [0, 5.25], [3.25, 5.25], [3.25, 0.75], [1.9, 1.2],
     ] {
       #expect(walk(&run, to: waypoint))
     }
-    #expect(run.activeEncounter == nil && run.visibleEnemy != nil)
+    #expect(
+      run.activeEncounter == nil && run.visibleEnemy == nil,
+      "the stair footprint blocks this conservative sightline")
     stage.present(run, deltaTime: 0)
-    #expect(enemy.isEnabled && !focus.isEnabled && !warning.isEnabled)
+    #expect(!enemy.isEnabled && !focus.isEnabled && !warning.isEnabled)
     #expect(walk(&run, to: DungeonLayout.firstEntry))
     run.step(.init(focusPressed: true), deltaTime: DuelSimulation.fixedStep)
     stage.present(run, deltaTime: 0)

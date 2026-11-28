@@ -26,6 +26,44 @@ struct EnvironmentVisibilityTests {
     #expect(fade.opacity == 1)
   }
 
+  @Test func onlyStairsConnectedToTheVisibleFloorRemainVisible() {
+    var state = EnvironmentVisibility()
+    for level in DungeonLayout.Level.allCases {
+      state.update(position: [-14, -4], level: level)
+      for stair in DungeonLayout.stairs {
+        #expect(state.hidesStair(stair) == (level != stair.from && level != stair.to))
+      }
+    }
+  }
+
+  #if DEBUG
+    @Test func actualCellarCutawayHidesTheUpstairsRampAndRestoresItOnRestart() throws {
+      let world = GameWorld()
+      let runner = try #require(PlaytestRunner(scenario: "outdoor-journey"))
+      for _ in 0..<(60 * 150) {
+        let input = runner.input(world: world)
+        world.update(raw: input, deltaTime: 1 / 60)
+        runner.record(world: world, deltaTime: 1 / 60, milliseconds: 0)
+        if world.run.currentLevel == .cellar && !world.run.isOnStairs { break }
+        if runner.isFinished { break }
+      }
+      try #require(world.run.currentLevel == .cellar && !world.run.isOnStairs)
+      for _ in 0..<20 { world.update(raw: .init(), deltaTime: 1 / 60) }
+      let upstairs = try #require(world.root.findEntity(named: "environment.stair-group.0"))
+      let cellar = try #require(world.root.findEntity(named: "environment.stair-group.1"))
+      let upstairsRamp = try #require(upstairs.findEntity(named: "environment.stairs.0"))
+      let upstairsTread = try #require(upstairs.findEntity(named: "environment.tread.0.6"))
+      #expect(!upstairs.isEnabledInHierarchy)
+      #expect(!upstairsRamp.isEnabledInHierarchy && !upstairsTread.isEnabledInHierarchy)
+      #expect(cellar.isEnabledInHierarchy)
+      let hero = try #require(world.root.findEntity(named: "duel.hero"))
+      #expect(hero.isEnabledInHierarchy && abs(hero.position.y + 3) < 0.0001)
+      world.restart()
+      #expect(upstairs.isEnabledInHierarchy && cellar.isEnabledInHierarchy)
+      #expect(world.run.currentLevel == .ground && world.run.heroElevation == 0)
+    }
+  #endif
+
   @Test func floorsAreSelectedByBuildingContextNotGlobalHeight() {
     var state = EnvironmentVisibility()
     state.update(position: DungeonLayout.heroSpawn, level: .ground)
