@@ -86,13 +86,65 @@ struct DungeonStageTests {
     #expect(!enemy.isEnabled && !focus.isEnabled && !warning.isEnabled)
   }
 
-  @Test(arguments: [DuelAction.Kind.sweep, .thrust])
-  func aSupplementaryEnvelopeIsOmittedWhenSceneryWouldMakeItMisleading(kind: DuelAction.Kind) {
+  @Test
+  func dungeonWindupCachesItsReachableCueWithoutChangingTheCommittedAttack() throws {
+    var run = DungeonRun()
     let stage = DuelStage()
-    let action = DuelAction(kind: kind, direction: [1, 0])
-    #expect(stage.preparationHasClearance(action: action, origin: [-2, -1.5], shortcutOpen: false))
-    #expect(!stage.preparationHasClearance(action: action, origin: [1.2, -2], shortcutOpen: false))
-    #expect(!stage.preparationHasClearance(action: action, origin: [20, 20], shortcutOpen: true))
+    for waypoint: SIMD2<Float> in [[0, 7], [0, 5.25], [3.25, 5.25], [3.25, 0.75], [0, 1.2]] {
+      #expect(walk(&run, to: waypoint))
+    }
+    for _ in 0..<900 {
+      if run.enemy?.action?.phase == .windup { break }
+      run.step(.init(guardHeld: true), deltaTime: DuelSimulation.fixedStep)
+    }
+    let enemy = try #require(run.enemy)
+    let action = try #require(enemy.action)
+    #expect(action.phase == .windup && action.kind == .sweep)
+    stage.present(run, deltaTime: 0)
+    let warning = try #require(stage.root.findEntity(named: "duel.attack-warning"))
+    let clipped = try #require(warning.findEntity(named: "duel.attack-warning.reachable"))
+    let fill = try #require(clipped.children.first as? ModelEntity)
+    let mesh = try #require(fill.model?.mesh)
+    let part = try #require(mesh.contents.models.first?.parts.first)
+    #expect(warning.isEnabled && clipped.isEnabled)
+    #expect(stage.visibleWarningKinds == ["sweep"] && stage.warningTriangleCount > 0)
+    let indices = try #require(part.triangleIndices?.elements)
+    let positions = part.positions.elements
+    #expect(indices.count == stage.warningTriangleCount * 3, "RealityKit may deduplicate vertices")
+    let obstacles = DungeonLayout.obstacles(shortcutOpen: run.shortcutOpen)
+    for index in stride(from: 0, to: indices.count, by: 3) {
+      let points = (index..<(index + 3)).map { positions[Int(indices[$0])] }
+      let triangle = AttackWarningGeometry.Triangle(
+        a: [points[0].x, points[0].z], b: [points[1].x, points[1].z],
+        c: [points[2].x, points[2].z])
+      #expect(
+        AttackWarningGeometry.isReachable(
+          triangle, from: enemy.position, floors: DungeonLayout.floors, obstacles: obstacles,
+          radius: DuelArena.radius),
+        "the actual indexed render geometry retains its interior certificate")
+    }
+    #expect(warning.position == [0, 0.004, 0] && warning.orientation == simd_quatf())
+    let generation = stage.warningGenerationCount
+    let hero = run.hero
+    for _ in 0..<30 { stage.present(run, deltaTime: 0) }
+    #expect(stage.warningGenerationCount == generation)
+    #expect(
+      fill.model?.mesh === mesh, "a frozen accepted wind-up does not rebuild the mesh each frame")
+    #expect(
+      run.enemy?.action == action && run.hero == hero, "presentation never changes combat rules")
+    stage.stopFeedback()
+    #expect(
+      !warning.isEnabled && stage.visibleWarningKinds.isEmpty && stage.warningTriangleCount == 0)
+    stage.present(run, deltaTime: 0)
+    #expect(warning.isEnabled && stage.warningGenerationCount == generation + 1)
+    for _ in 0..<180 {
+      if run.enemy?.action?.phase != .windup { break }
+      run.step(.init(guardHeld: true), deltaTime: DuelSimulation.fixedStep)
+    }
+    stage.present(run, deltaTime: 0)
+    #expect(run.enemy?.action?.phase == .active)
+    #expect(
+      !warning.isEnabled && stage.visibleWarningKinds.isEmpty && stage.warningTriangleCount == 0)
   }
 
   @Test

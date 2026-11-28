@@ -62,6 +62,8 @@
       let cameraProjection: String
       let orthographicHeight: Float?
       let warningsShown: [String]
+      let windupsObserved: Int
+      let windupsWarned: Int
       let encountersCleared: [Int]
       let shortcutOpen: Bool
       let healingUsed: Bool
@@ -86,6 +88,11 @@
     private var retreating = false
     private var seenThreats: Set<String> = []
     private var seenWarnings: Set<String> = []
+    private var previousEnemyAction: DuelAction?
+    private var previousEncounter: Int?
+    private var windupsObserved = 0
+    private var windupsWarned = 0
+    private var currentWindupWarned = false
     private var folder: URL?
     private var orientation = "unknown"
 
@@ -113,7 +120,7 @@
           do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try
-              "seconds,heroX,heroZ,enemyX,enemyZ,heroHealth,enemyHealth,stamina,mode,focused,heroYaw,encounter,cleared,shortcut,healing\n"
+              "seconds,heroX,heroZ,enemyX,enemyZ,heroHealth,enemyHealth,stamina,mode,focused,heroYaw,encounter,cleared,shortcut,healing,enemyAction,enemyPhase,warningVisible,warningTriangles\n"
               .write(
                 to: folder.appendingPathComponent("trace.csv"), atomically: true, encoding: .utf8)
             try "".write(
@@ -454,15 +461,32 @@
       stageSeconds += min(deltaTime, 0.2)
       frameTimes.append(Double(deltaTime) * 1_000)
       simulationTimes.append(milliseconds)
-      if let action = world.run.enemy?.action, action.phase == .windup, action.phaseProgress > 0.2 {
-        let name = action.kind == .thrust ? "thrust wind-up" : "sweep wind-up"
-        if !world.isPaused, !world.controls.needsNeutralInput,
-          world.root.findEntity(named: "duel.attack-warning")?.isEnabled == true
+      let action = world.run.enemy?.action
+      let warningVisible =
+        world.root.findEntity(named: "duel.attack-warning")?.isEnabled == true
+        && world.warningTriangleCount > 0
+      if let action, action.phase == .windup {
+        if previousEncounter != world.run.activeEncounter
+          || previousEnemyAction?.kind != action.kind
+          || action.elapsed < (previousEnemyAction?.elapsed ?? .infinity)
         {
-          seenWarnings.insert(action.kind == .thrust ? "thrust" : "sweep")
+          windupsObserved += 1
+          currentWindupWarned = false
         }
-        if seenThreats.insert(name).inserted { mark(name) }
+        let kind = action.kind == .thrust ? "thrust" : "sweep"
+        if !world.isPaused, !world.controls.needsNeutralInput, warningVisible {
+          if !currentWindupWarned {
+            windupsWarned += 1
+            currentWindupWarned = true
+          }
+          if seenWarnings.insert(kind).inserted { mark("\(kind) warning visible") }
+        }
+        if action.phaseProgress > 0.2, seenThreats.insert("\(kind) wind-up").inserted {
+          mark("\(kind) wind-up")
+        }
       }
+      previousEnemyAction = action
+      previousEncounter = world.run.activeEncounter
       if let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene {
         orientation =
           switch scene.effectiveGeometry.interfaceOrientation {
@@ -474,10 +498,13 @@
       if let folder {
         let hero = world.run.hero
         let enemy = world.simulation.enemy
+        let kind = action.map { String(describing: $0.kind) } ?? "none"
+        let phase = action.map { String(describing: $0.phase) } ?? "none"
         append(
           "\(seconds),\(hero.position.x),\(hero.position.y),\(enemy.position.x),\(enemy.position.y),"
             + "\(hero.health),\(enemy.health),\(hero.stamina),\(world.session.mode),\(world.run.isFocused),\(hero.yaw),"
-            + "\(world.run.activeEncounter ?? -1),\(world.run.clearedEncounters.count),\(world.run.shortcutOpen),\(world.run.healingUsed)\n",
+            + "\(world.run.activeEncounter ?? -1),\(world.run.clearedEncounters.count),\(world.run.shortcutOpen),\(world.run.healingUsed),"
+            + "\(kind),\(phase),\(warningVisible),\(world.warningTriangleCount)\n",
           to: folder.appendingPathComponent("trace.csv"))
       }
       if seconds > 180 { fail("Scenario exceeded its 180-second budget", world: world) }
@@ -504,6 +531,10 @@
 
     private func finish(_ world: GameWorld) {
       guard !isFinished else { return }
+      if windupsWarned != windupsObserved {
+        failures.append(
+          "Only \(windupsWarned) of \(windupsObserved) observed wind-ups showed a cue")
+      }
       let simulation = world.simulation
       let outcome =
         switch world.run.outcome {
@@ -524,6 +555,7 @@
         cameraProjection: WorldCamera.projectionKind,
         orthographicHeight: WorldCamera.orthographicHeight,
         warningsShown: seenWarnings.sorted(),
+        windupsObserved: windupsObserved, windupsWarned: windupsWarned,
         encountersCleared: world.run.clearedEncounters.sorted(),
         shortcutOpen: world.run.shortcutOpen, healingUsed: world.run.healingUsed, marks: marks)
       if let folder, let summary {

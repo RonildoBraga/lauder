@@ -228,6 +228,8 @@ final class GameWorld {
   }
 
   #if DEBUG
+    var warningTriangleCount: Int { stage.warningTriangleCount }
+
     func startPlaytest(_ name: String) {
       guard let runner = PlaytestRunner(scenario: name, recording: true) else {
         observation = "Unknown playtest: \(name)"

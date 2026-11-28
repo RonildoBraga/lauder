@@ -2,6 +2,20 @@
 
 **Updated:** 29 November 2026. **Tracking:** [issue #243](https://github.com/RonildoBraga/lauder/issues/243).
 
+## Dungeon readability and internal delivery — in progress
+
+The maintainer requested the reviewed dungeon through TestFlight and resolution/closure of open GitHub issues before further feedback (chat, 29 November 2026). Claude's [actual review of a3e95f1](https://github.com/RonildoBraga/lauder/pull/255#issuecomment-7245831901) independently passes all four routes and reports no blocker, while filing two readability findings. This follow-up preserves the unmerged stack and main.
+
+- [#258](https://github.com/RonildoBraga/lauder/issues/258): retain conservative reachable triangles from each accepted wind-up envelope. Every drawn triangle and its connector hull are checked against shared floors and circular wall clearance. Cache the mesh until the accepted action/topology changes; do not move contact authority into presentation. A truly unreachable envelope may remain empty.
+- [#259](https://github.com/RonildoBraga/lauder/issues/259): near corners, resolve a shorter focused side goal through existing collision instead of discarding both wall-blocked full-width slots. Preserve the original approach deadline, side resets, attack commitments, speeds and resource rules. No persistent-orbit or outline framework is added.
+- Restore the existing AppVersion label in Pause so TestFlight testers can identify their installed build.
+
+Both retained overlap traces are valid: one recorded Focus run is approximately 1.7%, while Claude's independent same-source run reproduces approximately 47%. Five portable frame schedules expose that sensitivity; the corrected slot geometry reduces their maximum to approximately 2.3%, with all seven-hit counters winning at health 100. These are scripted readability checks, not universal guarantees for arbitrary movement or phone enjoyment.
+
+Native checks and fresh recordings are in progress. The runner now counts observed/visible wind-ups and fails a regression route if coverage differs; it also records actual visibility/triangle metadata. A native renderer test counts indexed triangles because RealityKit deduplicates vertices, and rechecks the actual emitted geometry's safety certificate.
+
+Apple discovery confirms build 49 unused for version 0.1.0; delivery will use the reviewed-preview workflow on its own clean frozen branch after source checks/review. Apple processing, unchanged existing-tester access and exact testing-note readback remain required. The [issue triage](reviews/dungeon-preview-issue-triage.md) records completed/superseded/not-planned distinctions; no unimplemented feature or physical acceptance is claimed by closing an issue.
+
 ## Basic-rig dungeon — review and playtest pending
 
 The maintainer assigned the combined mannequin/dungeon experiment after reporting that the isolated duel lacked Soulslike combat feel and Eitr-style corridors. [Issue #243](https://github.com/RonildoBraga/lauder/issues/243) owns progress; [ADR 0023](decisions/0023-basic-rig-dungeon-prototype.md) records the selected simple 17-bone armature, route and reset semantics. The external character mesh and detailed hands are excluded. The anonymous mannequin does not replace the preserved story characters.

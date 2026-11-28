@@ -177,6 +177,9 @@ struct GameView: View {
       )
       .font(.caption2)
       .multilineTextAlignment(.center)
+      Text("Lauder \(AppVersion.current)")
+        .font(.caption2)
+        .foregroundStyle(.secondary)
     }
     .padding(18)
     .frostedPanel(cornerRadius: 14)

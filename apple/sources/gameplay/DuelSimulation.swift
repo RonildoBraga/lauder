@@ -409,7 +409,7 @@ struct DuelSimulation: Sendable {
     if enemyApproachSide == 0 {
       let nearer: Float = simd_dot(enemy.position - hero.position, right) >= 0 ? 1 : -1
       for side in [nearer, -nearer] {
-        let target = hero.position + right * side
+        let target = enemyLateralSlot(distance: distance, side: side)
         if canApproach(target) {
           enemyApproachSide = side
           return target
@@ -417,12 +417,22 @@ struct DuelSimulation: Sendable {
       }
       return nil
     }
-    let target = hero.position + right * enemyApproachSide
+    let target = enemyLateralSlot(distance: distance, side: enemyApproachSide)
     return canApproach(target) ? target : nil
   }
 
+  private func enemyLateralSlot(distance: Float, side: Float) -> SIMD2<Float> {
+    let delta = DuelArena.screenRight * distance * side
+    // A full-width slot may fall inside a room wall even when a shorter side position is
+    // clear. Use the same swept footprint as motion rather than rejecting both corner slots.
+    return isFocused
+      ? collision.resolve(start: hero.position, delta: delta) : hero.position + delta
+  }
+
   private func canApproach(_ target: SIMD2<Float>) -> Bool {
-    guard collision.canTraverse(from: enemy.position, to: target) else { return false }
+    guard simd_distance(hero.position, target) > DuelArena.radius * 2 + PartyMotion.skin,
+      collision.canTraverse(from: enemy.position, to: target)
+    else { return false }
     // A route clear of scenery may still cut through the hero's occupied footprint.
     return simd_distance(
       move(enemy.position, delta: target - enemy.position, avoiding: hero.position), target) < 0.002

@@ -21,6 +21,11 @@
       #expect(summary.passed, "\(name): \(summary.failures)")
       #expect(summary.stepsCompleted == summary.steps)
       #expect(!summary.marks.isEmpty)
+      #expect(summary.windupsWarned == summary.windupsObserved)
+      if name != "dungeon-recovery" {
+        #expect(summary.windupsObserved >= 2)
+        #expect(summary.warningsShown == ["sweep", "thrust"])
+      }
       switch name {
       case "dungeon-journey":
         #expect(summary.outcome == "won" && summary.heroHits >= 10 && summary.heroHealth > 0)
@@ -30,9 +35,6 @@
       case "dungeon-defence":
         #expect(summary.blocks > 0 && summary.evasions > 0)
         #expect(summary.heroHealth == DuelSimulation.heroMaxHealth)
-        // Near a wall the whole supplementary envelope is deliberately omitted.
-        // Stage tests separately verify both visible kinds on clear floor.
-        #expect(Set(summary.warningsShown).isSubset(of: ["sweep", "thrust"]))
       case "dungeon-recovery":
         #expect(summary.retries == 1 && summary.heroHits == 0)
       case "dungeon-focus":

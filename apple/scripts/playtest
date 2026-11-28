@@ -218,6 +218,7 @@ def report(summary, images):
         f"evasions {summary['evasions']}, retries {summary['retries']}")
     say(f"    camera pitch {summary['cameraPitch']} degrees; offset {summary['cameraOffset']}")
     say(f"    projection {summary['cameraProjection']}; wind-up indicators {summary['warningsShown']}")
+    say(f"    visible wind-ups {summary['windupsWarned']}/{summary['windupsObserved']}")
     for image in images:
         say(f"    still: {image.relative_to(ROOT) if image.is_relative_to(ROOT) else image}")
 

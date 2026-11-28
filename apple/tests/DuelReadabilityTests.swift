@@ -73,27 +73,33 @@ struct DuelReadabilityTests {
     #expect(simd_dot(duel.enemy.position - duel.hero.position, DuelArena.screenRight) < -0.8)
   }
 
-  @Test func blockedLateralPathsFallBackToAnAttackWithoutCrossingTheHero() throws {
+  @Test(arguments: [false, true])
+  func blockedLateralPathsFallBackToAnAttackWithoutCrossingTheHero(focused: Bool) throws {
     let hero = SIMD2<Float>(0, 1.4)
     let enemy = hero - simd_normalize(SIMD2<Float>(1, 1)) * 0.8
     var duel = DuelSimulation(heroPosition: hero, enemyPosition: enemy)
+    if focused { duel.step(.init(focusPressed: true), deltaTime: DuelSimulation.fixedStep) }
     try waitForAttack(&duel, seconds: 1.3)
     #expect(simd_distance(duel.enemy.position, enemy) < 0.001)
     #expect(simd_distance(duel.hero.position, duel.enemy.position) >= DuelArena.radius * 2)
   }
 
-  @Test func aLateralAttemptHasABoundedDeadlineRatherThanEndlessRepositioning() throws {
+  @Test(arguments: [false, true])
+  func aLateralAttemptHasABoundedDeadlineRatherThanEndlessRepositioning(focused: Bool) throws {
     let hero = SIMD2<Float>(0, 1.4)
     var duel = DuelSimulation(
       heroPosition: hero, enemyPosition: hero - simd_normalize(SIMD2<Float>(1, 1)) * 2.8)
+    if focused { duel.step(.init(focusPressed: true), deltaTime: DuelSimulation.fixedStep) }
     try waitForAttack(&duel, seconds: 1.35)
     #expect(duel.elapsed < 1.35)
     #expect(abs(simd_dot(duel.enemy.position - hero, DuelArena.screenRight)) < 1.1)
     #expect(clear(duel.enemy.position))
   }
 
-  @Test func committedEnemyPreparationContactAndRecoveryNeverChaseOrTurn() throws {
+  @Test(arguments: [false, true])
+  func committedEnemyPreparationContactAndRecoveryNeverChaseOrTurn(focused: Bool) throws {
     var duel = DuelSimulation()
+    if focused { duel.step(.init(focusPressed: true), deltaTime: DuelSimulation.fixedStep) }
     try waitForAttack(&duel, seconds: 4)
     let action = try #require(duel.enemy.action)
     let position = duel.enemy.position
