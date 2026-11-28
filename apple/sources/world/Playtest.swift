@@ -465,7 +465,14 @@
         movementStart = world.run.hero.position
         mark("sprint exhausts actual stamina")
         advance()
+        // Keep the same held input across this stage boundary; an artificial neutral
+        // frame would release the exhaustion gate before we actually verify it.
+        return .init(stick: stick(towards: [-1, 0]), keyboardSprint: true)
       case 3:
+        guard !world.simulation.isSprinting else {
+          fail("Held exhausted sprint restarted before release", world: world)
+          return .init()
+        }
         if stageSeconds < 0.5 {
           return .init(stick: stick(towards: [-1, 0]), keyboardSprint: true)
         }
