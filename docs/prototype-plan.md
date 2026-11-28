@@ -1,6 +1,12 @@
 # Lauder — basic-rig dungeon prototype
 
-**Updated:** 29 November 2026. **Tracking:** [issue #243](https://github.com/RonildoBraga/lauder/issues/243).
+**Updated:** 29 November 2026. **Tracking:** [issue #263](https://github.com/RonildoBraga/lauder/issues/263); previous dungeon [#243](https://github.com/RonildoBraga/lauder/issues/243).
+
+## Outdoor and layered-house prototype — in progress
+
+The maintainer accepted the bounded outdoor/house recommendation after build 49. [Issue #263](https://github.com/RonildoBraga/lauder/issues/263) tracks sprint, outdoor discovery/return routes, one plausible house with ground/upper/cellar levels, and automatic roof/wall cutaways. [ADR 0024](decisions/0024-outdoor-house-prototype.md) records the explicit scope and the authoring decision. Claude review is requested through GitHub; no completed review or new build is claimed yet.
+
+Implementation proceeds in small steps: shared sprint intent/resource rules; level-aware shared layout and traversal; separate environment presentation with floor/obstruction visibility; native and rendered validation. TestFlight remains 0.1.0 (49), and main/the preview stack remain unmerged.
 
 ## Dungeon readability and internal delivery — verified preview
 
@@ -262,4 +268,4 @@ The routes drive real shared input, not injected damage or outcomes. The origina
 
 Build 49 is available after exact-source checks, review, four recorded routes, signing/resource audits and verified Apple processing/tester access. The 22 previously open issues are closed with their [actual dispositions](reviews/dungeon-preview-issue-triage.md#verified-closeout); this does not mean every proposed mechanic was implemented.
 
-A short human session is next: does the corridor approach create tension, is enemy preparation readable, do block/dodge/repositioning offer distinct choices, does the recovery find have value, and does Retry invite another attempt? Physical touch/controller comfort and sustained phone performance remain separate evidence gates. Wait for that feedback before selecting another gameplay change. Main and the preview stack remain unmerged; more art, story, inventories and a campaign remain outside this experiment.
+A short human session is next: does the corridor approach create tension, is enemy preparation readable, do block/dodge/repositioning offer distinct choices, does the recovery find have value, and does Retry invite another attempt? Physical touch/controller comfort and sustained phone performance remain separate evidence gates. The maintainer subsequently assigned the outdoor/house slice above; that explicit assignment supersedes waiting to select the next change. Verify that slice, read Claude's issue/PR feedback and retain physical performance/enjoyment as separate gates. Main and the preview stack remain unmerged; more art, story, inventories and a campaign remain outside this experiment.
