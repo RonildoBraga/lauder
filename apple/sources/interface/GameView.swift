@@ -114,6 +114,8 @@ struct GameView: View {
         if !world.controls.touchControlsEnabled {
           Text("\(world.controls.pauseButtonName) · Pause")
             .font(.caption2)
+          Text("\(world.controls.sprintButtonName) · Run")
+            .font(.caption2)
           Text(world.run.isFocused ? "Enemy focused" : "\(world.controls.focusButtonName) · Focus")
             .font(.caption2)
         }
@@ -173,7 +175,8 @@ struct GameView: View {
       Text(
         "\(world.controls.attackButtonName) Attack · \(world.controls.guardButtonName) Guard\n"
           + "\(world.controls.dodgeButtonName) Dodge · \(world.controls.focusButtonName) Focus\n"
-          + "Keyboard: WASD · F Attack · Q Guard · Space Dodge · Tab Focus"
+          + "\(world.controls.sprintButtonName) Run · running uses stamina\n"
+          + "Keyboard: WASD · Shift Run · F Attack · Q Guard · Space Dodge · Tab Focus"
       )
       .font(.caption2)
       .multilineTextAlignment(.center)

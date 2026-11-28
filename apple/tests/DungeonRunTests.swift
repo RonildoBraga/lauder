@@ -4,244 +4,174 @@ import simd
 @testable import Lauder
 
 struct DungeonRunTests {
-  @Test func aSlowCallRetainsATransientRoomEntryAndConsumesFocusOnlyOnce() throws {
+  @Test func courtyardOffersTwoRealRoutesWithoutEnteringTheHouse() throws {
+    for southern in [false, true] {
+      var run = DungeonRun()
+      let z: Float = southern ? -9 : 5
+      for point: SIMD2<Float> in [[5, z], [-22, z], [-22, -9.5]] {
+        try walk(&run, to: point)
+      }
+      #expect(run.currentLevel == .ground && !run.isOnStairs)
+      #expect(run.activeEncounter == nil && run.clearedEncounters.isEmpty)
+      #expect(run.outcome == .fighting && run.hero.health == 100)
+      #expect(!run.shortcutOpen, "going around the house cannot unlock its inside service latch")
+    }
+  }
+
+  @Test func slowAndFixedCallsObserveTheSameEntranceAndFreshFocusEdge() throws {
     var slow = DungeonRun()
     try approachFirstRoom(&slow, enter: false)
     try walk(&slow, to: [1.7, 1.2])
     #expect(slow.activeEncounter == nil)
     var fixed = slow
-    let command = DuelCommand(
-      movement: simd_normalize(SIMD2<Float>(-1, 1)), focusPressed: true)
+    let command = DuelCommand(movement: [-1, 0], focusPressed: true)
     slow.step(command, deltaTime: 0.25)
-    quarterSecond(&fixed, command: command)
-    #expect(!DungeonLayout.encounters[0].activation.contains(slow.hero.position))
+    for tick in 0..<30 {
+      var input = command
+      input.focusPressed = tick == 0
+      fixed.step(input, deltaTime: DuelSimulation.fixedStep)
+    }
     #expect(slow.activeEncounter == 0 && fixed.activeEncounter == 0)
-    #expect(
-      !slow.isFocused && !fixed.isFocused, "the pre-engagement Focus press cannot replay on entry")
+    #expect(!slow.isFocused && !fixed.isFocused)
     #expect(simd_distance(slow.hero.position, fixed.hero.position) < 0.0001)
     #expect(abs(slow.simulation.elapsed - fixed.simulation.elapsed) < 0.0001)
     #expect(slow.takeEvents() == fixed.takeEvents())
-
-    try walk(&slow, to: DungeonLayout.firstEntry)
-    fixed = slow
-    slow.step(.init(focusPressed: true), deltaTime: 0.25)
-    quarterSecond(&fixed, command: .init(focusPressed: true))
-    #expect(slow.isFocused && fixed.isFocused, "one slow call supplies one fresh selection edge")
   }
 
-  @Test func aSlowCallHealsATransientAlcoveCrossingExactlyAsFixedTicksDo() throws {
-    var slow = DungeonRun()
-    try approachFirstRoom(&slow)
-    try receiveOneHit(&slow)
-    try defeatActiveEnemy(&slow)
-    advance(&slow, seconds: 0.7)
-    try walk(&slow, to: [-4, -1.8])
-    try walk(&slow, to: [-9.5, -1.8])
-    try walk(&slow, to: [-9.5, 0.3])
-    #expect(!slow.healingUsed && slow.hero.health == 60)
-    _ = slow.takeEvents()
-    var fixed = slow
-    let command = DuelCommand(movement: simd_normalize(SIMD2<Float>(1, -1)))
-    slow.step(command, deltaTime: 0.25)
-    quarterSecond(&fixed, command: command)
-    #expect(!DungeonLayout.healingArea.contains(slow.hero.position))
-    #expect(slow.healingUsed && fixed.healingUsed && slow.hero.health == 100)
-    #expect(slow.hero.health == fixed.hero.health)
-    #expect(simd_distance(slow.hero.position, fixed.hero.position) < 0.0001)
-    #expect(slow.takeEvents() == [.healed(40)] && fixed.takeEvents() == [.healed(40)])
+  @Test func stairsAreSolidDuringAnEncounterRatherThanFreezingAnAttack() throws {
+    var run = DungeonRun()
+    try approachFirstRoom(&run)
+    try walk(&run, to: [0.8, 0.3])
+    for _ in 0..<60 { run.step(.init(movement: [0, -1]), deltaTime: 1 / 120) }
+    #expect(!run.isOnStairs && run.currentLevel == .ground && run.heroElevation == 0)
+    #expect(run.hero.position.y >= -0.5 + DuelArena.radius)
+    #expect(run.simulation.elapsed > 0.5, "combat still advances while the entrance is blocked")
   }
 
-  @Test func aSlowCallStopsAtTheSameRealExitCrossingAsFixedTicks() throws {
-    var slow = DungeonRun()
-    try approachFirstRoom(&slow)
-    try defeatActiveEnemy(&slow)
-    advance(&slow, seconds: 0.7)
-    try walk(&slow, to: [-4, -1.8])
-    try walk(&slow, to: [-10.5, -1.8])
-    try walk(&slow, to: DungeonLayout.secondEntry)
-    try defeatActiveEnemy(&slow)
-    advance(&slow, seconds: 0.7)
-    try walk(&slow, to: [-16, -3])
-    try walk(&slow, to: [-19.9, -3.8])
-    #expect(slow.outcome == .fighting)
-    _ = slow.takeEvents()
-    var fixed = slow
-    let command = DuelCommand(movement: simd_normalize(SIMD2<Float>(-1, -1)))
-    slow.step(command, deltaTime: 0.25)
-    quarterSecond(&fixed, command: command)
-    #expect(slow.outcome == .won && fixed.outcome == .won)
-    #expect(simd_distance(slow.hero.position, fixed.hero.position) < 0.0001)
-    #expect(abs(slow.simulation.elapsed - fixed.simulation.elapsed) < 0.0001)
-    #expect(slow.takeEvents() == [.finished(.won)] && fixed.takeEvents() == [.finished(.won)])
+  @Test func upperStairTraversalIsContinuousReversibleAndFloorIsolated() throws {
+    var run = DungeonRun()
+    try approachFirstRoom(&run)
+    try defeatActiveEnemy(&run)
+    advance(&run, seconds: 0.7)
+    try walk(&run, to: [0.8, 0.1])
+    var previousHeight = run.heroElevation
+    for _ in 0..<600 {
+      run.step(.init(movement: [0, -1]), deltaTime: 1 / 120)
+      #expect(abs(run.heroElevation - previousHeight) < 0.03, "no stair teleport or height pop")
+      previousHeight = run.heroElevation
+      if run.currentLevel == .upper && !run.isOnStairs { break }
+    }
+    try #require(run.currentLevel == .upper && !run.isOnStairs)
+    #expect(run.heroElevation == 3 && run.visitedLevels == [.ground, .upper])
+    try walk(&run, to: DungeonLayout.upperDiscovery)
+    #expect(run.upperSurveyed)
+    for _ in 0..<120 {
+      run.step(.init(attackPressed: true, focusPressed: true), deltaTime: 1 / 120)
+    }
+    #expect(run.enemy == nil && run.visibleEnemy == nil && !run.isFocused)
+    #expect(run.simulation.hitsLanded == 7 && run.simulation.hitsTaken == 0)
+    try walk(&run, to: [0.8, -4.55])
+    try walk(&run, to: [0.8, 0.1])
+    #expect(run.currentLevel == .ground && !run.isOnStairs && run.heroElevation == 0)
   }
 
-  @Test func authoredBoundariesKeepTraversableMovementOnTheSharedFloor() {
-    for open in [false, true] {
-      let collision = PartyMotion(
-        radius: DuelArena.radius, obstacles: DungeonLayout.obstacles(shortcutOpen: open))
-      for floor in DungeonLayout.floors {
-        for x in stride(from: floor.minimum.x + 0.5, to: floor.maximum.x, by: 0.75) {
-          for z in stride(from: floor.minimum.y + 0.5, to: floor.maximum.y, by: 0.75) {
-            let start = SIMD2<Float>(x, z)
-            guard collision.canTraverse(from: start, to: start) else { continue }
-            for delta: SIMD2<Float> in [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1]] {
-              let end = collision.resolve(start: start, delta: delta)
-              #expect(
-                DungeonLayout.floors.contains { $0.contains(end) },
-                "no wall gap may lead into the void")
-            }
-          }
-        }
-      }
+  @Test func lateralHoleCrossingsStayBlockedOnEachStorey() {
+    for (level, stair): (DungeonLayout.Level, DungeonLayout.Stair) in [
+      (.ground, DungeonLayout.stairs[1]), (.upper, DungeonLayout.stairs[0]),
+    ] {
+      let motion = PartyMotion(
+        radius: DuelArena.radius,
+        obstacles: DungeonLayout.obstacles(shortcutOpen: true, level: level))
+      let middle = (stair.start + stair.end) / 2
+      let start = middle + SIMD2<Float>(1.6, 0)
+      let resolved = motion.resolve(start: start, delta: [-2.5, 0])
+      #expect(resolved.x >= stair.corridor.maximum.x + DuelArena.radius)
+      #expect(!stair.corridor.contains(resolved))
+      #expect(!motion.canTraverse(from: start, to: middle))
     }
   }
 
-  @Test func theBentApproachUsesRealMovementAndActivatesOnlyTheFirstRoom() throws {
+  @Test func aHalfClimbedRampCanStopSurviveInterruptionAndReverseWithoutChangingFloors() throws {
     var run = DungeonRun()
-    #expect(run.hero.position == DungeonLayout.heroSpawn)
-    #expect(run.enemy == nil && run.activeEncounter == nil && !run.isFocused)
-    run.step(.init(attackPressed: true, focusPressed: true), deltaTime: 1 / 60)
-    #expect(!run.isFocused && run.hero.action == nil)
-    for point: SIMD2<Float> in [[0, 7], [0, 5.2], [3.2, 5.2], [3.2, 1.2]] {
-      try walk(&run, to: point)
-      #expect(run.activeEncounter == nil)
+    try approachFirstRoom(&run)
+    try defeatActiveEnemy(&run)
+    advance(&run, seconds: 0.7)
+    try walk(&run, to: [0.8, 0.1])
+    try walk(&run, to: [0.8, -2])
+    try #require(run.isOnStairs && run.currentLevel == .ground)
+    let position = run.hero.position
+    let elevation = run.heroElevation
+    #expect(elevation > 0 && elevation < 3 && run.visibilityLevel == .ground)
+    run.interrupt()
+    for _ in 0..<30 {
+      run.step(
+        .init(attackPressed: true, dodgePressed: true, focusPressed: true), deltaTime: 1 / 120)
     }
-    try walk(&run, to: DungeonLayout.firstEntry)
-    #expect(run.activeEncounter == 0 && run.enemy != nil)
-    #expect(run.clearedEncounters.isEmpty && run.outcome == .fighting)
+    #expect(run.hero.position == position && run.heroElevation == elevation)
+    #expect(run.hero.action == nil && !run.isFocused && run.visitedLevels == [.ground])
+    try walk(&run, to: [0.8, 0.1])
+    #expect(!run.isOnStairs && run.currentLevel == .ground && run.heroElevation == 0)
   }
 
-  @Test func corridorWallsStopStraightCutsAndDoNotExposeHiddenGuards() {
-    var run = DungeonRun()
-    for _ in 0..<480 { run.step(.init(movement: [0, -1]), deltaTime: 1 / 120) }
-    #expect(run.hero.position.y >= 4 + DuelArena.radius)
-    #expect(run.activeEncounter == nil && run.enemy == nil && run.visibleEnemy == nil)
-    run.step(.init(focusPressed: true), deltaTime: 1 / 120)
-    #expect(!run.isFocused)
-  }
-
-  @Test func aVisibleUnengagedGuardActivatesBeforeItCanBeHit() throws {
-    var run = DungeonRun()
-    try approachFirstRoom(&run, enter: false)
-    let visible = try #require(run.visibleEnemy)
-    #expect(run.enemy == nil && run.activeEncounter == nil)
-    #expect(simd_distance(run.hero.position, visible.position) > 2.18)
-    run.step(.init(focusPressed: true), deltaTime: 1 / 120)
-    #expect(!run.isFocused)
-    try walk(&run, to: DungeonLayout.firstEntry)
-    run.step(.init(focusPressed: true), deltaTime: 1 / 120)
-    #expect(run.isFocused)
-  }
-
-  @Test func clearingARoomPreservesHeroResourcesAndTelemetryInsteadOfEndingTheRun() throws {
+  @Test func cellarRecoveryUsesTheOccupiedFloorAndDeathRetryKeepsOnlyTheShortcut() throws {
     var run = DungeonRun()
     try approachFirstRoom(&run)
     try receiveOneHit(&run)
     try defeatActiveEnemy(&run)
-    let health = run.hero.health
-    let contacts = run.simulation.hitsLanded
-    #expect(health == 60 && contacts == 7)
-    #expect(run.clearedEncounters == [0] && run.activeEncounter == nil)
-    #expect(run.outcome == .fighting && !run.isFocused && run.enemy == nil)
-    #expect(run.hero.action != nil, "the winning swing still owes its own recovery")
     advance(&run, seconds: 0.7)
-    try walk(&run, to: [-4, -1.8])
-    try walk(&run, to: [-10.5, -1.8])
-    try walk(&run, to: DungeonLayout.secondEntry)
-    #expect(run.activeEncounter == 1 && run.hero.health == health)
-    #expect(run.simulation.hitsLanded == contacts && run.simulation.hitsTaken == 1)
-    #expect(run.enemy?.health == DuelSimulation.enemyMaxHealth)
-    #expect(!run.healingUsed)
-  }
-
-  @Test func recoveryWaitsAtFullHealthThenHealsOnceWithoutOverhealing() throws {
-    var run = DungeonRun()
-    try approachFirstRoom(&run)
+    try walkToLivingRoom(&run)
     try defeatActiveEnemy(&run)
     advance(&run, seconds: 0.7)
-    try walk(&run, to: [-4, -1.8])
-    try walk(&run, to: [-8.5, -1.8])
+    let injuredHealth = run.hero.health
+    try #require(injuredHealth < 100)
+    try walk(&run, to: DungeonLayout.secondEntry)
     try walk(&run, to: DungeonLayout.healingPosition)
-    #expect(run.hero.health == 100 && !run.healingUsed)
-
-    var damaged = DungeonRun()
-    try approachFirstRoom(&damaged)
-    try receiveOneHit(&damaged)
-    try defeatActiveEnemy(&damaged)
-    advance(&damaged, seconds: 0.7)
-    try walk(&damaged, to: [-4, -1.8])
-    try walk(&damaged, to: [-8.5, -1.8])
-    _ = damaged.takeEvents()
-    try walk(&damaged, to: DungeonLayout.healingPosition)
-    #expect(damaged.hero.health == 100 && damaged.healingUsed)
-    #expect(damaged.takeEvents().filter { $0 == .healed(40) }.count == 1)
-    advance(&damaged, seconds: 1)
-    #expect(damaged.takeEvents().isEmpty && damaged.hero.health == 100)
+    #expect(
+      !run.healingUsed && run.hero.health == injuredHealth, "no supply pickup through a floor")
+    for point: SIMD2<Float> in [[-12.5, 0.4], [-15, 0.4], [-15, -5.45]] {
+      try walk(&run, to: point)
+    }
+    #expect(run.currentLevel == .cellar && run.heroElevation == -3 && !run.isOnStairs)
+    #expect(run.enemy == nil && run.visibleEnemy == nil)
+    _ = run.takeEvents()
+    try walk(&run, to: DungeonLayout.healingPosition)
+    #expect(run.healingUsed && run.hero.health == min(100, injuredHealth + 40))
+    #expect(run.takeEvents().contains { if case .healed = $0 { true } else { false } })
+    try walk(&run, to: [-15, -5.45])
+    try walk(&run, to: [-15, 0.4])
+    #expect(run.currentLevel == .ground && !run.isOnStairs)
+    try walk(&run, to: [-17, 0.4])
+    try walk(&run, to: [-17, -3])
+    #expect(run.shortcutOpen)
+    run.retry()
+    #expect(run.shortcutOpen && run.currentLevel == .ground && run.heroElevation == 0)
+    #expect(run.visitedLevels == [.ground] && !run.upperSurveyed && !run.healingUsed)
+    #expect(run.clearedEncounters.isEmpty && run.hero.health == 100)
+    run.restart()
+    #expect(!run.shortcutOpen && run.visitedLevels == [.ground])
   }
 
-  @Test func theShortcutOpensFromTheFarSideAndDeathRetryRetainsOnlyThatDiscovery() throws {
+  @Test func retreatReleasesARecoveredSentryWithoutBankingDamageOrClearingTheRoom() throws {
     var run = DungeonRun()
-    try walk(&run, to: [0, 7])
-    for _ in 0..<120 { run.step(.init(movement: [-1, 0]), deltaTime: 1 / 120) }
-    #expect(!run.shortcutOpen && run.hero.position.x > -1.5 + DuelArena.radius)
-    try walk(&run, to: [0, 7])
     try approachFirstRoom(&run)
-    try defeatActiveEnemy(&run)
-    advance(&run, seconds: 0.7)
-    try walk(&run, to: [-4, -1.8])
-    try walk(&run, to: [-10.5, -1.8])
-    try walk(&run, to: DungeonLayout.secondEntry)
-    try walk(&run, to: [-14.5, 3.5])
-    try walk(&run, to: [-14.5, 7])
-    try walk(&run, to: [-3.2, 7])
-    #expect(run.shortcutOpen)
-    try walk(&run, to: [0, 7])
-    #expect(
-      run.hero.position.x > -0.1, "opening changes the actual collision, not only the gate mesh")
-    try walk(&run, to: [-3.2, 7])
-    try walk(&run, to: [-14.5, 7])
-    try walk(&run, to: [-14.5, 3.5])
-    try walk(&run, to: [-14.5, -0.5])
-    for _ in 0..<2400 where run.outcome == .fighting {
+    try receiveOneHit(&run)
+    try landOneCounter(&run)
+    try #require(run.enemy!.health < DuelSimulation.enemyMaxHealth)
+    for point: SIMD2<Float> in [[0.8, 1.2], [3.5, 1.2], [5, 6]] {
+      try walk(&run, to: point)
+    }
+    for _ in 0..<1200 where run.activeEncounter != nil {
       run.step(.neutral, deltaTime: 1 / 120)
     }
-    #expect(run.outcome == .lost)
-    run.retry()
-    #expect(run.shortcutOpen && run.clearedEncounters.isEmpty && !run.healingUsed)
-    #expect(run.hero.position == DungeonLayout.heroSpawn && run.hero.health == 100)
-    #expect(run.simulation.hitsLanded == 0 && run.activeEncounter == nil)
-    run.restart()
-    #expect(!run.shortcutOpen && run.hero.position == DungeonLayout.heroSpawn)
-  }
-
-  @Test func twoVictoriesStillRequireTheRealExitAndAFullRestartClearsTheRoute() throws {
-    var run = DungeonRun()
+    try #require(run.activeEncounter == nil)
+    #expect(run.clearedEncounters.isEmpty && !run.isFocused && run.outcome == .fighting)
+    let retainedHealth = run.hero.health
     try approachFirstRoom(&run)
-    try defeatActiveEnemy(&run)
-    advance(&run, seconds: 0.7)
-    try walk(&run, to: [-4, -1.8])
-    try walk(&run, to: [-10.5, -1.8])
-    try walk(&run, to: DungeonLayout.secondEntry)
-    try defeatActiveEnemy(&run)
-    #expect(run.clearedEncounters == [0, 1] && run.outcome == .fighting)
-    #expect(run.simulation.hitsLanded == 14)
-    advance(&run, seconds: 0.7)
-    try walk(&run, to: [-16, -3])
-    try walk(&run, to: DungeonLayout.exitPosition)
-    #expect(run.outcome == .won && !run.isFocused)
-    let position = run.hero.position
-    run.step(.init(movement: [1, 0], attackPressed: true), deltaTime: 0.2)
-    #expect(run.hero.position == position && run.hero.action == nil)
-    run.restart()
-    #expect(run.outcome == .fighting && run.clearedEncounters.isEmpty && !run.healingUsed)
+    #expect(run.activeEncounter == 0 && run.enemy?.health == DuelSimulation.enemyMaxHealth)
+    #expect(run.hero.health == retainedHealth && run.simulation.hitsTaken > 0)
   }
 
-  @Test func localEncounterHomeAndExplorationNeverReuseTheOldArenaLeash() {
-    var simulation = DuelSimulation(
-      heroPosition: [-14.5, -3], enemyPosition: [-14.5, -5], obstacles: [],
-      enemyHome: [-14.5, -5], enemyLeash: 3)
-    for _ in 0..<180 { simulation.step(.init(guardHeld: true), deltaTime: 1 / 120) }
-    #expect(simulation.enemy.action != nil, "a remote room engages around its own home")
+  @Test func localEncounterAndFreeExplorationKeepTheSameCollisionAndClockOwner() {
     var exploration = DuelSimulation(
       heroPosition: [20, 20], enemyEnabled: false, endsOnEnemyDefeat: false)
     for _ in 0..<120 {
@@ -252,23 +182,26 @@ struct DungeonRunTests {
   }
 
   private func approachFirstRoom(_ run: inout DungeonRun, enter: Bool = true) throws {
-    for point: SIMD2<Float> in [[0, 7], [0, 5.2], [3.2, 5.2], [3.2, 1.2]] {
+    for point: SIMD2<Float> in [[3.2, 5.2], [3.2, 1.2]] { try walk(&run, to: point) }
+    if enter { try walk(&run, to: DungeonLayout.firstEntry) }
+  }
+
+  private func walkToLivingRoom(_ run: inout DungeonRun) throws {
+    for point: SIMD2<Float> in [[-4, -1.8], [-10.1, -1.8], DungeonLayout.secondEntry] {
       try walk(&run, to: point)
     }
-    if enter { try walk(&run, to: DungeonLayout.firstEntry) }
   }
 
   private func walk(_ run: inout DungeonRun, to target: SIMD2<Float>) throws {
     for _ in 0..<2400 {
       let offset = target - run.hero.position
-      if simd_length(offset) < 0.04 { return }
+      if simd_length(offset) < 0.035 { return }
       run.step(.init(movement: simd_normalize(offset)), deltaTime: 1 / 120)
-      #expect(run.outcome == .fighting || run.outcome == .won)
-      if run.outcome == .won, DungeonLayout.exitArea.contains(target) { return }
+      if run.outcome != .fighting { break }
     }
-    #expect(
-      simd_distance(run.hero.position, target) < 0.04, "the authored route must be traversable")
-    try #require(simd_distance(run.hero.position, target) < 0.04)
+    try #require(
+      simd_distance(run.hero.position, target) < 0.035,
+      "authored path blocked at \(run.hero.position), towards \(target), level \(run.currentLevel)")
   }
 
   private func receiveOneHit(_ run: inout DungeonRun) throws {
@@ -278,49 +211,53 @@ struct DungeonRunTests {
     try #require(run.hero.health == 60)
   }
 
+  private func landOneCounter(_ run: inout DungeonRun) throws {
+    var retreating = false
+    for tick in 0..<1800 where run.simulation.hitsLanded == 0 {
+      run.step(counter(run, tick: tick, retreating: &retreating), deltaTime: 1 / 120)
+    }
+    try #require(run.simulation.hitsLanded > 0)
+  }
+
   private func defeatActiveEnemy(_ run: inout DungeonRun) throws {
-    try #require(run.activeEncounter != nil)
-    run.step(.init(focusPressed: !run.isFocused), deltaTime: 1 / 120)
+    let encounter = try #require(run.activeEncounter)
     var retreating = false
     for tick in 0..<7200 {
-      guard run.activeEncounter != nil else { return }
-      let offset = run.simulation.enemy.position - run.hero.position
-      var command = DuelCommand()
-      if run.hero.stamina < 35 { retreating = true }
-      if run.hero.stamina >= 80 { retreating = false }
-      if retreating, run.simulation.enemy.action?.phase != .active {
-        command.movement = -simd_normalize(offset)
-      } else if let action = run.simulation.enemy.action,
-        action.phase == .active || (action.phase == .windup && action.phaseProgress > 0.55)
-      {
-        command.guardHeld = true
-      } else if let action = run.simulation.enemy.action, action.phase == .recovery,
-        action.duration - action.elapsed > 0.4, run.hero.action == nil, simd_length(offset) <= 2.1
-      {
-        command.attackPressed = tick.isMultiple(of: 2)
-      } else if simd_length(offset) > 1.8 {
-        command.movement = simd_normalize(offset)
+      if run.activeEncounter == nil {
+        try #require(run.clearedEncounters.contains(encounter), "retreat is not a victory")
+        return
       }
-      if !run.isFocused { command.focusPressed = true }
-      run.step(command, deltaTime: 1 / 120)
+      run.step(counter(run, tick: tick, retreating: &retreating), deltaTime: 1 / 120)
       if run.outcome == .lost { break }
     }
     try #require(run.activeEncounter == nil && run.outcome == .fighting)
   }
 
-  private func advance(_ run: inout DungeonRun, seconds: Float) {
-    for _ in 0..<Int(seconds * 120) { run.step(.neutral, deltaTime: 1 / 120) }
+  private func counter(_ run: DungeonRun, tick: Int, retreating: inout Bool) -> DuelCommand {
+    if !run.isFocused { return .init(focusPressed: true) }
+    let offset = run.simulation.enemy.position - run.hero.position
+    let distance = simd_length(offset)
+    if run.hero.stamina < 35 { retreating = true }
+    if run.hero.stamina >= 80 { retreating = false }
+    if retreating, run.simulation.enemy.action?.phase != .active {
+      return simd_distance(run.hero.position, DungeonLayout.encounters[run.activeEncounter!].home)
+        < 4
+        ? .init(movement: -simd_normalize(offset)) : .neutral
+    }
+    if let action = run.simulation.enemy.action {
+      if action.phase == .active || (action.phase == .windup && action.phaseProgress > 0.55) {
+        return .init(guardHeld: true)
+      }
+      if action.phase == .recovery, action.duration - action.elapsed > 0.4,
+        run.hero.action == nil, distance <= 2.1
+      {
+        return .init(attackPressed: tick.isMultiple(of: 2))
+      }
+    }
+    return distance > 1.8 ? .init(movement: simd_normalize(offset)) : .neutral
   }
 
-  private func quarterSecond(_ run: inout DungeonRun, command: DuelCommand) {
-    for tick in 0..<30 {
-      var input = command
-      if tick > 0 {
-        input.attackPressed = false
-        input.dodgePressed = false
-        input.focusPressed = false
-      }
-      run.step(input, deltaTime: DuelSimulation.fixedStep)
-    }
+  private func advance(_ run: inout DungeonRun, seconds: Float) {
+    for _ in 0..<Int(seconds * 120) { run.step(.neutral, deltaTime: 1 / 120) }
   }
 }

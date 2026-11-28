@@ -7,57 +7,67 @@ import simd
 @MainActor
 struct DungeonStageTests {
   @Test
-  func dungeonVisualsRetainCollisionFootprintsWithDeliberateCutawayHeights() throws {
+  func buildingWallsRetainSharedFootprintsWhileOnlyTheirVisualTopsCutAway() throws {
     let stage = DuelStage()
-    for (index, wall) in DungeonLayout.walls.enumerated() {
-      let entity = try #require(stage.root.findEntity(named: "dungeon.wall.\(index)"))
-      let bounds = entity.visualBounds(relativeTo: stage.root)
-      #expect(simd_distance(SIMD2(bounds.min.x, bounds.min.z), wall.bounds.minimum) < 0.0001)
-      #expect(simd_distance(SIMD2(bounds.max.x, bounds.max.z), wall.bounds.maximum) < 0.0001)
-      #expect(abs(bounds.min.y) < 0.0001 && abs(bounds.max.y - wall.height) < 0.0001)
+    for storey in DungeonLayout.levels {
+      for (index, wall) in storey.walls.enumerated() {
+        let base = try #require(
+          stage.root.findEntity(named: "environment.wall-base.\(storey.id).\(index)"))
+        let top = try #require(
+          stage.root.findEntity(named: "environment.wall-top.\(storey.id).\(index)"))
+        let b = base.visualBounds(relativeTo: stage.root)
+        let t = top.visualBounds(relativeTo: stage.root)
+        for bounds in [b, t] {
+          #expect(simd_distance(SIMD2(bounds.min.x, bounds.min.z), wall.bounds.minimum) < 0.0001)
+          #expect(simd_distance(SIMD2(bounds.max.x, bounds.max.z), wall.bounds.maximum) < 0.0001)
+        }
+        #expect(abs(b.min.y - storey.elevation) < 0.0001)
+        #expect(abs(b.max.y - storey.elevation - 0.28) < 0.0001)
+        #expect(abs(t.min.y - b.max.y) < 0.0001)
+        #expect(abs(t.max.y - storey.elevation - wall.height) < 0.0001)
+        #expect(base.components[CollisionComponent.self] == nil)
+        #expect(top.components[CollisionComponent.self] == nil)
+      }
     }
-    for (index, floor) in DungeonLayout.floors.enumerated() {
-      let entity = try #require(stage.root.findEntity(named: "dungeon.floor.\(index)"))
-      let bounds = entity.visualBounds(relativeTo: stage.root)
-      #expect(simd_distance(SIMD2(bounds.min.x, bounds.min.z), floor.minimum) < 0.0001)
-      #expect(simd_distance(SIMD2(bounds.max.x, bounds.max.z), floor.maximum) < 0.0001)
-      #expect(bounds.max.y <= 0 && bounds.max.y > -0.02)
-    }
+    #expect(stage.root.findEntity(named: "environment.roof") != nil)
     #expect(stage.root.findEntity(named: "duel.blocker.0") == nil)
   }
 
   @Test
-  func doorwayFramesAndReturnsDoNotHideTheCapturedFirstEncounterFeet() throws {
-    let stage = DuelStage()
-    var scenery: [ModelEntity] = []
-    for entity in stage.root.children {
-      if entity.name.hasPrefix("dungeon.wall"), let model = entity as? ModelEntity {
-        scenery.append(model)
-      } else if entity.name.hasPrefix("dungeon.doorway.") {
-        #expect(entity.visualBounds(relativeTo: entity).max.y <= 0.26)
-        scenery += entity.children.compactMap { $0 as? ModelEntity }
-      }
+  func cameraCutawaysProtectActualHeroAndVisibleEnemyWithoutChangingTheirRules() throws {
+    var run = DungeonRun()
+    for waypoint: SIMD2<Float> in [[3.25, 5.25], [3.25, 0.75], [0, 1.2]] {
+      #expect(walk(&run, to: waypoint))
     }
-    #expect(DungeonLayout.walls.contains { $0.height >= 1.8 }, "rear walls retain enclosure")
+    let stage = DuelStage()
+    let hero = run.hero
+    let enemy = try #require(run.visibleEnemy)
     let rig = CameraRig(
-      offset: WorldCamera.offset, fieldOfView: WorldCamera.fieldOfView, over: .zero,
+      offset: WorldCamera.offset, fieldOfView: WorldCamera.fieldOfView, over: run.hero.position,
       orthographicHeight: WorldCamera.orthographicHeight(forPitch: 35))
     let view = rig.projection(aspect: 19.5 / 9)
-    // Actual hero locations in the first native focus/sweep captures that exposed the return-wall bug.
-    for ground: SIMD2<Float> in [[0.1185, 1.2032], [0.7808, 0.8606]] {
-      for height: Float in [0, 0.45, 1.05] {
-        let point = SIMD3<Float>(ground.x, height, ground.y)
-        let screen = try #require(view.screen(ofWorld: point))
-        let ray = try #require(view.ray(atScreen: screen))
-        let targetDistance = simd_dot(point - ray.origin, ray.direction)
-        for model in scenery {
-          let bounds = model.visualBounds(relativeTo: stage.root)
-          if let entry = view.entry(along: ray, minimum: bounds.min, maximum: bounds.max) {
-            #expect(entry >= targetDistance - 0.0001, "\(model.name) obscures \(point)")
+    stage.present(run, deltaTime: 0, projection: view)
+    #expect(!stage.environmentRoofVisible)
+    #expect(stage.environmentCutWallCount > 0)
+    let environment = try #require(stage.root.findEntity(named: "environment"))
+    for actor in [hero, enemy] {
+      for height: Float in [0.15, 0.95, 1.7] {
+        let point = SIMD3<Float>(actor.position.x, height, actor.position.y)
+        for group in environment.children
+        where group.name.hasPrefix("environment.walls.") && group.isEnabled {
+          for top in group.children
+          where top.name.hasPrefix("environment.wall-top.") && top.isEnabled {
+            let bounds = top.visualBounds(relativeTo: environment)
+            #expect(
+              !EnvironmentVisibility.obstructs(
+                minimum: bounds.min, maximum: bounds.max, points: [point], projection: view),
+              "\(top.name) must not hide the hero or visible nearby threat")
           }
         }
       }
     }
+    #expect(run.hero == hero && run.visibleEnemy == enemy)
+    #expect(DungeonLayout.obstacles(shortcutOpen: false).contains { $0.minimum.x == 2 })
   }
 
   @Test
@@ -69,7 +79,11 @@ struct DungeonStageTests {
     let focus = try #require(stage.root.findEntity(named: "duel.focus-ring"))
     let warning = try #require(stage.root.findEntity(named: "duel.attack-warning"))
     #expect(!enemy.isEnabled && !focus.isEnabled && !warning.isEnabled)
-    for waypoint: SIMD2<Float> in [[0, 7], [0, 5.25], [3.25, 5.25], [3.25, 0.75]] {
+    // Approach the actual doorway before expecting a preview. The side view outside the
+    // entrance is legitimately blocked by the staircase footprint in this house layout.
+    for waypoint: SIMD2<Float> in [
+      [0, 7], [0, 5.25], [3.25, 5.25], [3.25, 0.75], [1.9, 1.2],
+    ] {
       #expect(walk(&run, to: waypoint))
     }
     #expect(run.activeEncounter == nil && run.visibleEnemy != nil)

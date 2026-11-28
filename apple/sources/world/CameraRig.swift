@@ -11,29 +11,39 @@ struct CameraRig {
 
   init(
     offset: SIMD3<Float>, fieldOfView: Float, over point: SIMD2<Float>,
-    orthographicHeight: Float? = nil
+    orthographicHeight: Float? = nil, elevation: Float = 0
   ) {
     self.offset = offset
     self.fieldOfView = fieldOfView
     self.orthographicHeight = orthographicHeight
-    target = [point.x, 0.85, point.y]
+    target = [point.x, elevation.isFinite ? elevation + 0.85 : 0.85, point.y]
   }
 
   var eye: SIMD3<Float> { target + offset }
 
   mutating func update(
-    hero: SIMD2<Float>, enemy: SIMD2<Float>, isFocused: Bool, deltaTime: Float
+    hero: SIMD2<Float>, enemy: SIMD2<Float>, isFocused: Bool, heroElevation: Float = 0,
+    enemyElevation: Float = 0, deltaTime: Float
   ) {
     guard deltaTime.isFinite, deltaTime > 0,
-      let wanted = Self.composition(hero: hero, enemy: enemy, isFocused: isFocused)
+      let wanted = Self.composition(
+        hero: hero, enemy: enemy, isFocused: isFocused, heroElevation: heroElevation,
+        enemyElevation: enemyElevation)
     else { return }
     // Exponential damping has the same response at 30 Hz and 60 Hz; it never overshoots.
     let amount = 1 - exp(-Self.followRate * deltaTime)
     target += (wanted - target) * amount
   }
 
-  mutating func reset(hero: SIMD2<Float>, enemy: SIMD2<Float>, isFocused: Bool) {
-    guard let wanted = Self.composition(hero: hero, enemy: enemy, isFocused: isFocused) else {
+  mutating func reset(
+    hero: SIMD2<Float>, enemy: SIMD2<Float>, isFocused: Bool, heroElevation: Float = 0,
+    enemyElevation: Float = 0
+  ) {
+    guard
+      let wanted = Self.composition(
+        hero: hero, enemy: enemy, isFocused: isFocused, heroElevation: heroElevation,
+        enemyElevation: enemyElevation)
+    else {
       return
     }
     target = wanted
@@ -46,14 +56,17 @@ struct CameraRig {
   }
 
   private static func composition(
-    hero: SIMD2<Float>, enemy: SIMD2<Float>, isFocused: Bool
+    hero: SIMD2<Float>, enemy: SIMD2<Float>, isFocused: Bool, heroElevation: Float,
+    enemyElevation: Float
   ) -> SIMD3<Float>? {
-    guard hero.x.isFinite, hero.y.isFinite else { return nil }
+    guard hero.x.isFinite, hero.y.isFinite, heroElevation.isFinite else { return nil }
     var point = hero
+    var elevation = heroElevation
     if isFocused {
-      guard enemy.x.isFinite, enemy.y.isFinite else { return nil }
+      guard enemy.x.isFinite, enemy.y.isFinite, enemyElevation.isFinite else { return nil }
       point = hero / 2 + enemy / 2
+      elevation = heroElevation / 2 + enemyElevation / 2
     }
-    return [point.x, 0.85, point.y]
+    return [point.x, elevation + 0.85, point.y]
   }
 }

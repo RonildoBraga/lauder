@@ -12,7 +12,7 @@ final class GameWorld {
   let session = GameSession()
   private(set) var run = DungeonRun()
   var simulation: DuelSimulation { run.simulation }
-  private(set) var observation = "Follow the passage. Look for a way back."
+  private(set) var observation = "Explore the courtyard. Find a way through the house."
   private(set) var retries = 0
 
   @ObservationIgnored private let camera = WorldCamera()
@@ -39,8 +39,9 @@ final class GameWorld {
     camera.attach(to: root)
     camera.reset(
       hero: run.hero.position, enemy: run.enemy?.position ?? run.hero.position,
-      isFocused: run.isFocused)
-    stage.present(run, deltaTime: 0)
+      isFocused: run.isFocused, heroElevation: run.heroElevation,
+      enemyElevation: run.enemyElevation)
+    stage.present(run, deltaTime: 0, projection: camera.projection(aspect: 1))
   }
 
   func projection(aspect: Float) -> CameraProjection { camera.projection(aspect: aspect) }
@@ -87,8 +88,9 @@ final class GameWorld {
     stage.resetMotion()
     camera.reset(
       hero: run.hero.position, enemy: run.enemy?.position ?? run.hero.position,
-      isFocused: run.isFocused)
-    stage.present(run, deltaTime: 0)
+      isFocused: run.isFocused, heroElevation: run.heroElevation,
+      enemyElevation: run.enemyElevation)
+    stage.present(run, deltaTime: 0, projection: camera.projection(aspect: 1))
   }
 
   private func cancelPending() {
@@ -189,7 +191,8 @@ final class GameWorld {
       run.step(
         DuelCommand(
           movement: [direction.x, direction.z], attackPressed: pendingAttack,
-          guardHeld: input.guardHeld, dodgePressed: pendingDodge, focusPressed: pendingFocus),
+          guardHeld: input.guardHeld, sprintHeld: input.sprintHeld, dodgePressed: pendingDodge,
+          focusPressed: pendingFocus),
         deltaTime: DuelSimulation.fixedStep)
       pendingAttack = false
       pendingDodge = false
@@ -198,8 +201,10 @@ final class GameWorld {
     let events = run.takeEvents()
     camera.update(
       hero: run.hero.position, enemy: run.enemy?.position ?? run.hero.position,
-      isFocused: run.isFocused, deltaTime: min(deltaTime, 1 / 15))
-    stage.present(run, deltaTime: min(deltaTime, 1 / 15))
+      isFocused: run.isFocused, heroElevation: run.heroElevation,
+      enemyElevation: run.enemyElevation, deltaTime: min(deltaTime, 1 / 15))
+    stage.present(
+      run, deltaTime: min(deltaTime, 1 / 15), projection: camera.projection(aspect: 1))
     if isActive {
       stage.play(
         events.compactMap { event in
@@ -229,6 +234,8 @@ final class GameWorld {
 
   #if DEBUG
     var warningTriangleCount: Int { stage.warningTriangleCount }
+    var environmentRoofVisible: Bool { stage.environmentRoofVisible }
+    var environmentCutWallCount: Int { stage.environmentCutWallCount }
 
     func startPlaytest(_ name: String) {
       guard let runner = PlaytestRunner(scenario: name, recording: true) else {

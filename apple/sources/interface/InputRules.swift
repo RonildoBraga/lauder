@@ -8,6 +8,7 @@ enum InputRules {
     var controllerGuard = false
     var controllerDodge = false
     var controllerFocus = false
+    var controllerSprint = false
     var controllerPause = false
     var controllerAction = false
     var dpadUp = false
@@ -20,6 +21,7 @@ enum InputRules {
     var keyboardGuard = false
     var keyboardDodge = false
     var keyboardFocus = false
+    var keyboardSprint = false
     var keyboardPause = false
     var keyboardAction = false
     var arrowUp = false
@@ -31,23 +33,25 @@ enum InputRules {
     var touchGuard = false
     var touchDodge = false
     var touchFocus = false
+    var touchSprint = false
     var touchPause = false
     var touchRestart = false
 
     var hasMovementKey: Bool { left || right || up || down }
     var hasKeyboardInput: Bool {
       hasMovementKey || keyboardAttack || keyboardGuard || keyboardDodge || keyboardFocus
+        || keyboardSprint
         || keyboardPause
         || keyboardAction || arrowUp || arrowDown
     }
     var hasControllerInput: Bool {
       !Self.isNeutral(stick) || controllerAttack || controllerGuard || controllerDodge
-        || controllerFocus
+        || controllerFocus || controllerSprint
         || controllerPause || controllerAction || dpadUp || dpadDown
     }
     var hasTouchInput: Bool {
       touchIsTouching || !Self.isNeutral(touchStick) || touchAttack || touchGuard || touchDodge
-        || touchFocus
+        || touchFocus || touchSprint
         || touchPause || touchRestart
     }
 
@@ -62,6 +66,8 @@ enum InputRules {
     var attackWasPressed = false
     var dodgeWasPressed = false
     var focusWasPressed = false
+    var sprintWasPressed = false
+    var sprintLatched = false
     var pauseWasPressed = false
     var actionWasPressed = false
     var restartWasPressed = false
@@ -72,6 +78,7 @@ enum InputRules {
     var movement: SIMD2<Float> = .zero
     var attackPressed = false
     var guardHeld = false
+    var sprintHeld = false
     var dodgePressed = false
     var focusPressed = false
     var pausePressed = false
@@ -89,6 +96,7 @@ enum InputRules {
     let guardHeld = raw.controllerGuard || raw.keyboardGuard || raw.touchGuard
     let dodge = raw.controllerDodge || raw.keyboardDodge || raw.touchDodge
     let focus = raw.controllerFocus || raw.keyboardFocus || raw.touchFocus
+    let sprintToggle = raw.controllerSprint || raw.touchSprint
     let pause = raw.controllerPause || raw.keyboardPause || raw.touchPause
     let action = raw.controllerAction || raw.keyboardAction
     let movement =
@@ -105,17 +113,21 @@ enum InputRules {
     var next = State(
       needsNeutralInput: state.needsNeutralInput,
       attackWasPressed: attack, dodgeWasPressed: dodge, focusWasPressed: focus,
+      sprintWasPressed: sprintToggle, sprintLatched: state.sprintLatched,
       pauseWasPressed: pause, actionWasPressed: action,
       restartWasPressed: raw.touchRestart, menuDirection: direction)
     if state.needsNeutralInput {
+      next.sprintLatched = false
       next.needsNeutralInput =
         raw.hasControllerInput || raw.hasKeyboardInput || raw.hasTouchInput
       return (.neutral, next)
     }
     if pause && !state.pauseWasPressed {
+      next.sprintLatched = false
       return (Input(pausePressed: true), next)
     }
     if mode == .paused {
+      next.sprintLatched = false
       return (
         Input(
           actionPressed: action && !state.actionWasPressed,
@@ -123,10 +135,13 @@ enum InputRules {
           restartPressed: raw.touchRestart && !state.restartWasPressed), next
       )
     }
+    if sprintToggle && !state.sprintWasPressed { next.sprintLatched.toggle() }
+    if attack || guardHeld || dodge { next.sprintLatched = false }
     return (
       Input(
         movement: movement, attackPressed: attack && !state.attackWasPressed,
-        guardHeld: guardHeld, dodgePressed: dodge && !state.dodgeWasPressed,
+        guardHeld: guardHeld, sprintHeld: raw.keyboardSprint || next.sprintLatched,
+        dodgePressed: dodge && !state.dodgeWasPressed,
         focusPressed: focus && !state.focusWasPressed,
         actionPressed: action && !state.actionWasPressed), next
     )

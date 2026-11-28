@@ -8,6 +8,33 @@ import simd
 @MainActor
 struct CameraRigTests {
   @Test
+  func elevationFollowsStairsSmoothlyAndResetDropsResidualHeight() throws {
+    var rig = CameraRig(
+      offset: WorldCamera.offset, fieldOfView: WorldCamera.fieldOfView, over: .zero,
+      orthographicHeight: WorldCamera.orthographicHeight, elevation: -3)
+    #expect(abs(rig.target.y + 2.15) < 0.0001)
+    let offset = rig.eye - rig.target
+    rig.update(
+      hero: [2, 1], enemy: .zero, isFocused: false, heroElevation: 3, deltaTime: 1 / 60)
+    #expect(rig.target.y > -2.15 && rig.target.y < 3.85)
+    #expect(simd_distance(rig.eye - rig.target, offset) < 0.0001)
+    for _ in 0..<120 {
+      rig.update(
+        hero: [2, 1], enemy: .zero, isFocused: false, heroElevation: 3, deltaTime: 1 / 60)
+    }
+    #expect(abs(rig.target.y - 3.85) < 0.0001)
+    let projection = rig.projection(aspect: 2)
+    let point = SIMD2<Float>(2, 1)
+    let screen = try #require(projection.screen(ofGround: point, elevation: 3))
+    let ground = try #require(projection.ground(atScreen: screen, elevation: 3))
+    #expect(simd_distance(point, ground) < 0.0001)
+    rig.reset(hero: .zero, enemy: .zero, isFocused: false)
+    #expect(rig.target == [0, 0.85, 0])
+    rig.update(hero: .zero, enemy: .zero, isFocused: false, heroElevation: .nan, deltaTime: 0.1)
+    #expect(rig.target == [0, 0.85, 0])
+  }
+
+  @Test
   func theHeroFollowingViewProjectsBothSpawnedActorsAndTheirFeet() throws {
     for height: Float? in [nil, WorldCamera.orthographicHeight(forPitch: WorldCamera.pitchDegrees)]
     {

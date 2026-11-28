@@ -67,13 +67,23 @@ final class WorldCamera {
   func attach(to root: Entity) { root.addChild(entity) }
   func projection(aspect: Float) -> CameraProjection { rig.projection(aspect: aspect) }
 
-  func update(hero: SIMD2<Float>, enemy: SIMD2<Float>, isFocused: Bool, deltaTime: Float) {
-    rig.update(hero: hero, enemy: enemy, isFocused: isFocused, deltaTime: deltaTime)
+  func update(
+    hero: SIMD2<Float>, enemy: SIMD2<Float>, isFocused: Bool, heroElevation: Float = 0,
+    enemyElevation: Float = 0, deltaTime: Float
+  ) {
+    rig.update(
+      hero: hero, enemy: enemy, isFocused: isFocused, heroElevation: heroElevation,
+      enemyElevation: enemyElevation, deltaTime: deltaTime)
     apply()
   }
 
-  func reset(hero: SIMD2<Float>, enemy: SIMD2<Float>, isFocused: Bool) {
-    rig.reset(hero: hero, enemy: enemy, isFocused: isFocused)
+  func reset(
+    hero: SIMD2<Float>, enemy: SIMD2<Float>, isFocused: Bool, heroElevation: Float = 0,
+    enemyElevation: Float = 0
+  ) {
+    rig.reset(
+      hero: hero, enemy: enemy, isFocused: isFocused, heroElevation: heroElevation,
+      enemyElevation: enemyElevation)
     apply()
   }
 

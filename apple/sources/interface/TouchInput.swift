@@ -4,7 +4,7 @@ import simd
 /// InputRules retains edge detection and mode policy.
 struct TouchInput {
   enum Button: CaseIterable, Hashable, Sendable {
-    case attack, guardAction, dodge, focus, pause, restart
+    case attack, guardAction, dodge, focus, sprint, pause, restart
   }
 
   private(set) var generation = 0
@@ -35,6 +35,7 @@ struct TouchInput {
       touchStick: stick, touchIsTouching: isTouching,
       touchAttack: pressed.contains(.attack), touchGuard: pressed.contains(.guardAction),
       touchDodge: pressed.contains(.dodge), touchFocus: pressed.contains(.focus),
+      touchSprint: pressed.contains(.sprint),
       touchPause: pressed.contains(.pause),
       touchRestart: pressed.contains(.restart))
   }

@@ -1,4 +1,5 @@
 #if DEBUG
+  import RealityKit
   import Testing
   import simd
 
@@ -15,6 +16,10 @@
         let input = runner.input(world: world)
         world.update(raw: input, deltaTime: 1 / 60)
         runner.record(world: world, deltaTime: 1 / 60, milliseconds: 0)
+        if world.run.currentLevel == .upper, !world.run.isOnStairs {
+          let floor = try #require(world.root.findEntity(named: "environment.floor.upper"))
+          #expect(floor.isEnabledInHierarchy, "the occupied upstairs floor cannot cut itself away")
+        }
         frames += 1
       }
       let summary = try #require(runner.summary)
@@ -22,22 +27,28 @@
       #expect(summary.stepsCompleted == summary.steps)
       #expect(!summary.marks.isEmpty)
       #expect(summary.windupsWarned == summary.windupsObserved)
-      if name != "dungeon-recovery" {
+      if name != "outdoor-recovery" && name != "outdoor-sprint" {
         #expect(summary.windupsObserved >= 2)
         #expect(summary.warningsShown == ["sweep", "thrust"])
       }
       switch name {
-      case "dungeon-journey":
+      case "outdoor-journey":
         #expect(summary.outcome == "won" && summary.heroHits >= 10 && summary.heroHealth > 0)
         #expect(summary.encountersCleared == [0, 1])
         #expect(summary.shortcutOpen && summary.healingUsed)
         #expect(summary.retries == 0)
-      case "dungeon-defence":
+        #expect(summary.levelsVisited == [-1, 0, 1])
+        #expect(summary.minimumElevation < -2.99 && summary.maximumElevation > 2.99)
+        #expect(summary.roofHiddenFrames > 0 && summary.cutawayFrames > 0)
+      case "outdoor-sprint":
+        #expect(summary.heroHealth == 100 && summary.heroHits == 0)
+        #expect(summary.stamina > 0 && summary.stamina < 60)
+      case "outdoor-defence":
         #expect(summary.blocks > 0 && summary.evasions > 0)
         #expect(summary.heroHealth == DuelSimulation.heroMaxHealth)
-      case "dungeon-recovery":
+      case "outdoor-recovery":
         #expect(summary.retries == 1 && summary.heroHits == 0)
-      case "dungeon-focus":
+      case "outdoor-focus":
         #expect(summary.outcome == "fighting" && summary.heroHits >= 5 && summary.heroHealth > 0)
         #expect(summary.encountersCleared == [0])
         #expect(summary.blocks > 0 && summary.retries == 0 && !summary.focused)

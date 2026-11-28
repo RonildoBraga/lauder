@@ -1,0 +1,267 @@
+import RealityKit
+import UIKit
+import simd
+
+/// One small, fully resident greybox. Every entity here is visual; collision stays in shared rules.
+@MainActor
+final class EnvironmentPresentation {
+  let root = Entity()
+  private let roof = Entity()
+  private var floorGroups: [DungeonLayout.Level: Entity] = [:]
+  private var wallGroups: [DungeonLayout.Level: Entity] = [:]
+  private var roofBounds: [(minimum: SIMD3<Float>, maximum: SIMD3<Float>)] = []
+  private var wallTops: [(entity: Entity, minimum: SIMD3<Float>, maximum: SIMD3<Float>)] = []
+  private var appearances: [ObjectIdentifier: Appearance] = [:]
+  private var visibility = EnvironmentVisibility()
+  private var presented = false
+  private(set) var cutWallCount = 0
+  var roofVisible: Bool { roof.isEnabled }
+  var levelName: String { String(describing: visibility.level) }
+
+  struct Appearance {
+    var opacity: Float = 1
+    var clearTime: Float = 0
+
+    mutating func update(hidden: Bool, deltaTime: Float, immediate: Bool, delayRestore: Bool) {
+      let dt = deltaTime.isFinite ? max(0, min(deltaTime, 0.1)) : 0
+      if hidden { clearTime = 0 } else { clearTime += dt }
+      let target: Float = hidden || (delayRestore && clearTime < 0.18 && opacity < 1) ? 0 : 1
+      if immediate {
+        opacity = target
+      } else {
+        let step = dt / 0.15
+        opacity = target < opacity ? max(target, opacity - step) : min(target, opacity + step)
+      }
+    }
+  }
+
+  init() {
+    root.name = "environment"
+    roof.name = "environment.roof"
+    root.addChild(roof)
+    for storey in DungeonLayout.levels {
+      let floors = Entity()
+      floors.name = "environment.floor.\(storey.id)"
+      floorGroups[storey.id] = floors
+      root.addChild(floors)
+      let walls = Entity()
+      walls.name = "environment.walls.\(storey.id)"
+      wallGroups[storey.id] = walls
+      root.addChild(walls)
+      for (index, patch) in storey.floors.enumerated() {
+        if storey.id == .ground {
+          for (piece, outside) in partition(patch, at: DungeonLayout.buildingBounds) {
+            let slab = slab(piece, elevation: storey.elevation, outside: outside)
+            slab.name = "environment.ground.\(index).\(outside ? "outside" : "inside")"
+            (outside ? root : floors).addChild(slab)
+          }
+        } else {
+          floors.addChild(slab(patch, elevation: storey.elevation, outside: false))
+        }
+      }
+      for (index, wall) in storey.walls.enumerated() {
+        let size = wall.bounds.maximum - wall.bounds.minimum
+        let centre = (wall.bounds.minimum + wall.bounds.maximum) / 2
+        let baseHeight = min(wall.height, 0.28)
+        let base = box(
+          size: [size.x, baseHeight, size.y],
+          position: [centre.x, storey.elevation + baseHeight / 2, centre.y],
+          color: UIColor(red: 0.34, green: 0.32, blue: 0.28, alpha: 1))
+        base.name = "environment.wall-base.\(storey.id).\(index)"
+        let building = DungeonLayout.buildingBounds
+        let shellBounds = PartyMotion.Box(
+          minimum: building.minimum - SIMD2(repeating: 0.35),
+          maximum: building.maximum + SIMD2(repeating: 0.35))
+        let outside = storey.id == .ground && intersection(wall.bounds, shellBounds) == nil
+        let owner = outside ? root : walls
+        owner.addChild(base)
+        let topHeight = wall.height - baseHeight
+        guard topHeight > 0 else { continue }
+        let top = box(
+          size: [size.x, topHeight, size.y],
+          position: [centre.x, storey.elevation + baseHeight + topHeight / 2, centre.y],
+          color: UIColor(red: 0.58, green: 0.55, blue: 0.46, alpha: 1))
+        top.name = "environment.wall-top.\(storey.id).\(index)"
+        owner.addChild(top)
+        wallTops.append(
+          (
+            top,
+            [wall.bounds.minimum.x, storey.elevation + baseHeight, wall.bounds.minimum.y],
+            [wall.bounds.maximum.x, storey.elevation + wall.height, wall.bounds.maximum.y]
+          ))
+      }
+    }
+    addRoof(over: DungeonLayout.buildingBounds)
+    buildStairs()
+    // Flat painted areas communicate the house's living/work rooms without noncolliding furniture.
+    let roomMarks: [(SIMD2<Float>, SIMD2<Float>, UIColor)] = [
+      ([-2, -1.5], [4, 3], UIColor(red: 0.39, green: 0.32, blue: 0.23, alpha: 1)),
+      ([-12.3, -4.5], [1.5, 2], UIColor(red: 0.28, green: 0.34, blue: 0.31, alpha: 1)),
+    ]
+    for (point, size, color) in roomMarks {
+      floorGroups[.ground]?.addChild(
+        box(size: [size.x, 0.005, size.y], position: [point.x, 0.004, point.y], color: color))
+    }
+  }
+
+  func reset() {
+    presented = false
+    visibility = EnvironmentVisibility()
+    appearances.removeAll(keepingCapacity: true)
+  }
+
+  func present(_ run: DungeonRun, projection: CameraProjection, deltaTime: Float) {
+    visibility.update(position: run.hero.position, level: run.visibilityLevel)
+    let hero: SIMD3<Float> = [run.hero.position.x, run.heroElevation, run.hero.position.y]
+    var protected = [hero + [0, 0.15, 0], hero + [0, 0.95, 0], hero + [0, 1.7, 0]]
+    if let enemy = run.visibleEnemy {
+      protected += [
+        [enemy.position.x, run.enemyElevation + 0.15, enemy.position.y],
+        [enemy.position.x, run.enemyElevation + 0.95, enemy.position.y],
+        [enemy.position.x, run.enemyElevation + 1.7, enemy.position.y],
+      ]
+    }
+    let roofObstructs = roofBounds.contains {
+      EnvironmentVisibility.obstructs(
+        minimum: $0.minimum, maximum: $0.maximum, points: protected, projection: projection)
+    }
+    apply(
+      roof, hidden: visibility.hidesRoof || roofObstructs, deltaTime: deltaTime, delayRestore: true)
+    let hidesUpperFromOutside = !visibility.insideBuilding && roofObstructs
+    for (level, group) in floorGroups {
+      apply(
+        group, hidden: visibility.hidesStorey(level) || (hidesUpperFromOutside && level == .upper),
+        deltaTime: deltaTime)
+    }
+    for (level, group) in wallGroups {
+      apply(
+        group, hidden: visibility.hidesStorey(level) || (hidesUpperFromOutside && level == .upper),
+        deltaTime: deltaTime)
+    }
+    cutWallCount = 0
+    for wall in wallTops {
+      let nearest = simd_clamp(
+        run.hero.position, SIMD2(wall.minimum.x, wall.minimum.z),
+        SIMD2(wall.maximum.x, wall.maximum.z))
+      let nearby = simd_distance(nearest, run.hero.position) < 14
+      let obstructed =
+        nearby
+        && EnvironmentVisibility.obstructs(
+          minimum: wall.minimum, maximum: wall.maximum, points: protected, projection: projection)
+      apply(wall.entity, hidden: obstructed, deltaTime: deltaTime, delayRestore: true)
+      if !wall.entity.isEnabled { cutWallCount += 1 }
+    }
+    presented = true
+  }
+
+  private func apply(
+    _ entity: Entity, hidden: Bool, deltaTime: Float, delayRestore: Bool = false
+  ) {
+    let key = ObjectIdentifier(entity)
+    var state = appearances[key] ?? Appearance()
+    state.update(
+      hidden: hidden, deltaTime: deltaTime, immediate: !presented, delayRestore: delayRestore)
+    appearances[key] = state
+    entity.isEnabled = state.opacity > 0
+    if state.opacity > 0 && state.opacity < 1 {
+      entity.components.set(OpacityComponent(opacity: state.opacity))
+    } else {
+      entity.components.remove(OpacityComponent.self)
+    }
+  }
+
+  private func addRoof(over patch: PartyMotion.Box) {
+    let upper = DungeonLayout.level(.upper).floors
+    let upperMinimum = upper.reduce(SIMD2<Float>(repeating: .infinity)) { simd_min($0, $1.minimum) }
+    let upperMaximum = upper.reduce(SIMD2<Float>(repeating: -.infinity)) {
+      simd_max($0, $1.maximum)
+    }
+    let upperBounds = PartyMotion.Box(minimum: upperMinimum, maximum: upperMaximum)
+    for (piece, groundRoof) in partition(patch, at: upperBounds) {
+      let size = piece.maximum - piece.minimum
+      let centre = (piece.maximum + piece.minimum) / 2
+      let elevation: Float = groundRoof ? 2.9 : DungeonLayout.level(.upper).elevation + 2.9
+      let top = box(
+        size: [size.x, 0.2, size.y], position: [centre.x, elevation, centre.y],
+        color: UIColor(red: 0.2, green: 0.28, blue: 0.29, alpha: 1))
+      roof.addChild(top)
+      roofBounds.append(
+        (
+          [piece.minimum.x, elevation - 0.1, piece.minimum.y],
+          [piece.maximum.x, elevation + 0.1, piece.maximum.y]
+        ))
+    }
+  }
+
+  private func buildStairs() {
+    for stair in DungeonLayout.stairs {
+      let from = DungeonLayout.level(stair.from).elevation
+      let to = DungeonLayout.level(stair.to).elevation
+      let horizontal = stair.end - stair.start
+      let length = simd_length(horizontal)
+      let slope = to - from
+      let middle = (stair.start + stair.end) / 2
+      let ramp = box(
+        size: [stair.width, 0.12, sqrt(length * length + slope * slope)],
+        position: [middle.x, (from + to) / 2 - 0.06, middle.y],
+        color: UIColor(red: 0.43, green: 0.39, blue: 0.31, alpha: 1))
+      ramp.name = "environment.stairs.\(stair.id)"
+      let direction = SIMD3<Float>(horizontal.x, slope, horizontal.y)
+      ramp.orientation = simd_quatf(from: [0, 0, 1], to: simd_normalize(direction))
+      root.addChild(ramp)
+      // Thin crossbars are painted treads over the continuous traversal ramp.
+      for index in 0...12 {
+        let t = Float(index) / 12
+        let point = stair.start + horizontal * t
+        let tread = box(
+          size: [stair.width, 0.018, 0.035],
+          position: [point.x, from + slope * t + 0.012, point.y],
+          color: UIColor(red: 0.62, green: 0.56, blue: 0.42, alpha: 1))
+        tread.name = "environment.tread.\(stair.id).\(index)"
+        root.addChild(tread)
+      }
+    }
+  }
+
+  private func slab(_ patch: PartyMotion.Box, elevation: Float, outside: Bool) -> Entity {
+    let centre = (patch.minimum + patch.maximum) / 2
+    let size = patch.maximum - patch.minimum
+    return box(
+      size: [size.x, 0.18, size.y], position: [centre.x, elevation - 0.1, centre.y],
+      color: outside
+        ? UIColor(red: 0.22, green: 0.3, blue: 0.27, alpha: 1)
+        : UIColor(red: 0.47, green: 0.43, blue: 0.34, alpha: 1))
+  }
+
+  private func box(size: SIMD3<Float>, position: SIMD3<Float>, color: UIColor) -> ModelEntity {
+    let model = ModelEntity(
+      mesh: .generateBox(size: size),
+      materials: [SimpleMaterial(color: color, roughness: 1, isMetallic: false)])
+    model.position = position
+    return model
+  }
+
+  private func intersection(_ a: PartyMotion.Box, _ b: PartyMotion.Box) -> PartyMotion.Box? {
+    let low = simd_max(a.minimum, b.minimum)
+    let high = simd_min(a.maximum, b.maximum)
+    return high.x > low.x && high.y > low.y ? .init(minimum: low, maximum: high) : nil
+  }
+
+  /// Nonoverlapping rectangles distinguish outdoor ground from the floor above the cellar.
+  private func partition(_ a: PartyMotion.Box, at b: PartyMotion.Box) -> [(PartyMotion.Box, Bool)] {
+    guard let overlap = intersection(a, b) else { return [(a, true)] }
+    var result: [(PartyMotion.Box, Bool)] = [(overlap, false)]
+    let regions = [
+      PartyMotion.Box(minimum: a.minimum, maximum: [overlap.minimum.x, a.maximum.y]),
+      PartyMotion.Box(minimum: [overlap.maximum.x, a.minimum.y], maximum: a.maximum),
+      PartyMotion.Box(
+        minimum: [overlap.minimum.x, a.minimum.y], maximum: [overlap.maximum.x, overlap.minimum.y]),
+      PartyMotion.Box(
+        minimum: [overlap.minimum.x, overlap.maximum.y], maximum: [overlap.maximum.x, a.maximum.y]),
+    ]
+    result += regions.filter { $0.maximum.x > $0.minimum.x && $0.maximum.y > $0.minimum.y }.map {
+      ($0, true)
+    }
+    return result
+  }
+}

@@ -81,16 +81,18 @@ struct AttackWarningGeometryTests {
     let envelope = AttackWarningGeometry.envelope(
       reach: profile.reach, halfAngle: profile.halfAngle, radius: DuelArena.radius,
       segments: kind == .sweep ? 32 : 12)
-    let obstacles = DungeonLayout.obstacles(shortcutOpen: false)
-    let origin = SIMD2<Float>(1.2, -2)
+    // This geometry regression is independent of the playable house's changing stair plan.
+    let floors = [PartyMotion.Box(minimum: [-6, -5], maximum: [2, 2])]
+    let obstacles = [PartyMotion.Box(minimum: [2, -5.3], maximum: [2.3, 2.3])]
+    let origin = SIMD2<Float>(0.6, -2)
     let triangles = AttackWarningGeometry.reachable(
       envelope: envelope, origin: origin, direction: [1, 0],
-      floors: DungeonLayout.floors, obstacles: obstacles, radius: DuelArena.radius)
+      floors: floors, obstacles: obstacles, radius: DuelArena.radius)
     #expect(!triangles.isEmpty, "a blocked outer edge must not hide the whole preparation cue")
     #expect(
       triangles.allSatisfy {
         AttackWarningGeometry.isReachable(
-          $0, from: origin, floors: DungeonLayout.floors, obstacles: obstacles,
+          $0, from: origin, floors: floors, obstacles: obstacles,
           radius: DuelArena.radius)
       })
     // Supplement the geometric certificate with a dense barycentric contact regression.
@@ -101,14 +103,14 @@ struct AttackWarningGeometryTests {
           let point =
             triangle.a * (Float(a) / 6) + triangle.b * (Float(b) / 6)
             + triangle.c * (Float(6 - a - b) / 6)
-          #expect(DungeonLayout.floors.contains { $0.contains(point) })
+          #expect(floors.contains { $0.contains(point) })
           #expect(collision.canTraverse(from: origin, to: point))
         }
       }
     }
     #expect(
       AttackWarningGeometry.reachable(
-        envelope: envelope, origin: [20, 20], direction: [1, 0], floors: DungeonLayout.floors,
+        envelope: envelope, origin: [20, 20], direction: [1, 0], floors: floors,
         obstacles: obstacles, radius: DuelArena.radius
       ).isEmpty,
       "invalid/off-floor origins cannot be given a fake nonempty warning")

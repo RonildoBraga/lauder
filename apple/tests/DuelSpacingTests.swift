@@ -4,12 +4,22 @@ import simd
 @testable import Lauder
 
 struct DuelSpacingTests {
+  // Retain the reported corner regression independently of the active house floor plan.
+  private var cornerObstacles: [PartyMotion.Box] {
+    [
+      .init(minimum: [-6.3, -5.3], maximum: [-6, 2.3]),
+      .init(minimum: [2, -5.3], maximum: [2.3, 2.3]),
+      .init(minimum: [-6, -5.3], maximum: [2, -5]),
+      .init(minimum: [-6, 2], maximum: [2, 2.3]),
+    ]
+  }
+
   @Test(arguments: [false, true])
   func focusedCornersUseAShorterClearSlotBeforeCommitting(oppositeCorner: Bool) throws {
     let hero: SIMD2<Float> = oppositeCorner ? [-5.05, -4.05] : [0.82, 0.94]
     let enemy: SIMD2<Float> = oppositeCorner ? [-3.9, -2.6] : [-0.27, -0.52]
     let motion = PartyMotion(
-      radius: DuelArena.radius, obstacles: DungeonLayout.obstacles(shortcutOpen: false))
+      radius: DuelArena.radius, obstacles: cornerObstacles)
     let fullSlot = DuelArena.screenRight * 1.9 * 0.8
     #expect(!motion.canTraverse(from: hero, to: hero + fullSlot))
     #expect(!motion.canTraverse(from: hero, to: hero - fullSlot))
@@ -67,7 +77,7 @@ struct DuelSpacingTests {
   private func cornerDuel(hero: SIMD2<Float>, enemy: SIMD2<Float>) -> DuelSimulation {
     DuelSimulation(
       heroPosition: hero, enemyPosition: enemy,
-      obstacles: DungeonLayout.obstacles(shortcutOpen: false),
+      obstacles: cornerObstacles,
       enemyHome: DungeonLayout.encounters[0].home)
   }
 

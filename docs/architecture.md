@@ -1,6 +1,6 @@
 # Lauder architecture
 
-**Updated:** 29 November 2026. **Scope:** the basic-rig dungeon tracked in [issue #243](https://github.com/RonildoBraga/lauder/issues/243). [ADR 0023](decisions/0023-basic-rig-dungeon-prototype.md) records the assigned extension of the earlier [duel](decisions/0022-single-hero-graybox-duel.md); the [bridge checkpoints](milestones/bridge-prototype.md) preserve the previous runtime.
+**Updated:** 29 November 2026. **Scope:** the outdoor/house prototype tracked in [issue #263](https://github.com/RonildoBraga/lauder/issues/263), following [ADR 0024](decisions/0024-outdoor-house-prototype.md). [ADR 0023](decisions/0023-basic-rig-dungeon-prototype.md) records the assigned extension of the earlier [duel](decisions/0022-single-hero-graybox-duel.md); the [bridge checkpoints](milestones/bridge-prototype.md) preserve the previous runtime.
 
 ## Platform and boundaries
 
@@ -13,7 +13,7 @@ Swift 6 language mode, RealityKit rendering, SwiftUI interface and Swift Testing
 | GameControls / InputRules | Source selection, touch generations, neutral gates, fresh edges and Pause priority | Input intents; no stamina, damage or action legality |
 | TouchInput / TouchControls | Independent finger capture, held/pending taps and UIKit surface | Mounted during Pause; no gameplay authority |
 | GameWorld | One scene subscription, fixed-step accumulator, accepted pending edges, interruption/reset and presentation coordination | Does not duplicate combat rules |
-| DungeonLayout / DungeonRun | Shared flat route geometry/triggers and encounter/checkpoint/cache/shortcut progress | Delegates to one combat owner; no duplicate hero or clock |
+| DungeonLayout / DungeonRun | Shared outdoor/house level geometry, stair connections, triggers and encounter/discovery/shortcut progress | Delegates to one combat owner; no duplicate hero or clock |
 | DuelSimulation | Hero/enemy positions, facing/focus, health/stamina, action timelines, enemy decisions, collision and outcomes | Plain Swift values; no entities, UI or audio |
 | DuelAction | Preparation/contact/recovery, committed direction and shared blade pose | One timing source for contact and rendering |
 | PartyMotion / Movement | Swept flat collision and camera-relative ground directions | Retained geometry; party naming does not imply companions |
@@ -29,7 +29,7 @@ Use Swift 6 language mode and complete concurrency checking. Session, UI and sce
 
 ## Dungeon and combat ownership
 
-DungeonRun owns one DuelSimulation and route progress. The combat owner retains the hero, action clock, collision, health/stamina and contact counters during exploration and both encounters. A room kill clears only that encounter; reaching the exit after both rooms completes the run. DungeonLayout supplies floor patches, solid wall/gate footprints, encounter homes/activation regions, checkpoint, recovery find and exit to both rules and scene presentation. Route transitions are checked after every authoritative fixed substep, including when a slow direct caller crosses and leaves a trigger in one outer frame. There is no navmesh, terrain height or alternate playable arena.
+DungeonRun owns one DuelSimulation and route progress. The combat owner retains the hero, action clock, collision, health/stamina and contact counters during exploration and both encounters. A room kill clears only that encounter; reaching the exit after both rooms completes the run. DungeonLayout supplies floor patches, solid wall/gate footprints, encounter homes/activation regions, checkpoint, recovery find and exit to both rules and scene presentation. Route transitions are checked after every authoritative fixed substep, including when a slow direct caller crosses and leaves a trigger in one outer frame. There is no navmesh or alternate playable arena. Each storey keeps flat swept collision; explicit stair connections interpolate elevation and retain traversal authority until the body clears the landing. On a connection, combat and sprint are suppressed while the existing clock advances. Non-traversing floor contexts block stair holes. Only same-level encounters/triggers can activate, and an active encounter must be cleared or genuinely disengaged before stair traversal.
 
 Only an active guard attacks or receives Focus. A bounded scenery-clear idle preview can reveal the next guard through a doorway; preview presentation grants no combat authority. Encounter-local home/leash prevents pursuit into unrelated rooms. Health/stamina carry between fights. Recovery is capped at 40 health, once per life outside combat; healthy heroes leave it available. Retry restores encounters/find and preserves an opened shortcut; full Restart resets the route. Proximity supplies these interactions without a new input action.
 
@@ -65,7 +65,7 @@ Debug-only launch arguments permit `--camera-projection perspective|orthographic
 
 ## Content and authoring
 
-The active route is flat connected corridors, two rooms, an alcove, return connection and exit, rendered from shared boxes/doorframes with deliberate camera-near cutaways. Visual wall heights do not remove their solid footprints. No historical character, bridge or robot USDZ is loaded or packaged. Three deterministic WAVs and one checked mannequin JSON resource are active. Source/export hashes and structure/pose tests validate animation provenance and payloads alongside the existing resource/scenario/sound checks.
+The active candidate is one outdoor site and house with ground, upper and cellar levels, rendered from one shared value layout. Environment presentation is separated from fighters; floor groups and projection-aware wall-top cutaways retain low bases and use brief fades. Character and collision authority remain independent of visual visibility. Visual wall heights do not remove their solid footprints. No historical character, bridge or robot USDZ is loaded or packaged. Three deterministic WAVs and one checked mannequin JSON resource are active. Existing walk/run clips use actual resolved displacement; sprint adds a shared movement intent rather than another animation owner. Source/export hashes and structure/pose tests validate animation provenance and payloads alongside the existing resource/scenario/sound checks.
 
 Authored Blender assets and their byte-preserved [reference exports](../blender/reference-exports/README.md) remain available, with source fingerprints and licences. The exporter now targets that reference folder. Retaining an authored model is distinct from shipping it in the app.
 

@@ -86,7 +86,7 @@ struct TouchInputTests {
       let visible = surface.subviews.filter { !$0.isHidden }
       #expect(
         Set(visible.compactMap(\.accessibilityLabel)) == [
-          "Move", "Attack", "Guard", "Dodge", "Focus", "Pause",
+          "Move", "Attack", "Guard", "Dodge", "Focus", "Run", "Pause",
         ])
       #expect(visible.allSatisfy { $0.bounds.width >= 44 && $0.bounds.height >= 44 })
       for first in visible.indices {
@@ -97,6 +97,10 @@ struct TouchInputTests {
       #expect(surface.hitTest(CGPoint(x: size.width / 2, y: size.height / 2), with: nil) == nil)
       let focus = try #require(visible.first { $0.accessibilityLabel == "Focus" })
       #expect(focus.accessibilityValue == "Off")
+      let sprint = try #require(visible.first { $0.accessibilityLabel == "Run" })
+      #expect(sprint.accessibilityValue == "Off")
+      surface.update(mode: .exploring, generation: controls.touchGeneration, isSprinting: true)
+      #expect(sprint.accessibilityLabel == "Walk" && sprint.accessibilityValue == "On")
       surface.update(mode: .exploring, generation: controls.touchGeneration, isFocused: true)
       #expect(focus.accessibilityLabel == "Unfocus" && focus.accessibilityValue == "On")
       surface.update(mode: .paused, generation: controls.touchGeneration, isFocused: true)

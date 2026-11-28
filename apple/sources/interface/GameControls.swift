@@ -19,6 +19,8 @@ final class GameControls {
   private(set) var guardButtonName = "Guard"
   private(set) var dodgeButtonName = "Dodge"
   private(set) var focusButtonName = "Focus"
+  private(set) var sprintButtonName = "Run"
+  private(set) var sprintRequested = false
   private(set) var needsNeutralInput = true
   private(set) var touchControlsEnabled = true
   private(set) var hasController = false
@@ -60,6 +62,7 @@ final class GameControls {
   func requireNeutralInput() {
     // Pause must retain centred-stick contacts until every finger lifts.
     inputState = InputRules.State()
+    sprintRequested = false
     if !needsNeutralInput { needsNeutralInput = true }
   }
 
@@ -111,6 +114,7 @@ final class GameControls {
       controllerGuard: pad?.leftShoulder.isPressed == true,
       controllerDodge: pad?.buttonB.isPressed == true,
       controllerFocus: pad?.rightThumbstickButton?.isPressed == true,
+      controllerSprint: pad?.leftThumbstickButton?.isPressed == true,
       controllerPause: pad?.buttonMenu.isPressed == true,
       controllerAction: pad?.buttonA.isPressed == true,
       dpadUp: pad?.dpad.up.isPressed == true, dpadDown: pad?.dpad.down.isPressed == true,
@@ -118,11 +122,13 @@ final class GameControls {
       up: pressed(.keyW), down: pressed(.keyS),
       keyboardAttack: pressed(.keyF), keyboardGuard: pressed(.keyQ),
       keyboardDodge: pressed(.spacebar), keyboardFocus: pressed(.tab),
+      keyboardSprint: pressed(.leftShift) || pressed(.rightShift),
       keyboardPause: pressed(.escape),
       keyboardAction: pressed(.keyE), arrowUp: pressed(.upArrow), arrowDown: pressed(.downArrow),
       touchStick: touch.touchStick, touchIsTouching: touch.touchIsTouching,
       touchAttack: touch.touchAttack, touchGuard: touch.touchGuard,
-      touchDodge: touch.touchDodge, touchFocus: touch.touchFocus, touchPause: touch.touchPause,
+      touchDodge: touch.touchDodge, touchFocus: touch.touchFocus,
+      touchSprint: touch.touchSprint, touchPause: touch.touchPause,
       touchRestart: touch.touchRestart)
     #if DEBUG
       if let scriptedRaw { raw = scriptedRaw }
@@ -141,6 +147,7 @@ final class GameControls {
   func resolve(_ raw: InputRules.Raw, mode: GameSession.Mode) -> Input {
     let result = InputRules.resolve(raw, mode: mode, state: inputState)
     inputState = result.state
+    if sprintRequested != result.input.sprintHeld { sprintRequested = result.input.sprintHeld }
     if needsNeutralInput != inputState.needsNeutralInput {
       needsNeutralInput = inputState.needsNeutralInput
     }
@@ -201,34 +208,36 @@ final class GameControls {
     if profile is GCDualSenseGamepad {
       showSource(
         "PS5 controller", action: profile.buttonA.sfSymbolsName,
-        pause: "Options", attack: "R1", guardAction: "L1", dodge: "Circle", focus: "R3")
+        pause: "Options", attack: "R1", guardAction: "L1", dodge: "Circle", focus: "R3",
+        sprint: "L3")
     } else if profile is GCXboxGamepad {
       showSource(
         "Xbox controller", action: profile.buttonA.sfSymbolsName,
-        pause: "Menu", attack: "RB", guardAction: "LB", dodge: "B", focus: "Right stick click")
+        pause: "Menu", attack: "RB", guardAction: "LB", dodge: "B", focus: "Right stick click",
+        sprint: "Left stick click")
     } else {
       showSource(
         "Game controller", action: profile.buttonA.sfSymbolsName,
         pause: "Menu", attack: "Right shoulder", guardAction: "Left shoulder", dodge: "Button B",
-        focus: "Right stick click")
+        focus: "Right stick click", sprint: "Left stick click")
     }
   }
 
   private func showKeyboard() {
     showSource(
       "Keyboard · WASD", action: "e.square", pause: "Escape",
-      attack: "F", guardAction: "Q", dodge: "Space", focus: "Tab")
+      attack: "F", guardAction: "Q", dodge: "Space", focus: "Tab", sprint: "Shift")
   }
 
   private func showTouch() {
     showSource(
       "Touch controls", action: "hand.tap", pause: "Pause",
-      attack: "Attack", guardAction: "Guard", dodge: "Dodge", focus: "Focus")
+      attack: "Attack", guardAction: "Guard", dodge: "Dodge", focus: "Focus", sprint: "Run")
   }
 
   private func showSource(
     _ name: String, action: String?, pause: String, attack: String,
-    guardAction: String, dodge: String, focus: String
+    guardAction: String, dodge: String, focus: String, sprint: String
   ) {
     if sourceName != name { sourceName = name }
     if actionSymbol != action { actionSymbol = action }
@@ -237,6 +246,7 @@ final class GameControls {
     if guardButtonName != guardAction { guardButtonName = guardAction }
     if dodgeButtonName != dodge { dodgeButtonName = dodge }
     if focusButtonName != focus { focusButtonName = focus }
+    if sprintButtonName != sprint { sprintButtonName = sprint }
   }
 
   isolated deinit {

@@ -7,6 +7,7 @@ struct DuelCommand: Equatable, Sendable {
   var movement: SIMD2<Float> = .zero
   var attackPressed = false
   var guardHeld = false
+  var sprintHeld = false
   var dodgePressed = false
   var focusPressed = false
 
@@ -135,6 +136,8 @@ struct DuelSimulation: Sendable {
   static let enemyMaxHealth: Float = 168
   static let maxStamina: Float = 100
   static let movementSpeed: Float = 2.8
+  static let sprintSpeed: Float = 4.2
+  static let sprintStaminaPerSecond: Float = 20
   static let bufferWindow: Float = 0.15
   static let hitFlashDuration: Float = 0.16
   static let guardBreakStaggerDuration: Float = 0.5
@@ -158,6 +161,8 @@ struct DuelSimulation: Sendable {
   private var events: [DuelEvent] = []
   private var buffered: BufferedAction?
   private var staminaDelay: Float = 0
+  private var sprintNeedsRelease = false
+  private(set) var isSprinting = false
   private var enemyCooldown: Float = 1.1
   private var nextEnemyAttack: DuelAction.Kind = .sweep
   private var enemyApproachSide: Float = 0
@@ -219,6 +224,15 @@ struct DuelSimulation: Sendable {
     collision = PartyMotion(radius: DuelArena.radius, obstacles: obstacles)
   }
 
+  /// The route may release a leashed sentry only after it has returned home and recovered.
+  /// Re-engagement uses beginEncounter's fresh opponent while retaining the same hero/clock.
+  mutating func endEncounter() {
+    guard outcome == .fighting, enemyEnabled, enemy.action == nil else { return }
+    enemyEnabled = false
+    isFocused = false
+    buffered = nil
+  }
+
   mutating func heal(_ amount: Float) -> Float {
     guard outcome == .fighting, amount.isFinite, amount > 0 else { return 0 }
     let before = hero.health
@@ -236,6 +250,8 @@ struct DuelSimulation: Sendable {
   mutating func interrupt() {
     buffered = nil
     hero.guarding = false
+    isSprinting = false
+    sprintNeedsRelease = true
     events.removeAll(keepingCapacity: true)
   }
 
@@ -286,20 +302,37 @@ struct DuelSimulation: Sendable {
     resolveContacts()
     finishActions()
 
-    if hero.action == nil, !command.guardHeld, hero.stagger == 0, staminaDelay == 0 {
+    if hero.action == nil, !command.guardHeld, !isSprinting, hero.stagger == 0, staminaDelay == 0 {
       hero.stamina = min(Self.maxStamina, hero.stamina + 37 * dt)
     }
   }
 
   private mutating func moveHero(_ command: DuelCommand, dt: Float) {
+    isSprinting = false
+    if !command.sprintHeld { sprintNeedsRelease = false }
     hero.guarding =
       command.guardHeld && hero.action == nil && hero.stagger == 0 && hero.stamina > 0
     guard hero.action == nil, hero.stagger == 0 else { return }
     let direction = Self.validMovement(command.movement)
-    let speed = hero.guarding ? Self.movementSpeed * 0.4 : Self.movementSpeed
+    let moving = simd_length_squared(direction) > Movement.deadZone * Movement.deadZone
+    let canSprint =
+      command.sprintHeld && !sprintNeedsRelease && moving
+      && !command.guardHeld && !command.attackPressed && !command.dodgePressed && hero.stamina > 0
+    let speed =
+      hero.guarding
+      ? Self.movementSpeed * 0.4
+      : canSprint ? Self.sprintSpeed : Self.movementSpeed
+    let before = hero.position
     hero.position = move(
       hero.position, delta: direction * speed * dt, avoiding: enemyEnabled ? enemy.position : nil)
-    let facing = isFocused ? enemy.position - hero.position : hero.guarding ? .zero : direction
+    if canSprint, simd_distance_squared(before, hero.position) > 0.00000001 {
+      isSprinting = true
+      hero.stamina = max(0, hero.stamina - Self.sprintStaminaPerSecond * dt)
+      staminaDelay = 0.35
+      if hero.stamina == 0 { sprintNeedsRelease = true }
+    }
+    let facing =
+      isFocused && !isSprinting ? enemy.position - hero.position : hero.guarding ? .zero : direction
     if simd_length_squared(facing) > 0.0001 {
       hero.yaw = Movement.turn(
         from: hero.yaw, towards: Movement.yaw(towards: facing), limit: 5 * .pi * dt)

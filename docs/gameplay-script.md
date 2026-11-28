@@ -1,25 +1,39 @@
-# Gameplay walkthrough — a short dungeon journey
+# Outdoor house prototype — gameplay walkthrough
 
-**Assigned prototype:** [issue #243](https://github.com/RonildoBraga/lauder/issues/243), following the maintainer's negative duel feedback and basic-armature direction on [#241](https://github.com/RonildoBraga/lauder/issues/241). Implementation and Simulator validation are recorded; external review and human acceptance belong in the [prototype plan](prototype-plan.md#basic-rig-dungeon--review-and-playtest-pending). This anonymous mannequin does not rewrite the preserved [story bible](story/story-bible.md).
+**Status:** implementation candidate in [PR #265](https://github.com/RonildoBraga/lauder/pull/265), tracked by [issue #263](https://github.com/RonildoBraga/lauder/issues/263). The [prototype plan](prototype-plan.md) owns actual validation results. This is the next greybox slice; TestFlight build 49 remains the previously delivered dungeon.
 
-You begin at a quiet entry landing with a sword and shield. A closed side gate hints at a connection you cannot yet use. Ahead, a bent passage leads into the first chamber. The camera keeps its selected diagonal orientation while following you; low foreground wall cuts preserve your feet and nearby threats.
+## Arrive in the courtyard
 
-A sentry becomes visible through a clear doorway before engaging. Entering its room starts the encounter. You can approach, draw back towards the doorway, guard, dodge or exploit a committed attack's recovery. Focus lets you strafe and backpedal while facing an engaged opponent; it cannot select a guard hidden in another room. The sentry owes its preparation and recovery. Its body and weapon show the attack, with an amber ground warning where scenery permits the full envelope to be shown clearly.
+An anonymous basic mannequin arrives outside one house. The street continues around its north and south sides; this is a small bounded place to explore, with a low perimeter rather than corridors enclosing the approach. The diagonal camera keeps its selected orientation. The east entrance, rear service door and visible stair landings provide landmarks.
 
-The hero's plain articulated body makes foot placement, weight transfer, the shield and the swing readable. The basic Blender armature drives rigid limb shapes. Hands are simple blocks; sword and shield remain separate. Character skin, clothes, face and finger detail are outside this experiment. Gameplay still decides movement, accepted actions and actual contact.
+Move with WASD, the left stick or the touch stick. Analogue movement retains slower travel at lighter pressure. Hold Shift, toggle L3/left-stick click or tap the touch Run control to sprint. Sprint is faster and spends stamina; normal travel retains its existing resource rules. Guard/Attack/Dodge interrupt sprint. Exhaustion returns to normal travel until sprint is released/toggled off. Input-source changes, Pause and interruption require released controls as before. L3 is a toggle, not a button that must be held while steering.
 
-After defeating the first sentry, continue through the western passage. Exploration continues with your remaining health and stamina. In a small side alcove, a recovery find restores up to 40 health once per life. It remains available if you are already healthy, and cannot be consumed during an active encounter. Taking the detour has an immediate purpose before the next room.
+## Enter the workshop
 
-The second sentry guards the next chamber with the same small, readable combat vocabulary and a different opening attack. Only one encounter is active at a time. After clearing it, the western exit completes the route. The northern connection instead loops back towards the entry: approaching the side gate from its far side opens the shortcut, giving a short way back and making the layout recognisable.
+The roof and geometry above the occupied floor cut away automatically. Foreground wall tops disappear where they obscure the hero or visible threat; low bases and rear walls retain the room's shape. The solid collision footprint remains even when a wall top is hidden. Occupants do not fade with roofs.
 
-If you die, **Return to checkpoint** restores the encounters and the recovery find, while retaining an opened shortcut for the current run. **Restart** on Pause begins everything again, including the gate. Finishing the route offers **Run again**. These are this prototype's explicit reset rules, not a claimed copy of every historical Eitr demo mechanic.
+A sentry guards the workshop. Attack, directional Guard, Dodge and Focus keep their existing combat rules. Focus permits retreat while facing the opponent. Sprint temporarily faces the travel direction while retaining the selected target; ordinary focused facing returns when sprint stops. There is no new sprint attack or tap/hold delay on Dodge.
 
-## Controls and interruption
+A player can retreat through the entrance into the courtyard. Once sufficiently beyond the sentry's local leash and the sentry has returned home and finished its action, the encounter disengages. The sentry resets its health on the next engagement; the hero's injury remains. Leaving does not award a clear or preserve chip damage. This permits retreat without making repeated free attacks the completion strategy.
 
-Move with the left stick, touch stick or WASD. Attack uses R1/RB, touch Attack or F; hold L1/LB, touch Guard or Q to defend; Circle/B, touch Dodge or Space makes a short evasive step. R3, touch Focus or Tab toggles facing towards the active enemy. Options/Menu, touch Pause or Escape pauses. E/Cross/A confirms menu choices; touch has dedicated controls. The find and shortcut use proximity, so this experiment adds no interaction button.
+## Explore the house
 
-Pause freezes the run. Source changes, disconnection and returning to the app require neutral controls before new input. Every captured touch finger must lift, including one resting at the centre of the stick. Returning to checkpoint or restarting also clears pending actions and focus.
+Beyond the workshop is a broad hall and a living/service room, connected by believable door openings. A second sentry uses the other existing attack profile. Health and stamina carry between fights. The first prototype has sequential sentries, rather than enemy groups or pursuit across floors.
 
-## What this experiment should establish
+Stairs connect explicit ground, upper and cellar levels. Walk onto a landing and along its ramp; the body and camera change elevation smoothly. Decorative treads follow the same ramp. The first prototype does not permit fighting or sprinting on stairs. Finish or disengage the local encounter before using them; hidden geometry never creates a shortcut through a floor. Reverse direction to turn back. The active connection owns traversal until the character clears a landing, then the destination floor becomes authoritative.
 
-The target is a short route with purposeful approach, readable combat, a useful detour and a satisfying connection back. Its intended first-play length is approximately three to five minutes, not an automatic-playtest duration guarantee. Judge whether movement and contact feel coherent, whether positioning and defence offer useful choices, and whether another attempt is appealing. A larger dungeon, character artwork, extra weapons and progression follow that evidence.
+Upstairs, an observation point gives a view over the courtyard and counts as a discovery. Its floor stays visible while the roof/ceiling above it disappears. An upstairs character cannot Focus, hit or trigger something directly beneath them. The camera follows elevation without changing its pitch or yaw.
+
+The cellar contains recovery supplies. A real injury can recover up to 40 health, once per life and outside combat. At full health the supplies remain available. Descending removes only the house's covering slabs/terrain; outdoor terrain elsewhere remains visible. The cellar's walls, stair opening and occupied floor still establish the space.
+
+## Open a useful return
+
+The west service door opens from inside. It supplies a shorter route back to the courtyard; the two outdoor paths make the return leg different from retracing the rooms. After both sentries, the upstairs observation and cellar exploration, the southwest street exit completes the small route. These are greybox objectives for testing exploration, not a settled campaign or inventory system.
+
+Death Retry restores encounters, discoveries and recovery supplies, retaining the opened service shortcut. Pause Restart resets the whole route, including the shortcut. Neither operation changes the selected camera framing or brings back held input.
+
+## What this slice should establish
+
+A recorded journey must actually traverse the outdoor approach, rooms, both stair connections and return paths with ordinary shared input. Separate routes exercise sprint/stamina, defence, Focus and pause/recovery. Roof/wall state and elevation are recorded alongside contact and route progress. Native tests cover layer isolation, stair/hole boundaries, input priority and visual/collision separation.
+
+Simulator routes establish repeatable implementation behaviour, not physical touch/controller comfort, sustained phone performance or enjoyment. The [architecture](architecture.md) and [ADR 0024](decisions/0024-outdoor-house-prototype.md) record ownership and limits. Further buildings, art, streaming and combat expansion follow evidence that this small route is worth playing.

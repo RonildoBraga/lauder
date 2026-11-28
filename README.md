@@ -26,7 +26,7 @@ Use Xcode 27.2 and an iOS 27 or later iPhone Simulator. Read [CONTRIBUTING.md](C
 
     ./apple/scripts/play
     ./scripts/check
-    ./apple/scripts/playtest dungeon-journey dungeon-defence dungeon-recovery dungeon-focus
+    ./apple/scripts/playtest outdoor-journey outdoor-defence outdoor-recovery outdoor-focus outdoor-sprint
 
 For the projection comparison, use `./apple/scripts/play --camera-projection orthographic` or `--camera-projection perspective`. Debug scripts also retain `--camera-pitch 30.5`, `35` or `40`. The working preview uses orthographic projection at 35°, including its Release configuration. [Contributing](CONTRIBUTING.md#scripted-simulator-playtests) describes matched-scale recordings.
 
@@ -34,13 +34,14 @@ For the projection comparison, use `./apple/scripts/play --camera-projection ort
 | --- | --- | --- | --- |
 | Move | WASD | Left stick | Movement stick |
 | Attack | F | R1 / RB | Attack |
+| Sprint | Hold Shift | Toggle L3 / Left stick click | Run / Walk toggle |
 | Guard | Hold Q | Hold L1 / LB | Hold Guard |
 | Dodge | Space | Circle / B | Dodge |
 | Focus / unfocus enemy | Tab | R3 / Right stick click | Focus / Unfocus |
 | Pause / resume | Escape | Options / Menu | Pause / Resume |
 | Menu confirm / outcome Retry | E | Cross / A | Dedicated button |
 
-Focus lets the hero strafe or retreat while turning towards the enemy; a ground ring marks the selection. Without focus, Guard holds facing, while a free slash takes the movement direction when requested and commits when accepted. Release Guard to recover stamina. The enemy briefly seeks a side approach and commits its attack direction before preparation; amber ground shapes supplement the broad sweep and narrow thrust poses. Wait for recovery to punish. Dodge has a vulnerable start and finish. A room kill releases Focus and continues exploration. Death Retry restores the run at the checkpoint while keeping an opened shortcut; Pause Restart resets everything.
+Sprint adds faster travel with stamina cost; its movement facing temporarily takes priority while retaining Focus. Focus otherwise lets the hero strafe or retreat while turning towards the enemy; a ground ring marks the selection. Without focus, Guard holds facing, while a free slash takes the movement direction when requested and commits when accepted. Release Guard to recover stamina. The enemy briefly seeks a side approach and commits its attack direction before preparation; amber ground shapes supplement the broad sweep and narrow thrust poses. Wait for recovery to punish. Dodge has a vulnerable start and finish. A room kill releases Focus and continues exploration. Death Retry restores the run at the checkpoint while keeping an opened shortcut; Pause Restart resets everything.
 
 Simulator keyboard/pointer iteration is the everyday path. Live controller forwarding has not worked in the tested Simulator setup; controller enumeration is not proof of input delivery. Touch/controller comfort, audio, sustained phone performance and enjoyment need physical playtests.
 

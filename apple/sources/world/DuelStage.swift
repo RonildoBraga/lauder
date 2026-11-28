@@ -23,6 +23,11 @@ final class DuelStage {
     let hasShield: Bool
   }
 
+  private let environment = EnvironmentPresentation()
+  var environmentRoofVisible: Bool { environment.roofVisible }
+  var environmentCutWallCount: Int { environment.cutWallCount }
+  var environmentLevelName: String { environment.levelName }
+
   private let hero: Figure
   private let enemy: Figure
   private let focusRing = Entity()
@@ -33,12 +38,15 @@ final class DuelStage {
   private let shortcutDoor = Entity()
   private let healingAvailable = Entity()
   private let healingSpent = Entity()
+  private let upperLookout = Entity()
+  private var doorwayFrames: [Entity] = []
   private var clearedMarkers: [(Int, Entity)] = []
   private struct WarningKey: Equatable {
     let kind: DuelAction.Kind
     let origin: SIMD2<Float>
     let direction: SIMD2<Float>
     let shortcutOpen: Bool
+    let level: DungeonLayout.Level
   }
   private var warningKey: WarningKey?
   private var preparedTriangleCount = 0
@@ -116,26 +124,38 @@ final class DuelStage {
     presentWarning(simulation)
   }
 
-  func present(_ run: DungeonRun, deltaTime: Float) {
-    presentFighters(hero: run.hero, enemy: run.visibleEnemy, deltaTime: deltaTime)
+  func present(
+    _ run: DungeonRun, deltaTime: Float, projection: CameraProjection? = nil
+  ) {
+    let view =
+      projection
+      ?? CameraRig(
+        offset: WorldCamera.offset, fieldOfView: WorldCamera.fieldOfView, over: run.hero.position,
+        orthographicHeight: WorldCamera.orthographicHeight, elevation: run.heroElevation
+      ).projection(aspect: 1)
+    environment.present(run, projection: view, deltaTime: deltaTime)
+    presentFighters(
+      hero: run.hero, enemy: run.visibleEnemy, deltaTime: deltaTime,
+      heroElevation: run.heroElevation, enemyElevation: run.enemyElevation)
     focusRing.isEnabled = run.activeEncounter != nil && run.isFocused
     if let enemy = run.enemy {
-      focusRing.position = [enemy.position.x, 0, enemy.position.y]
+      focusRing.position = [enemy.position.x, run.enemyElevation, enemy.position.y]
       presentWarning(run.simulation)
       if attackWarning.isEnabled, let action = enemy.action {
         let key = WarningKey(
           kind: action.kind, origin: enemy.position, direction: action.direction,
-          shortcutOpen: run.shortcutOpen)
+          shortcutOpen: run.shortcutOpen, level: run.currentLevel)
         if key != warningKey {
           warningKey = key
           prepareReachableWarning(
-            action: action, origin: enemy.position, shortcutOpen: run.shortcutOpen)
+            action: action, origin: enemy.position, shortcutOpen: run.shortcutOpen,
+            level: run.currentLevel)
         }
         sweepWarning.isEnabled = false
         thrustWarning.isEnabled = false
         // Vertices are already certified in world space. Do not re-transform rounded edge
         // vertices afterwards; this also freezes the cue to the accepted attack, not the hero.
-        attackWarning.position = [0, 0.004, 0]
+        attackWarning.position = [0, run.enemyElevation + 0.004, 0]
         attackWarning.orientation = .init()
         reachableWarning.isEnabled = preparedTriangleCount > 0
         if preparedTriangleCount == 0 { hideWarning() }
@@ -146,24 +166,31 @@ final class DuelStage {
       hideWarning()
       warningKey = nil
     }
-    shortcutDoor.isEnabled = !run.shortcutOpen
-    healingAvailable.isEnabled = !run.healingUsed
-    healingSpent.isEnabled = run.healingUsed
-    for (id, marker) in clearedMarkers { marker.isEnabled = run.clearedEncounters.contains(id) }
+    shortcutDoor.isEnabled = !run.shortcutOpen && run.visibilityLevel != .cellar
+    let atHealingLevel = run.currentLevel == DungeonLayout.healingLevel
+    healingAvailable.isEnabled = !run.healingUsed && atHealingLevel
+    healingSpent.isEnabled = run.healingUsed && atHealingLevel
+    upperLookout.isEnabled = run.currentLevel == .upper
+    for frame in doorwayFrames { frame.isEnabled = run.visibilityLevel != .cellar }
+    for (id, marker) in clearedMarkers {
+      marker.isEnabled = run.clearedEncounters.contains(id) && run.visibilityLevel != .cellar
+    }
   }
 
   func resetMotion() {
     hero.mannequin.resetMotion()
     enemy.mannequin.resetMotion()
     warningKey = nil
+    environment.reset()
   }
 
   private func prepareReachableWarning(
-    action: DuelAction, origin: SIMD2<Float>, shortcutOpen: Bool
+    action: DuelAction, origin: SIMD2<Float>, shortcutOpen: Bool, level: DungeonLayout.Level
   ) {
     let triangles = AttackWarningGeometry.reachable(
       envelope: Self.envelope(kind: action.kind), origin: origin, direction: action.direction,
-      floors: DungeonLayout.floors, obstacles: DungeonLayout.obstacles(shortcutOpen: shortcutOpen),
+      floors: DungeonLayout.level(level).floors,
+      obstacles: DungeonLayout.obstacles(shortcutOpen: shortcutOpen, level: level),
       radius: DuelArena.radius)
     reachableWarning.children.removeAll()
     preparedTriangleCount = triangles.count
@@ -187,61 +214,24 @@ final class DuelStage {
   }
 
   private func presentFighters(
-    hero fighter: DuelFighter, enemy visible: DuelFighter?, deltaTime: Float
+    hero fighter: DuelFighter, enemy visible: DuelFighter?, deltaTime: Float,
+    heroElevation: Float = 0, enemyElevation: Float = 0
   ) {
-    pose(hero, fighter: fighter, deltaTime: deltaTime)
+    pose(hero, fighter: fighter, deltaTime: deltaTime, elevation: heroElevation)
     let appeared = !enemy.body.isEnabled
     enemy.body.isEnabled = visible != nil
-    if let visible { pose(enemy, fighter: visible, deltaTime: appeared ? 0 : deltaTime) }
+    if let visible {
+      pose(enemy, fighter: visible, deltaTime: appeared ? 0 : deltaTime, elevation: enemyElevation)
+    }
   }
 
   private func buildDungeon() {
+    root.addChild(environment.root)
     let void = Self.box(
-      size: [100, 0.1, 100], position: [-10, -0.3, 4],
+      size: [100, 0.1, 100], position: [-8, -3.4, 1],
       color: UIColor(red: 0.035, green: 0.043, blue: 0.052, alpha: 1))
-    void.name = "dungeon.void"
+    void.name = "environment.void"
     root.addChild(void)
-    for (index, floor) in DungeonLayout.floors.enumerated() {
-      let centre = (floor.minimum + floor.maximum) / 2
-      let size = floor.maximum - floor.minimum
-      let chamber = size.x > 5 && size.y > 5
-      let slab = Self.box(
-        size: [size.x, 0.18, size.y], position: [centre.x, -0.1, centre.y],
-        color: chamber
-          ? UIColor(red: 0.24, green: 0.26, blue: 0.28, alpha: 1)
-          : UIColor(red: 0.19, green: 0.21, blue: 0.23, alpha: 1))
-      slab.name = "dungeon.floor.\(index)"
-      root.addChild(slab)
-      if chamber {
-        for x in stride(from: floor.minimum.x + 2, to: floor.maximum.x, by: 2) {
-          root.addChild(
-            Self.box(
-              size: [0.018, 0.006, size.y], position: [x, -0.007, centre.y],
-              color: UIColor(white: 0.13, alpha: 1)))
-        }
-        for z in stride(from: floor.minimum.y + 2, to: floor.maximum.y, by: 2) {
-          root.addChild(
-            Self.box(
-              size: [size.x, 0.006, 0.018], position: [centre.x, -0.007, z],
-              color: UIColor(white: 0.13, alpha: 1)))
-        }
-      }
-    }
-    for (index, wall) in DungeonLayout.walls.enumerated() {
-      let centre = (wall.bounds.minimum + wall.bounds.maximum) / 2
-      let size = wall.bounds.maximum - wall.bounds.minimum
-      let stone = Self.box(
-        size: [size.x, wall.height, size.y], position: [centre.x, wall.height / 2, centre.y],
-        color: UIColor(red: 0.13, green: 0.15, blue: 0.18, alpha: 1))
-      stone.name = "dungeon.wall.\(index)"
-      root.addChild(stone)
-      let cap = Self.box(
-        size: [size.x + 0.035, 0.055, size.y + 0.035],
-        position: [centre.x, wall.height + 0.025, centre.y],
-        color: UIColor(red: 0.28, green: 0.29, blue: 0.30, alpha: 1))
-      cap.name = "dungeon.wall-cap.\(index)"
-      root.addChild(cap)
-    }
     for doorway in DungeonLayout.doorways {
       addDoorway(
         name: doorway.name, centre: doorway.centre, width: doorway.width, alongX: doorway.alongX)
@@ -281,8 +271,20 @@ final class DuelStage {
       Self.box(
         size: [0.55, 0.055, 0.55], position: [cache.x, 0.027, cache.y],
         color: UIColor(red: 0.12, green: 0.18, blue: 0.17, alpha: 1)))
+    healingAvailable.position.y = DungeonLayout.level(DungeonLayout.healingLevel).elevation
+    healingSpent.position.y = healingAvailable.position.y
     root.addChild(healingAvailable)
     root.addChild(healingSpent)
+    upperLookout.name = "environment.upper-discovery"
+    upperLookout.addChild(
+      Self.lamp(
+        size: [0.75, 0.025, 0.75],
+        position: [
+          DungeonLayout.upperDiscovery.x, DungeonLayout.level(.upper).elevation + 0.015,
+          DungeonLayout.upperDiscovery.y,
+        ],
+        color: UIColor(red: 0.78, green: 0.7, blue: 0.42, alpha: 1)))
+    root.addChild(upperLookout)
     for encounter in DungeonLayout.encounters {
       let marker = Self.lamp(
         size: [0.42, 0.025, 0.42], position: [encounter.home.x, 0.015, encounter.home.y],
@@ -329,6 +331,7 @@ final class DuelStage {
         size: [width, 0.025, 0.15], position: [0, 0.006, 0],
         color: UIColor(red: 0.43, green: 0.35, blue: 0.22, alpha: 1)))
     root.addChild(doorway)
+    doorwayFrames.append(doorway)
   }
 
   private static func lamp(size: SIMD3<Float>, position: SIMD3<Float>, color: UIColor)
@@ -449,8 +452,10 @@ final class DuelStage {
     return entity
   }
 
-  private func pose(_ figure: Figure, fighter: DuelFighter, deltaTime: Float) {
-    figure.body.position = [fighter.position.x, 0, fighter.position.y]
+  private func pose(
+    _ figure: Figure, fighter: DuelFighter, deltaTime: Float, elevation: Float = 0
+  ) {
+    figure.body.position = [fighter.position.x, elevation, fighter.position.y]
     figure.body.orientation = simd_quatf(angle: fighter.yaw, axis: [0, 1, 0])
     let action = fighter.action
     let angle: Float = action?.bladeAngle ?? 0

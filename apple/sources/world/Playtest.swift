@@ -6,16 +6,18 @@
   /// Native command routes through the actual dungeon; never inject damage, poses or progress.
   @MainActor
   final class PlaytestRunner {
-    enum Route: Sendable { case journey, defence, recovery, focus }
+    enum Route: Sendable { case journey, defence, recovery, focus, sprint }
     private nonisolated static let journey = Route.journey
     private nonisolated static let defence = Route.defence
     private nonisolated static let recovery = Route.recovery
     private nonisolated static let focus = Route.focus
+    private nonisolated static let sprint = Route.sprint
     nonisolated static let scenarios: [(String, Route)] = [
-      ("dungeon-journey", journey),
-      ("dungeon-defence", defence),
-      ("dungeon-recovery", recovery),
-      ("dungeon-focus", focus),
+      ("outdoor-journey", journey),
+      ("outdoor-defence", defence),
+      ("outdoor-recovery", recovery),
+      ("outdoor-focus", focus),
+      ("outdoor-sprint", sprint),
     ]
     nonisolated static var scenarioNames: [String] { scenarios.map(\.0) }
 
@@ -68,6 +70,11 @@
       let shortcutOpen: Bool
       let healingUsed: Bool
       let marks: [Mark]
+      let levelsVisited: [Int]
+      let minimumElevation: Float
+      let maximumElevation: Float
+      let roofHiddenFrames: Int
+      let cutawayFrames: Int
     }
 
     let name: String
@@ -95,6 +102,13 @@
     private var currentWindupWarned = false
     private var folder: URL?
     private var orientation = "unknown"
+    private var levelsVisited: Set<Int> = []
+    private var minimumElevation: Float = 0
+    private var maximumElevation: Float = 0
+    private var roofHiddenFrames = 0
+    private var cutawayFrames = 0
+    private var normalTravel: Float = 0
+    private var sprintStartStamina: Float = 0
 
     var isFinished: Bool { summary != nil }
     var status: String {
@@ -102,10 +116,11 @@
     }
     private var steps: Int {
       switch route {
-      case .journey: 7
+      case .journey: 9
       case .defence: 3
       case .recovery: 4
       case .focus: 5
+      case .sprint: 4
       }
     }
 
@@ -120,7 +135,7 @@
           do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try
-              "seconds,heroX,heroZ,enemyX,enemyZ,heroHealth,enemyHealth,stamina,mode,focused,heroYaw,encounter,cleared,shortcut,healing,enemyAction,enemyPhase,warningVisible,warningTriangles\n"
+              "seconds,heroX,heroZ,enemyX,enemyZ,heroHealth,enemyHealth,stamina,mode,focused,heroYaw,encounter,cleared,shortcut,healing,enemyAction,enemyPhase,warningVisible,warningTriangles,level,elevation,roofVisible,cutWalls,sprinting\n"
               .write(
                 to: folder.appendingPathComponent("trace.csv"), atomically: true, encoding: .utf8)
             try "".write(
@@ -144,6 +159,7 @@
       case .defence: return defenceInput(world)
       case .recovery: return recoveryInput(world)
       case .focus: return focusInput(world)
+      case .sprint: return sprintInput(world)
       }
     }
 
@@ -167,7 +183,7 @@
       if world.run.activeEncounter == 0, simd_distance(world.run.hero.position, [0, 1.2]) < 0.13 {
         return nil
       }
-      return walk(world, through: [[0, 7], [0, 5.2], [3.2, 5.2], [3.2, 1.2], [0, 1.2]]) ?? .init()
+      return walk(world, through: [[5, 5.2], [3.2, 5.2], [3.2, 1.2], [0, 1.2]]) ?? .init()
     }
 
     private func combatInput(_ world: GameWorld) -> InputRules.Raw {
@@ -224,59 +240,89 @@
         mark("first room cleared")
         advance()
       case 2:
-        if let input = walk(world, through: [[-4, -1.8], [-8.5, -1.8], [-8.5, 1]]) {
-          return input
-        }
-        guard world.run.healingUsed else {
-          fail("The useful recovery find did not heal a real injury", world: world)
-          return .init()
+        if world.run.activeEncounter == nil {
+          return walk(world, through: [[-4, -1.8], [-8.5, -1.8], [-11.8, -1.8]]) ?? .init()
         }
         completed = 3
-        mark("healing alcove discovered")
+        mark("living room entered")
         advance()
       case 3:
-        if world.run.activeEncounter == nil {
-          // Finish comfortably inside the activation area, beyond the waypoint tolerance.
-          return walk(world, through: [[-8.5, -1.8], [-10.5, -1.8], [-11.8, -1.8]]) ?? .init()
-        }
+        if !world.run.clearedEncounters.contains(1) { return combatInput(world) }
         completed = 4
-        mark("second room entered")
+        mark("living room cleared")
         advance()
       case 4:
-        if !world.run.clearedEncounters.contains(1) { return combatInput(world) }
+        if let input = walk(
+          world,
+          through: [
+            [-11.8, -1.8], [-8.5, -1.8], [-4, -1.8], [0.8, 0.1], [0.8, -4.55],
+            [-3.5, -4.55], [-3.5, -1.5], [-3.5, -4.55], [0.8, -4.55], [0.8, 0.1], [-4, 0.1],
+            [-4, -1.8],
+          ])
+        {
+          return input
+        }
+        guard world.run.visitedLevels.contains(.upper), world.run.currentLevel == .ground else {
+          fail("Upstairs discovery and stair return did not complete", world: world)
+          return .init()
+        }
         completed = 5
-        mark("second room cleared")
+        mark("upstairs explored and returned")
         advance()
       case 5:
         if let input = walk(
           world,
           through: [
-            [-11.8, -1.8], [-14.5, -1.8], [-14.5, 3.5], [-14.5, 7], [-3.2, 7], [0, 7], [0, 10.5],
+            [-8.5, -1.8], [-11.8, -1.8], [-12.5, 0.3], [-15, 0.3], [-15, -5.65], [-12.5, -5.65],
+            [-12.5, -4],
           ])
         {
           return input
         }
-        guard world.run.shortcutOpen else {
-          fail("The far-side return did not open the shortcut", world: world)
+        guard world.run.currentLevel == .cellar, world.run.healingUsed else {
+          fail("The cellar find did not heal the real injury", world: world)
           return .init()
         }
         completed = 6
-        mark("shortcut returned to checkpoint")
+        mark("cellar recovery discovered")
         advance()
-      default:
-        if world.run.outcome != .won {
-          return walk(
-            world,
-            through: [[0, 7], [-3.2, 7], [-14.5, 7], [-14.5, 3.5], [-14.5, -3], [-20.5, -3]])
-            ?? .init()
+      case 6:
+        if let input = walk(
+          world,
+          through: [
+            [-12.5, -5.65], [-15, -5.65], [-15, 0.3], [-15, 0.8], [-16.8, 0.8], [-16.8, -3],
+          ])
+        {
+          return input
         }
-        guard world.run.clearedEncounters.count == 2, world.run.healingUsed, world.run.shortcutOpen
-        else {
-          fail("The exit did not retain the completed journey", world: world)
+        guard world.run.currentLevel == .ground, world.run.shortcutOpen else {
+          fail("Cellar return or service shortcut did not open", world: world)
           return .init()
         }
         completed = 7
-        mark("dungeon exit reached")
+        mark("cellar returned and service door opened")
+        advance()
+      case 7:
+        if let input = walk(
+          world, through: [[-19, -3], [-20, 5], [5, 5], DungeonLayout.heroSpawn])
+        {
+          return input
+        }
+        completed = 8
+        mark("outdoor shortcut returned to checkpoint")
+        advance()
+      default:
+        if world.run.outcome != .won {
+          return walk(world, through: [[6, 5], [6, -9.5], [-22.5, -9.5]]) ?? .init()
+        }
+        guard world.run.clearedEncounters.count == 2, world.run.healingUsed, world.run.shortcutOpen,
+          levelsVisited == Set([-1, 0, 1]), minimumElevation <= -2.99, maximumElevation >= 2.99
+        else {
+          fail("The exit did not retain the completed house journey", world: world)
+          return .init()
+        }
+        completed = 9
+        mark("outdoor exit reached")
         finish(world)
       }
       return .init()
@@ -383,6 +429,57 @@
       return .init()
     }
 
+    private func sprintInput(_ world: GameWorld) -> InputRules.Raw {
+      switch stage {
+      case 0:
+        if movementStart == .zero { movementStart = world.run.hero.position }
+        if stageSeconds < 0.5 { return .init(stick: stick(towards: [-1, 0])) }
+        normalTravel = simd_distance(movementStart, world.run.hero.position)
+        sprintStartStamina = world.run.hero.stamina
+        movementStart = world.run.hero.position
+        completed = 1
+        mark("ordinary outdoor travel")
+        advance()
+      case 1:
+        if stageSeconds < 0.5 {
+          return .init(stick: stick(towards: [-1, 0]), keyboardSprint: true)
+        }
+        let travelled = simd_distance(movementStart, world.run.hero.position)
+        guard travelled > normalTravel * 1.3,
+          world.run.hero.stamina < sprintStartStamina - 5
+        else {
+          fail("Sprint did not travel faster with a real stamina cost", world: world)
+          return .init()
+        }
+        completed = 2
+        mark("faster sprint spends stamina")
+        advance()
+      case 2:
+        if world.run.hero.stamina > 0.001 {
+          let x = world.run.hero.position.x
+          if x < -18 { retreating = true }
+          if x > 6 { retreating = false }
+          return .init(stick: stick(towards: [retreating ? 1 : -1, 0]), keyboardSprint: true)
+        }
+        completed = 3
+        movementStart = world.run.hero.position
+        mark("sprint exhaustion returns to ordinary travel")
+        advance()
+      default:
+        if stageSeconds < 0.7 { return .init() }
+        guard world.run.hero.stamina > 0, world.run.hero.health == 100,
+          world.run.currentLevel == .ground
+        else {
+          fail("Released sprint did not recover safely outdoors", world: world)
+          return .init()
+        }
+        completed = 4
+        mark("released sprint recovers")
+        finish(world)
+      }
+      return .init()
+    }
+
     private func recoveryInput(_ world: GameWorld) -> InputRules.Raw {
       switch stage {
       case 0:
@@ -457,6 +554,11 @@
     func record(world: GameWorld, deltaTime: Float, milliseconds: Double) {
       guard !isFinished, deltaTime.isFinite, deltaTime > 0 else { return }
       frames += 1
+      levelsVisited.insert(world.run.currentLevel.rawValue)
+      minimumElevation = min(minimumElevation, world.run.heroElevation)
+      maximumElevation = max(maximumElevation, world.run.heroElevation)
+      if !world.environmentRoofVisible { roofHiddenFrames += 1 }
+      if world.environmentCutWallCount > 0 { cutawayFrames += 1 }
       seconds += min(deltaTime, 0.2)
       stageSeconds += min(deltaTime, 0.2)
       frameTimes.append(Double(deltaTime) * 1_000)
@@ -504,7 +606,9 @@
           "\(seconds),\(hero.position.x),\(hero.position.y),\(enemy.position.x),\(enemy.position.y),"
             + "\(hero.health),\(enemy.health),\(hero.stamina),\(world.session.mode),\(world.run.isFocused),\(hero.yaw),"
             + "\(world.run.activeEncounter ?? -1),\(world.run.clearedEncounters.count),\(world.run.shortcutOpen),\(world.run.healingUsed),"
-            + "\(kind),\(phase),\(warningVisible),\(world.warningTriangleCount)\n",
+            + "\(kind),\(phase),\(warningVisible),\(world.warningTriangleCount),"
+            + "\(world.run.currentLevel.rawValue),\(world.run.heroElevation),\(world.environmentRoofVisible),"
+            + "\(world.environmentCutWallCount),\(world.simulation.isSprinting)\n",
           to: folder.appendingPathComponent("trace.csv"))
       }
       if seconds > 180 { fail("Scenario exceeded its 180-second budget", world: world) }
@@ -557,7 +661,10 @@
         warningsShown: seenWarnings.sorted(),
         windupsObserved: windupsObserved, windupsWarned: windupsWarned,
         encountersCleared: world.run.clearedEncounters.sorted(),
-        shortcutOpen: world.run.shortcutOpen, healingUsed: world.run.healingUsed, marks: marks)
+        shortcutOpen: world.run.shortcutOpen, healingUsed: world.run.healingUsed, marks: marks,
+        levelsVisited: levelsVisited.sorted(), minimumElevation: minimumElevation,
+        maximumElevation: maximumElevation, roofHiddenFrames: roofHiddenFrames,
+        cutawayFrames: cutawayFrames)
       if let folder, let summary {
         do {
           try JSONEncoder().encode(summary).write(

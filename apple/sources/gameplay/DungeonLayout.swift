@@ -1,14 +1,68 @@
 import simd
 
-/// One authored flat route. Collision, presentation and encounter triggers share these metres.
+/// One small outdoor site and one house. Rules and presentation share all distances in metres.
 enum DungeonLayout {
+  enum Level: Int, CaseIterable, Sendable { case cellar = -1, ground = 0, upper = 1 }
+
   struct Wall: Sendable {
     let bounds: PartyMotion.Box
     let height: Float
   }
 
+  struct Storey: Sendable {
+    let id: Level
+    let elevation: Float
+    let floors: [PartyMotion.Box]
+    let walls: [Wall]
+  }
+
+  struct Stair: Sendable {
+    let id: Int
+    let from: Level
+    let to: Level
+    let start: SIMD2<Float>
+    let end: SIMD2<Float>
+    let width: Float
+
+    var direction: SIMD2<Float> { simd_normalize(end - start) }
+    var length: Float { simd_distance(start, end) }
+    var corridor: PartyMotion.Box {
+      let side = SIMD2<Float>(abs(direction.y), abs(direction.x)) * width / 2
+      return .init(minimum: simd_min(start, end) - side, maximum: simd_max(start, end) + side)
+    }
+    var collision: [PartyMotion.Box] {
+      // All prototype stairs are aligned with Z. A smooth ramp is enclosed by real side walls.
+      let b = corridor
+      return [
+        box(b.minimum.x - 0.3, b.minimum.y - 0.8, b.minimum.x, b.maximum.y + 0.8),
+        box(b.maximum.x, b.minimum.y - 0.8, b.maximum.x + 0.3, b.maximum.y + 0.8),
+        box(b.minimum.x, b.minimum.y - 1.1, b.maximum.x, b.minimum.y - 0.8),
+        box(b.minimum.x, b.maximum.y + 0.8, b.maximum.x, b.maximum.y + 1.1),
+      ]
+    }
+    func progress(at position: SIMD2<Float>) -> Float {
+      simd_dot(position - start, direction) / length
+    }
+    func elevation(at position: SIMD2<Float>) -> Float {
+      let t = min(1, max(0, progress(at: position)))
+      return level(from).elevation + (level(to).elevation - level(from).elevation) * t
+    }
+    func entry(from level: Level, at position: SIMD2<Float>, movement: SIMD2<Float>) -> Bool {
+      guard level == from || level == to else { return false }
+      let endpoint = level == from ? start : end
+      let towards = level == from ? direction : -direction
+      let offset = position - endpoint
+      let side = SIMD2<Float>(-direction.y, direction.x)
+      return abs(simd_dot(offset, direction)) <= 0.5
+        && abs(simd_dot(offset, side)) <= width / 2 - DuelArena.radius - 0.025
+        && simd_length(movement) > Movement.deadZone
+        && simd_dot(simd_normalize(movement), towards) > 0.75
+    }
+  }
+
   struct Encounter: Sendable {
     let id: Int
+    let level: Level
     let home: SIMD2<Float>
     let activation: PartyMotion.Box
     let leash: Float
@@ -22,75 +76,106 @@ enum DungeonLayout {
     let alongX: Bool
   }
 
-  static let heroSpawn = SIMD2<Float>(0, 10.5)
+  static let siteBounds = box(-24, -12, 10, 14)
+  static let buildingBounds = box(-18, -7, 2, 2)
+  static let heroSpawn = SIMD2<Float>(5, 9)
   static let firstEntry = SIMD2<Float>(0, 1.2)
   static let secondEntry = SIMD2<Float>(-11.5, -1.8)
-  static let healingPosition = SIMD2<Float>(-8.5, 1)
-  static let healingArea = box(-9.4, 0.1, -7.6, 1.9)
-  static let shortcutOpening = box(-4, 6.3, -2.3, 7.7)
-  static let exitArea = box(-21.5, -4, -20, -2)
-  static let exitPosition = SIMD2<Float>(-20.75, -3)
+  static let healingLevel: Level = .cellar
+  static let exitLevel: Level = .ground
+  static let healingPosition = SIMD2<Float>(-12.5, -4)
+  static let healingArea = box(-13.2, -4.7, -11.8, -3.3)
+  static let shortcutOpening = box(-17.4, -4.2, -16.3, -1.8)
+  static let exitArea = box(-23.5, -10.5, -21.5, -8.5)
+  static let exitPosition = SIMD2<Float>(-22.5, -9.5)
+  static let upperDiscovery = SIMD2<Float>(-3.5, -1.5)
+  static let cellarDiscovery = SIMD2<Float>(-12.5, -4)
 
-  static let floors: [PartyMotion.Box] = [
-    box(-2, 8, 2, 12),  // Safe entry/checkpoint.
-    box(-1.5, 6.5, 1.5, 8),  // Two turns before the first chamber's eastern doorway.
-    box(-1.5, 4, 4.5, 6.5),
-    box(2, -0.5, 4.5, 5),
-    box(-6, -5, 2, 2),
-    box(-11, -3, -6, -0.5),
-    box(-10, -0.5, -7, 2),  // Optional recovery alcove, between encounters.
-    box(-18, -7, -11, 1),
-    box(-16, 1, -13, 7),  // Return corridor opens the shortcut from its far side.
-    box(-16, 6, 0, 8),
-    box(-22, -7, -18, 1),  // Exit beyond the second room.
+  static let stairs: [Stair] = [
+    Stair(id: 0, from: .ground, to: .upper, start: [0.8, -0.5], end: [0.8, -4], width: 1.8),
+    Stair(id: 1, from: .ground, to: .cellar, start: [-15, -0.2], end: [-15, -5], width: 1.8),
   ]
+
+  /// Floor slabs have real stair openings; they are not hidden colliders or fake painted holes.
+  static let levels: [Storey] = [
+    Storey(
+      id: .ground, elevation: 0,
+      floors: sections(of: siteBounds, excluding: stairs[1].corridor), walls: groundWalls),
+    Storey(
+      id: .upper, elevation: 3,
+      floors: sections(of: box(-6, -5, 2, 2), excluding: stairs[0].corridor),
+      walls: enclosure(box(-6, -5, 2, 2))),
+    Storey(
+      id: .cellar, elevation: -3, floors: [box(-18, -7, -11, 1)],
+      walls: enclosure(box(-18, -7, -11, 1))),
+  ]
+
+  static func level(_ id: Level) -> Storey { levels.first { $0.id == id }! }
+
+  // Ground aliases keep contact/warning geometry consumers on the shared definition.
+  static var floors: [PartyMotion.Box] { level(.ground).floors }
+  static var walls: [Wall] { level(.ground).walls }
 
   static let encounters: [Encounter] = [
     Encounter(
-      id: 0, home: [-2, -1.5], activation: box(-5.6, -4.6, 1.6, 1.6), leash: 5.5,
-      firstAttack: .sweep),
+      id: 0, level: .ground, home: [-2, -1.5], activation: box(-5.6, -4.6, 1.6, 1.6),
+      leash: 5.5, firstAttack: .sweep),
     Encounter(
-      id: 1, home: [-14.5, -3], activation: box(-17.6, -6.6, -11.4, 0.6), leash: 5.5,
-      firstAttack: .thrust),
+      id: 1, level: .ground, home: [-12.75, -3], activation: box(-17.6, -6.6, -11.4, 0.6),
+      leash: 5.5, firstAttack: .thrust),
   ]
 
-  /// Camera-near (+X/+Z) edges are cut away visually; all walls retain their full footprint.
-  static let walls: [Wall] = [
-    wall(-2.3, 8, -2, 12), wall(2, 8, 2.3, 12, near: true),
-    wall(-2, 12, 2, 12.3, near: true),
-    wall(-2, 7.7, -1.5, 8), wall(1.5, 7.7, 2, 8),
-    wall(-1.8, 4, -1.5, 6, near: true), wall(1.5, 6.5, 1.8, 8, near: true),
-    wall(1.5, 6.5, 4.5, 6.8, near: true), wall(-1.5, 3.7, 2, 4),
-    wall(4.5, -0.5, 4.8, 6.5, near: true), wall(1.7, 2, 2, 4, near: true),
-    wall(2, -0.8, 4.5, -0.5, near: true),
-    wall(-6, -5.3, 2, -5), wall(2, -5, 2.3, -0.5, near: true),
-    wall(-6, 2, 2, 2.3, near: true),
-    wall(-6.3, -5, -6, -3), wall(-6.3, -0.5, -6, 2, near: true),
-    wall(-11, -3.3, -6, -3),
-    wall(-11, -0.5, -10, -0.2, near: true), wall(-7, -0.5, -6, -0.2, near: true),
-    wall(-10.3, -0.5, -10, 2), wall(-7, -0.5, -6.7, 2, near: true),
-    wall(-10, 2, -7, 2.3, near: true),
-    wall(-11, -7, -10.7, -3, near: true), wall(-11, -0.5, -10.7, 1, near: true),
-    wall(-22, -7.3, -11, -7),
-    wall(-18, 1, -16, 1.3, near: true), wall(-13, 1, -11, 1.3, near: true),
-    wall(-18.3, -7, -18, -4.5), wall(-18.3, -1.5, -18, 1, near: true),
-    wall(-22.3, -7, -22, 1), wall(-22, 1, -18, 1.3, near: true),
-    wall(-16.3, 1, -16, 8), wall(-13, 1, -12.7, 6, near: true),
-    wall(-13, 5.7, -1.5, 6), wall(-16, 8, -2, 8.3, near: true),
+  static let groundWalls: [Wall] = [
+    // The site has open routes around both sides of the house, bounded by low perimeter walls.
+    wall(-24.3, -12.3, -24, 14.3, height: 0.6),
+    wall(10, -12.3, 10.3, 14.3, height: 0.6),
+    wall(-24, -12.3, 10, -12, height: 0.6),
+    wall(-24, 14, 10, 14.3, height: 0.6),
+    // A realistic outer shell with an east entrance and west service door.
+    wall(-18, -7.3, 2, -7), wall(-18, 2, 2, 2.3),
+    wall(2, -7, 2.3, -0.5),
+    wall(-18.3, -7, -18, -4.5), wall(-18.3, -1.5, -18, 2),
+    // Three broad rooms connected through generous openings, not a maze corridor.
+    wall(-6.3, -7, -6, -3), wall(-6.3, -0.5, -6, 2),
+    wall(-11, -7, -10.7, -3), wall(-11, -0.5, -10.7, 2),
   ]
 
-  static let shortcutGate = Wall(bounds: box(-1.8, 6, -1.5, 8), height: 1.6)
-
+  static let shortcutGate = Wall(bounds: box(-18.3, -4.5, -18, -1.5), height: 2.3)
   static let doorways: [Doorway] = [
-    Doorway(name: "first-room", centre: [2, 0.75], width: 2.5, alongX: false),
-    Doorway(name: "western-passage", centre: [-6, -1.75], width: 2.5, alongX: false),
-    Doorway(name: "second-room", centre: [-11, -1.75], width: 2.5, alongX: false),
-    Doorway(name: "exit-room", centre: [-18, -3], width: 3, alongX: false),
-    Doorway(name: "shortcut", centre: [-1.65, 7], width: 2, alongX: false),
+    Doorway(name: "house-entrance", centre: [2, 0.75], width: 2.5, alongX: false),
+    Doorway(name: "hall", centre: [-6.15, -1.75], width: 2.5, alongX: false),
+    Doorway(name: "living-room", centre: [-10.85, -1.75], width: 2.5, alongX: false),
+    Doorway(name: "service-shortcut", centre: [-18.15, -3], width: 3, alongX: false),
   ]
 
-  static func obstacles(shortcutOpen: Bool) -> [PartyMotion.Box] {
-    walls.map(\.bounds) + (shortcutOpen ? [] : [shortcutGate.bounds])
+  static func obstacles(shortcutOpen: Bool, level id: Level = .ground) -> [PartyMotion.Box] {
+    var result = level(id).walls.map(\.bounds)
+    if id == .ground, !shortcutOpen { result.append(shortcutGate.bounds) }
+    // Floor holes/undersides are solid until an explicit legal stair entry changes the context.
+    for stair in stairs where stair.from == id || stair.to == id {
+      result.append(stair.corridor)
+    }
+    return result
+  }
+
+  private static func enclosure(_ b: PartyMotion.Box) -> [Wall] {
+    [
+      wall(b.minimum.x - 0.3, b.minimum.y - 0.3, b.minimum.x, b.maximum.y + 0.3),
+      wall(b.maximum.x, b.minimum.y - 0.3, b.maximum.x + 0.3, b.maximum.y + 0.3),
+      wall(b.minimum.x, b.minimum.y - 0.3, b.maximum.x, b.minimum.y),
+      wall(b.minimum.x, b.maximum.y, b.maximum.x, b.maximum.y + 0.3),
+    ]
+  }
+
+  private static func sections(of b: PartyMotion.Box, excluding hole: PartyMotion.Box)
+    -> [PartyMotion.Box]
+  {
+    [
+      box(b.minimum.x, b.minimum.y, hole.minimum.x, b.maximum.y),
+      box(hole.maximum.x, b.minimum.y, b.maximum.x, b.maximum.y),
+      box(hole.minimum.x, b.minimum.y, hole.maximum.x, hole.minimum.y),
+      box(hole.minimum.x, hole.maximum.y, hole.maximum.x, b.maximum.y),
+    ]
   }
 
   private static func box(_ x0: Float, _ z0: Float, _ x1: Float, _ z1: Float) -> PartyMotion.Box {
@@ -98,8 +183,8 @@ enum DungeonLayout {
   }
 
   private static func wall(
-    _ x0: Float, _ z0: Float, _ x1: Float, _ z1: Float, near: Bool = false
+    _ x0: Float, _ z0: Float, _ x1: Float, _ z1: Float, height: Float = 2.8
   ) -> Wall {
-    Wall(bounds: box(x0, z0, x1, z1), height: near ? 0.22 : 2)
+    Wall(bounds: box(x0, z0, x1, z1), height: height)
   }
 }

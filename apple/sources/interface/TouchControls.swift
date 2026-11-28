@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import simd
 
-/// Three combat actions and an enemy-focus toggle. Captures stay mounted while paused.
+/// Combat, enemy focus and a run toggle. Captures stay mounted while paused.
 @MainActor
 struct TouchControls: UIViewRepresentable {
   let controls: GameControls
@@ -17,7 +17,9 @@ struct TouchControls: UIViewRepresentable {
   }
 
   func updateUIView(_ uiView: Surface, context: Context) {
-    uiView.update(mode: mode, generation: generation, isFocused: isFocused)
+    uiView.update(
+      mode: mode, generation: generation, isFocused: isFocused,
+      isSprinting: controls.sprintRequested)
   }
 
   static func dismantleUIView(_ uiView: Surface, coordinator: ()) {
@@ -31,6 +33,7 @@ struct TouchControls: UIViewRepresentable {
     private let guardAction = TouchZone(title: "Guard")
     private let dodge = TouchZone(title: "Dodge")
     private let focus = TouchZone(title: "Focus")
+    private let sprint = TouchZone(title: "Run")
     private let pause = TouchZone(title: "Pause")
     private let restart = TouchZone(title: "Restart")
     private var generation: Int?
@@ -49,6 +52,8 @@ struct TouchControls: UIViewRepresentable {
       guardAction.accessibilityHint = "Hold to block attacks from the direction you face."
       dodge.accessibilityHint = "Dodge in the direction you move, then recover."
       focus.accessibilityHint = "Toggle facing the enemy while moving."
+      sprint.accessibilityHint =
+        "Toggle faster movement. Running uses stamina; attacking or guarding ends it."
       restart.accessibilityHint = "Begin a fresh duel."
       stick.changed = { [weak self] point, isTouching, generation in
         guard let self else { return }
@@ -63,7 +68,7 @@ struct TouchControls: UIViewRepresentable {
       }
       let buttons: [(TouchZone, TouchInput.Button)] = [
         (attack, .attack), (guardAction, .guardAction), (dodge, .dodge), (focus, .focus),
-        (pause, .pause), (restart, .restart),
+        (sprint, .sprint), (pause, .pause), (restart, .restart),
       ]
       for (zone, button) in buttons {
         zone.changed = { [weak self] _, isPressed, generation in
@@ -76,14 +81,20 @@ struct TouchControls: UIViewRepresentable {
 
     required init?(coder: NSCoder) { nil }
 
-    private var zones: [TouchZone] { [stick, attack, guardAction, dodge, focus, pause, restart] }
+    private var zones: [TouchZone] {
+      [stick, attack, guardAction, dodge, focus, sprint, pause, restart]
+    }
 
-    func update(mode: GameSession.Mode, generation: Int, isFocused: Bool = false) {
+    func update(
+      mode: GameSession.Mode, generation: Int, isFocused: Bool = false, isSprinting: Bool = false
+    ) {
       self.mode = mode
       if self.generation != generation { reset() }
       pause.setTitle(mode == .paused ? "Resume" : "Pause")
       focus.setTitle(isFocused ? "Unfocus" : "Focus")
       focus.accessibilityValue = isFocused ? "On" : "Off"
+      sprint.setTitle(isSprinting ? "Walk" : "Run")
+      sprint.accessibilityValue = isSprinting ? "On" : "Off"
       refreshVisibility()
     }
 
@@ -95,7 +106,7 @@ struct TouchControls: UIViewRepresentable {
 
     private func refreshVisibility() {
       // Preserve the original binding and capture until lift. A held attack never becomes Restart.
-      for zone in [attack, guardAction, dodge, focus] {
+      for zone in [attack, guardAction, dodge, focus, sprint] {
         zone.isHidden = mode == .paused && !zone.isCaptured
         zone.alpha = mode == .paused ? 0.3 : 1
       }
@@ -110,6 +121,7 @@ struct TouchControls: UIViewRepresentable {
       let bottom = bounds.height - max(16, safeAreaInsets.bottom + 12)
       let top = max(12, safeAreaInsets.top + 8)
       stick.frame = CGRect(x: left, y: bottom - 132, width: 132, height: 132)
+      sprint.frame = CGRect(x: left + 144, y: bottom - 44, width: 80, height: 44)
       attack.frame = CGRect(x: right - 96, y: bottom - 64, width: 96, height: 64)
       focus.frame = CGRect(x: right - 96, y: bottom - 116, width: 96, height: 44)
       guardAction.frame = CGRect(x: right - 204, y: bottom - 128, width: 96, height: 56)

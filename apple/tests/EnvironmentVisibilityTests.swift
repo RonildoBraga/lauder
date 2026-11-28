@@ -1,0 +1,86 @@
+import RealityKit
+import Testing
+import simd
+
+@testable import Lauder
+
+@MainActor
+struct EnvironmentVisibilityTests {
+  @Test func transitionsFreezeOnPauseAndWaitBeforeRestoring() {
+    var fade = EnvironmentPresentation.Appearance()
+    fade.update(hidden: true, deltaTime: 0, immediate: true, delayRestore: true)
+    #expect(fade.opacity == 0)
+    for _ in 0..<30 {
+      fade.update(hidden: false, deltaTime: 0, immediate: false, delayRestore: true)
+    }
+    #expect(fade.opacity == 0 && fade.clearTime == 0)
+    fade.update(hidden: false, deltaTime: 0.1, immediate: false, delayRestore: true)
+    #expect(fade.opacity == 0)
+    fade.update(hidden: false, deltaTime: 0.1, immediate: false, delayRestore: true)
+    #expect(fade.opacity > 0 && fade.opacity < 1)
+    fade.update(hidden: true, deltaTime: 0.1, immediate: false, delayRestore: true)
+    #expect(fade.opacity == 0 && fade.clearTime == 0)
+    fade.update(hidden: false, deltaTime: 0.1, immediate: false, delayRestore: true)
+    fade.update(hidden: false, deltaTime: 0.1, immediate: false, delayRestore: true)
+    fade.update(hidden: false, deltaTime: 0.1, immediate: false, delayRestore: true)
+    #expect(fade.opacity == 1)
+  }
+
+  @Test func floorsAreSelectedByBuildingContextNotGlobalHeight() {
+    var state = EnvironmentVisibility()
+    state.update(position: DungeonLayout.heroSpawn, level: .ground)
+    #expect(!state.hidesRoof)
+    #expect(!state.hidesStorey(.ground) && !state.hidesStorey(.upper))
+    #expect(state.hidesStorey(.cellar))
+    state.update(position: [-2, -1], level: .ground)
+    #expect(state.hidesRoof && state.hidesStorey(.upper))
+    #expect(!state.hidesStorey(.ground))
+    state.update(position: [-2, -1], level: .upper)
+    #expect(state.hidesRoof && !state.hidesStorey(.upper))
+    state.update(position: [-14, -4], level: .cellar)
+    #expect(state.hidesRoof && state.hidesStorey(.upper) && state.hidesStorey(.ground))
+    #expect(!state.hidesStorey(.cellar))
+  }
+
+  @Test func aDoorwayDoesNotRestoreRoofWithTinyBoundaryOscillations() {
+    var state = EnvironmentVisibility()
+    state.update(position: [1.9, 0.75], level: .ground)
+    #expect(state.insideBuilding)
+    for x: Float in [2.01, 1.99, 2.1, 1.98, 2.25] {
+      state.update(position: [x, 0.75], level: .ground)
+      #expect(state.insideBuilding)
+    }
+    state.update(position: [2.4, 0.75], level: .ground)
+    #expect(!state.insideBuilding)
+    state.update(position: [2.1, 0.75], level: .ground)
+    #expect(!state.insideBuilding)
+  }
+
+  @Test func parallelProjectionDetectsOffAxisBlockersAndRejectsGeometryBehindTheActor() throws {
+    for height: Float? in [WorldCamera.orthographicHeight(forPitch: 35), nil] {
+      let rig = CameraRig(
+        offset: WorldCamera.offset, fieldOfView: WorldCamera.fieldOfView, over: .zero,
+        orthographicHeight: height)
+      let view = rig.projection(aspect: 2)
+      let point = SIMD3<Float>(5, 1, -3)
+      let screen = try #require(view.screen(ofWorld: point))
+      let ray = try #require(view.ray(atScreen: screen))
+      let unit = simd_normalize(ray.direction)
+      let blocker = point - unit * 3
+      #expect(
+        EnvironmentVisibility.obstructs(
+          minimum: blocker - SIMD3(repeating: 0.1), maximum: blocker + SIMD3(repeating: 0.1),
+          points: [point], projection: view))
+      let behind = point + unit * 3
+      #expect(
+        !EnvironmentVisibility.obstructs(
+          minimum: behind - SIMD3(repeating: 0.1), maximum: behind + SIMD3(repeating: 0.1),
+          points: [point], projection: view))
+      let wrong = point + [5, 3, 5]
+      #expect(
+        !EnvironmentVisibility.obstructs(
+          minimum: wrong - SIMD3(repeating: 0.1), maximum: wrong + SIMD3(repeating: 0.1),
+          points: [point], projection: view))
+    }
+  }
+}

@@ -48,10 +48,10 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(contracts.problems(contracts.ROOT), [])
 
     def test_renamed_and_reordered_script_scenarios_are_rejected(self):
-        self.change("apple/scripts/playtest", '"dungeon-journey", "dungeon-defence"',
-                    '"dungeon-defence", "dungeon-journey"')
+        self.change("apple/scripts/playtest", '"outdoor-journey", "outdoor-defence"',
+                    '"outdoor-defence", "outdoor-journey"')
         self.refuses("Python playtest scenarios/order")
-        self.change("apple/scripts/playtest", '"dungeon-recovery"', '"unknown-recovery"')
+        self.change("apple/scripts/playtest", '"outdoor-recovery"', '"unknown-recovery"')
         self.refuses("Python playtest scenarios/order")
 
     def test_missing_preflight_registration_is_rejected(self):
@@ -131,8 +131,8 @@ class ContractTests(unittest.TestCase):
             contracts.problems(self.root)
 
     def test_unread_scenario_expression_fails_closed(self):
-        self.change("apple/sources/world/Playtest.swift", '("dungeon-defence", defence)',
-                    '("dungeon-defence", Routes.defence)')
+        self.change("apple/sources/world/Playtest.swift", '("outdoor-defence", defence)',
+                    '("outdoor-defence", Routes.defence)')
         with self.assertRaisesRegex(ValueError, "expected named scenarios"):
             contracts.problems(self.root)
 
