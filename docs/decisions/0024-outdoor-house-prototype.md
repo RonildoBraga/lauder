@@ -1,6 +1,6 @@
 # ADR 0024 — outdoor exploration, sprint and layered house
 
-**Date:** 29 November 2026. **Status:** maintainer-assigned prototype, implementation and validation in progress. **Tracking:** [issue #263](https://github.com/RonildoBraga/lauder/issues/263).
+**Date:** 29 November 2026. **Status:** implemented in [PR #265](https://github.com/RonildoBraga/lauder/pull/265); local check and recorded Simulator routes pass, final external review pending. **Tracking:** [issue #263](https://github.com/RonildoBraga/lauder/issues/263).
 
 ## Authority and scope
 

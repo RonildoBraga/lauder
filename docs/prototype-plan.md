@@ -1,12 +1,36 @@
-# Lauder — basic-rig dungeon prototype
+# Lauder — outdoor house prototype
 
 **Updated:** 29 November 2026. **Tracking:** [issue #263](https://github.com/RonildoBraga/lauder/issues/263); previous dungeon [#243](https://github.com/RonildoBraga/lauder/issues/243).
 
 ## Outdoor and layered-house prototype — in progress
 
-The maintainer accepted the bounded outdoor/house recommendation after build 49. [Issue #263](https://github.com/RonildoBraga/lauder/issues/263) tracks sprint, outdoor discovery/return routes, one plausible house with ground/upper/cellar levels, and automatic roof/wall cutaways. [ADR 0024](decisions/0024-outdoor-house-prototype.md) records the explicit scope and the authoring decision. Claude review is requested through GitHub; no completed review or new build is claimed yet.
+The maintainer accepted the bounded outdoor/house recommendation after build 49. [Issue #263](https://github.com/RonildoBraga/lauder/issues/263) tracks sprint, outdoor discovery/return routes, one plausible house with ground/upper/cellar levels, and automatic roof/wall cutaways. [ADR 0024](decisions/0024-outdoor-house-prototype.md) records the explicit scope and the authoring decision. Claude’s plan review has explicit responses in #264; final implementation review remains requested. The delivered TestFlight version has not changed.
 
-Implementation proceeds in small steps: shared sprint intent/resource rules; level-aware shared layout and traversal; separate environment presentation with floor/obstruction visibility; native and rendered validation. TestFlight remains 0.1.0 (49), and main/the preview stack remain unmerged.
+Implementation follows the assigned steps: shared sprint intent/resource rules; level-aware shared layout and traversal; separate environment presentation with floor/obstruction visibility; native and rendered validation. TestFlight remains 0.1.0 (49), and main/the preview stack remain unmerged.
+
+### Verified implementation and Simulator evidence
+
+[PR #265](https://github.com/RonildoBraga/lauder/pull/265), application/test/tooling source **83fdcdd15fa54ae5a3cd25ea8791944d2e263d36**, passes the complete `./scripts/check`, including native input/lifecycle, layered collision/triggers, continuous stair traversal and real command routes. The corresponding [Check251](https://github.com/RonildoBraga/lauder/actions/runs/46203625283) is still running at this record; do not infer its result from the local check. No new TestFlight upload was made.
+
+All five fresh rendered routes on that source pass:
+
+| Route | Result | Visible/observed wind-ups |
+| --- | --- | --- |
+| outdoor-journey | 9/9, 104.8 s, 6,199 frames | 13/13 |
+| outdoor-defence | 3/3, 10.0 s, 569 frames | 2/2 |
+| outdoor-recovery | 4/4, 2.7 s, 141 frames | 0/0 |
+| outdoor-focus | 5/5, 25.2 s, 1,442 frames | 8/8 |
+| outdoor-sprint | 5/5, 6.8 s, 387 frames | 0/0 |
+
+The journey actually fights both sentries (14 hits/11 blocks), visits ground/upstairs/cellar, reaches elevations +3/−3 m, heals a real injury, opens/returns through the service shortcut and reaches the outdoor exit at health 100 with no Retry. Recorded roof hiding and wall cutaways occur during travel. Upstairs and cellar captures/video frames were inspected: the occupied upstairs floor remains visible; cellar overhead floors and unrelated upper stairs disappear while outdoor terrain remains. Captures are asynchronous; their mark names are not exact pose timestamps.
+
+Sprint proof compares ordinary and faster displacement with real stamina expenditure, reaches actual zero, keeps Sprint held continuously through exhaustion and verifies ordinary movement until release. The defence route records one block and one timed evasion at health 100; Focus wins with seven hits/eight blocks and releases selection on the clear; recovery performs the native Pause/release/resume/Restart path.
+
+Independent implementation reviews caught and fixed unsafe stair-hole/landing geometry, occupied-upper-floor hiding, unrelated stairs in the cellar, and an incomplete exhaustion test. The hosted review found a queued Attack/Dodge surviving stair entry; the handoff now clears buffered combat without resetting the action clock. Its real-input regressions use sufficient stamina and fail when only that correction is removed. The final portable spatial proof passes 13 tests/19 expanded cases; the full native check includes both queued-action cases. The hosted thread is answered and resolved.
+
+[Claude's plan review #264](https://github.com/RonildoBraga/lauder/issues/264) has explicit responses: layered floors, visible-threat protection, short fades, temporary travel-facing and sentry disengagement/reset are implemented; the single shared Swift greybox, projection queries and separate immediate-Dodge/Sprint controls are reasoned alternatives recorded in [ADR 0024](decisions/0024-outdoor-house-prototype.md). Final Claude implementation review remains requested, not claimed complete. Keep #263/#264 open through that gate.
+
+**Limits:** one fully resident site and one house; sequential ground-floor sentries; no stair combat/sprint, enemy stair pursuit, arbitrary terrain, falling or foot IK. Existing basic run clips are reused. No additional runtime dependency, environment-art production, live Blender edit, merge or release occurred. Native and recorded Simulator results establish behaviour/readability, not physical touch/controller comfort, sustained iPhone performance or enjoyment. Private source-bound recordings, traces, checks and review evidence remain preserved outside Git.
 
 ## Dungeon readability and internal delivery — verified preview
 
@@ -266,6 +290,6 @@ The routes drive real shared input, not injected damage or outcomes. The origina
 
 ## Next gate
 
-Build 49 is available after exact-source checks, review, four recorded routes, signing/resource audits and verified Apple processing/tester access. The 22 previously open issues are closed with their [actual dispositions](reviews/dungeon-preview-issue-triage.md#verified-closeout); this does not mean every proposed mechanic was implemented.
+Complete exact-head CI and Claude's final implementation review on #265, addressing concrete findings in #264/#263. The local standard check and five rendered routes pass on the frozen source recorded above; issue closure, merge, physical acceptance and a new TestFlight delivery remain separate outcomes. Main and the preview stack stay unmerged, and the existing TestFlight 0.1.0 (49) remains the earlier dungeon.
 
-A short human session is next: does the corridor approach create tension, is enemy preparation readable, do block/dodge/repositioning offer distinct choices, does the recovery find have value, and does Retry invite another attempt? Physical touch/controller comfort and sustained phone performance remain separate evidence gates. The maintainer subsequently assigned the outdoor/house slice above; that explicit assignment supersedes waiting to select the next change. Verify that slice, read Claude's issue/PR feedback and retain physical performance/enjoyment as separate gates. Main and the preview stack remain unmerged; more art, story, inventories and a campaign remain outside this experiment.
+A later human session should assess whether sprint and the two outdoor routes make travel enjoyable, the stairs and cutaways preserve orientation, and the discoveries/return shortcut give exploration purpose. Physical control comfort and sustained phone performance need milestone evidence. Do not add buildings, art, streaming or more combat mechanics before reviewing this bounded slice.
