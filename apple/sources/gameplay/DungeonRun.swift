@@ -135,6 +135,9 @@ struct DungeonRun: Sendable {
       })
     {
       activeStair = stair.id
+      // Changing to stair traversal consumes future combat intent as well as raw buttons.
+      // The previous action has finished, but its late-recovery buffer may still be live.
+      simulation.interrupt()
       simulation.setObstacles(stair.collision)
     }
     if let activeStair {

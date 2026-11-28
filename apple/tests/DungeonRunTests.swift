@@ -113,6 +113,43 @@ struct DungeonRunTests {
     #expect(!run.isOnStairs && run.currentLevel == .ground && run.heroElevation == 0)
   }
 
+  @Test(arguments: [DuelAction.Kind.slash, .dodge])
+  func stairHandoffDiscardsLateRecoveryCombatBuffers(kind: DuelAction.Kind) throws {
+    var run = DungeonRun()
+    try approachFirstRoom(&run)
+    try defeatActiveEnemy(&run)
+    advance(&run, seconds: 0.7)
+    try walk(&run, to: [0.8, 0.1])
+
+    // Dodge into the blocked stair footprint. Its owed recovery keeps this on the ground;
+    // buffer a sideways action only in the real late-recovery window, never inject state.
+    run.step(.init(movement: [0, -1], dodgePressed: true), deltaTime: DuelSimulation.fixedStep)
+    while let action = run.hero.action, action.duration - action.elapsed > 0.08 {
+      run.step(.neutral, deltaTime: DuelSimulation.fixedStep)
+    }
+    let recovering = try #require(run.hero.action)
+    #expect(recovering.kind == .dodge && recovering.phase == .recovery)
+    run.step(
+      .init(movement: [1, 0], attackPressed: kind == .slash, dodgePressed: kind == .dodge),
+      deltaTime: DuelSimulation.fixedStep)
+    while run.hero.action != nil { run.step(.neutral, deltaTime: DuelSimulation.fixedStep) }
+    #expect(!run.isOnStairs && run.currentLevel == .ground)
+
+    let stamina = run.hero.stamina
+    let x = run.hero.position.x
+    _ = run.takeEvents()
+    run.step(.init(movement: [0, -1]), deltaTime: DuelSimulation.fixedStep)
+    #expect(run.isOnStairs && run.hero.action == nil)
+    #expect(run.hero.stamina == stamina, "a discarded action must not spend stamina")
+    #expect(run.hero.position.x == x, "a buffered sideways dodge cannot leave the ramp")
+    #expect(run.takeEvents().isEmpty, "no delayed swing is presented on stair entry")
+    for _ in 0..<30 {
+      run.step(.init(movement: [0, -1]), deltaTime: DuelSimulation.fixedStep)
+      #expect(run.hero.action == nil && run.hero.position.x == x)
+      #expect(run.hero.stamina >= stamina)
+    }
+  }
+
   @Test func cellarRecoveryUsesTheOccupiedFloorAndDeathRetryKeepsOnlyTheShortcut() throws {
     var run = DungeonRun()
     try approachFirstRoom(&run)
