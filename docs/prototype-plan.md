@@ -2,7 +2,7 @@
 
 **Updated:** 29 November 2026. **Tracking:** [issue #243](https://github.com/RonildoBraga/lauder/issues/243).
 
-## Dungeon readability and internal delivery — in progress
+## Dungeon readability and internal delivery — verified preview
 
 The maintainer requested the reviewed dungeon through TestFlight and resolution/closure of open GitHub issues before further feedback (chat, 29 November 2026). Claude's [actual review of a3e95f1](https://github.com/RonildoBraga/lauder/pull/255#issuecomment-7245831901) independently passes all four routes and reports no blocker, while filing two readability findings. This follow-up preserves the unmerged stack and main.
 
@@ -12,17 +12,42 @@ The maintainer requested the reviewed dungeon through TestFlight and resolution/
 
 Both retained overlap traces are valid: one recorded Focus run is approximately 1.7%, while Claude's independent same-source run reproduces approximately 47%. Five portable frame schedules expose that sensitivity; the corrected slot geometry reduces their maximum to approximately 2.3%, with all seven-hit counters winning at health 100. These are scripted readability checks, not universal guarantees for arbitrary movement or phone enjoyment.
 
-Native checks and fresh recordings are in progress. The runner now counts observed/visible wind-ups and fails a regression route if coverage differs; it also records actual visibility/triangle metadata. A native renderer test counts indexed triangles because RealityKit deduplicates vertices, and rechecks the actual emitted geometry's safety certificate.
+[PR #260](https://github.com/RonildoBraga/lauder/pull/260), application/test/tooling source **5626130a529054f5e10209f9f261f567ad7f9c3d**, passes the complete local check and [Check242](https://github.com/RonildoBraga/lauder/actions/runs/46198605664). Independent source review and hosted Codex review found no blocker. The runner now counts observed/visible wind-ups and fails a regression route if coverage differs; it also records actual visibility/triangle metadata. A native renderer test counts indexed triangles because RealityKit deduplicates vertices, and rechecks the actual emitted geometry's safety certificate.
 
-Apple discovery confirms build 49 unused for version 0.1.0; delivery will use the reviewed-preview workflow on its own clean frozen branch after source checks/review. Apple processing, unchanged existing-tester access and exact testing-note readback remain required. The [issue triage](reviews/dungeon-preview-issue-triage.md) records completed/superseded/not-planned distinctions; no unimplemented feature or physical acceptance is claimed by closing an issue.
+All four fresh recordings on that source pass:
+
+| Route | Result | Actual evidence |
+| --- | --- | --- |
+| dungeon-focus | 5/5, 23.0 s, 1,332 frames | Seven hits/six blocks, health 100; wind-up cues 6/6; overlap 2.23% of 988 active/living frames (2.30% focused-only) |
+| dungeon-journey | 7/7, 69.4 s, 4,078 frames | Fourteen hits/eleven blocks, real healing, both guards, shortcut return and exit; cues 14/14; final health 100 |
+| dungeon-defence | 3/3, 10.1 s, 577 frames | One block/one evasion, health 100; cues 2/2 |
+| dungeon-recovery | 4/4, 2.7 s, 139 frames | Pause/release/resume/full Restart; no enemies/cues 0/0 |
+
+Actual sweep/thrust preparation captures show the amber subset stopping at walls/floor edges. Captures are asynchronous, so named marks do not guarantee every screenshot remains in its original phase. The pose/warning clock, actual renderer geometry, cache reuse and cleanup are covered separately by native tests. Pure optimized warning generation measured 0.13–6.49 ms on this Mac, excluding RealityKit mesh creation; recorded Focus simulation mean 1.32 ms/max 75.8 ms includes first-use work. This is Simulator evidence, not phone performance. A separate build 49 recovery recording passes and its video frame visibly confirms **Lauder 0.1.0 (49)** in Pause.
+
+The [issue triage](reviews/dungeon-preview-issue-triage.md) records completed/superseded/not-planned distinctions. The maintainer requested closure before human feedback, so closing technical slices does not assert that every proposal was implemented or that physical acceptance occurred.
+
+### Internal TestFlight build 49 — available
+
+The maintainer explicitly authorised this internal delivery. [PR #261](https://github.com/RonildoBraga/lauder/pull/261) freezes source **84747be20df6dfc85c049dbbaf2fab4ca8f6b8fc**, whose only change from the verified correction source is the discovered unused build number 48→49. Version remains **0.1.0**. The clean named release branch uses the reviewed-preview workflow; no main/stack merge is inferred.
+
+Apple discovery checked Lauder's own bundle ID and accepted/processing reservations before selecting 49, and the workflow refreshed reservations before archive/upload. The archive reran the complete standard check and bound its receipt to the exact source. [Check243](https://github.com/RonildoBraga/lauder/actions/runs/46198692764) passes on the frozen release head; hosted source reviews have no findings.
+
+Independent pre/post audits pass **184/345 assertions**: source/check/archive fingerprints, signature and profile authority/expiry, matching app/dSYM UUIDs, fixed internal-only export settings, exactly three WAVs and the source/export-manifest-matching mannequin JSON (17 bones/13 clips), and no historical USDZ/authoring content or DEBUG runner/overrides in Release.
+
+The single API-authenticated upload finished **COMPLETE** with **zero upload errors**. Fresh Apple readback at **23:05:24 UTC on 28 November 2026** confirms the build **VALID**, unexpired, **INTERNAL_ONLY**, **IN_BETA_TESTING**, and available to the existing intended testers. Actual group/build/tester joins pass; group and tester membership are unchanged. Exact **en-AU** testing notes and the localization's actual related build are verified at **23:05:31 UTC**. No tester invitation, public App Store submission, pricing/availability change or app uninstall occurred. Signed archives, symbols, receipts, API readbacks, audit reports and recordings remain private and preserved.
+
+Choose **TestFlight → Lauder → Update**. Availability is verified; physical installation, touch/controller comfort, sustained phone performance and enjoyment remain for human feedback. Main, bridge checkpoints and the unmerged stack are preserved.
 
 ## Basic-rig dungeon — review and playtest pending
+
+**Historical base implementation:** this section preserves the original #255 verification. Claude's later review is complete and its two readability findings are addressed above. Build 49 is now available; human playtest remains pending.
 
 The maintainer assigned the combined mannequin/dungeon experiment after reporting that the isolated duel lacked Soulslike combat feel and Eitr-style corridors. [Issue #243](https://github.com/RonildoBraga/lauder/issues/243) owns progress; [ADR 0023](decisions/0023-basic-rig-dungeon-prototype.md) records the selected simple 17-bone armature, route and reset semantics. The external character mesh and detailed hands are excluded. The anonymous mannequin does not replace the preserved story characters.
 
 The route has a safe entry, bent approach, two sequential sentry rooms, a once-per-life recovery find, a far-side shortcut and an exit. Room kills leave exploration running. Health/stamina carry between rooms. Death Retry restores encounters/recovery while retaining an opened shortcut; Pause Restart resets the whole route. The shortcut provides a return/navigation loop; sequential encounters still both reset after death, so it does not bypass the first required fight. Focus is restricted to an active opponent with clear sight. Shared layout values supply terrain and triggers; Blender-authored body poses follow simulation-owned movement/action timing.
 
-Implementation is prepared in [PR #255](https://github.com/RonildoBraga/lauder/pull/255), stacked on #242. **Verified application/test/tooling source: 577d110b1cf37040c843cd4d94a8df4d2b719dc5.** The complete `./scripts/check` passes, including formatting, native build/Swift Testing and all four native command routes. Independent source reviews checked rules, presentation, integration and documentation; the slow-call trigger finding is fixed with regressions that fail against the old wrapper. Claude's concrete phase-marker finding [#253](https://github.com/RonildoBraga/lauder/issues/253) is addressed; external review has been requested on the PR, with no completed review claimed.
+Implementation is prepared in [PR #255](https://github.com/RonildoBraga/lauder/pull/255), stacked on #242. **Verified application/test/tooling source: 577d110b1cf37040c843cd4d94a8df4d2b719dc5.** The complete `./scripts/check` passes, including formatting, native build/Swift Testing and all four native command routes. Independent source reviews checked rules, presentation, integration and documentation; the slow-call trigger finding is fixed with regressions that fail against the old wrapper. Claude's concrete phase-marker finding [#253](https://github.com/RonildoBraga/lauder/issues/253) is addressed; the subsequent [base-dungeon review](https://github.com/RonildoBraga/lauder/pull/255#issuecomment-7245831901) independently verifies that fix.
 
 All four fresh rendered Simulator runs pass on that source, with no failures, at the unchanged orthographic 35°/45° framing:
 
@@ -37,17 +62,17 @@ Captured first/second-room, recovery and route frames were inspected. Foreground
 
 The original 17-bone source is byte-preserved; portable pose checks cover 13 clips/351 samples, a separate 240 Hz Blender audit covers 2,713 poses, and a scratch re-export of the final source produces byte-identical JSON. Native tests cover phase remapping, fixed-size weapon tips, natural arm reach, moving guard, recoil, direction-neutral dodge, visual floor correction and reset. The [source README](../blender/animations/mannequin/README.md) records reproduction and numerical limits. No open Blender scene was edited.
 
-**Limits:** every recorded attack envelope was omitted by the conservative scenery-clearance rule; body/weapon poses are the primary cues. Separate open-floor tests verify visible warning geometry/lifecycle. Hands are rigid, clip changes have no blend and Guard is a held brace rather than a distinct impact clip. Combat balance is unchanged; [#245](https://github.com/RonildoBraga/lauder/issues/245), [#246](https://github.com/RonildoBraga/lauder/issues/246) and broader flask/groups/rest suggestions remain separate proposals. The navigation shortcut does not bypass a mandatory encounter after death.
+**Limits at that source:** every recorded attack envelope was omitted by the conservative scenery-clearance rule; body/weapon poses were the primary cues. The #258 correction above restores reachable warnings. Hands remain rigid, clip changes have no blend and Guard is a held brace rather than a distinct impact clip. Combat balance is unchanged; [#245](https://github.com/RonildoBraga/lauder/issues/245), [#246](https://github.com/RonildoBraga/lauder/issues/246) and broader flask/groups/rest suggestions are closed as not planned for this preview. The navigation shortcut does not bypass a mandatory encounter after death.
 
 Simulator p99 frame intervals are approximately 31.8–32.7 ms on the three longer routes and 187.5 ms on the short recovery route, including startup/scheduling spikes. These are not phone performance or enjoyment evidence. Recordings, traces, screenshots, check receipts and source fingerprints remain outside Git. Human playtest/physical acceptance, external feedback and merge remain open.
 
-The current TestFlight build remains the earlier flat-duel **0.1.0 (48)**. Its release and earlier camera/duel results below retain their exact sources; they do not validate this new implementation.
+At that checkpoint, TestFlight still held the earlier flat-duel **0.1.0 (48)**. Its release and earlier camera/duel results below retain their exact sources; build 49 above records the subsequent dungeon delivery.
 
 ## Duel readability follow-up — in progress
 
 [PR #242](https://github.com/RonildoBraga/lauder/pull/242), tracked by [issue #241](https://github.com/RonildoBraga/lauder/issues/241), implements the maintainer-assigned subset of the [review triage](https://github.com/RonildoBraga/lauder/issues/240): compare parallel projection, reduce projected fighter overlap, make committed enemy preparation clearer and let a free slash follow movement aim. Work starts from decision/documentation checkpoint **16a202e6d4c97eef115701d2f3719f4ea9a4bc00**; the source-bound 83b79e7 comparison and build47 delivery below remain historical evidence. Their successful checks do not validate this changed source.
 
-**Delivery status:** internal TestFlight **0.1.0 (48)** is available to the existing testers. Implementation and delivery are complete; #241 remains open for Claude's requested feedback and human phone evaluation. Merge is not authorised by this delivery.
+**Historical delivery status:** internal TestFlight **0.1.0 (48)** delivered this flat-duel revision. The technical slice of #241 is now closed; the later negative gameplay feedback led to the dungeon above. Human phone evaluation and merge are not established by this historical delivery.
 
 ### Working preview
 
@@ -224,7 +249,7 @@ Screenshots/video/traces and summaries remain in the ignored verification folder
 
 Independent review findings were addressed: buffered-facing drift, handoff tolerance, visual/contact timing, orphaned helpers and historical links. Twenty-five moved reference files match the original source bytes/LFS hashes; no Blender source changed. Documentation file/heading links pass. [PR #237](https://github.com/RonildoBraga/lauder/pull/237), stacked on research PR #235, owns current CI/external-review status. The later evidence-only documentation commit changes no application/test/tooling files.
 
-No new phone, TestFlight, enjoyment or measured phone-performance acceptance is claimed. #236 stays open for review, the human gate and a separately authorised merge/delivery.
+At this historical checkpoint, no new phone, TestFlight, enjoyment or measured phone-performance acceptance was claimed. The technical/delivery slice of #236 is now closed; later release records above preserve the actual deliveries separately from human acceptance and merge.
 
 Historical checkpoint commands (use the README's dungeon routes on the current branch):
 
@@ -235,6 +260,6 @@ The routes drive real shared input, not injected damage or outcomes. The origina
 
 ## Next gate
 
-Complete source-bound checks and rendered recordings for #243, review the connected route and basic-rig animation, and address findings. Then a short human session should establish whether the corridor approach creates tension, enemy preparation is readable, block/dodge/repositioning offer distinct choices, the recovery find has value, and Retry invites another attempt. Physical touch/controller comfort and sustained phone performance remain separate evidence gates.
+Build 49 is available after exact-source checks, review, four recorded routes, signing/resource audits and verified Apple processing/tester access. The 22 previously open issues are closed with their [actual dispositions](reviews/dungeon-preview-issue-triage.md#verified-closeout); this does not mean every proposed mechanic was implemented.
 
-The maintainer has assigned this dungeon experiment after the flat-duel feedback; the earlier plan to wait before adding traversal is superseded by #243. Merge and another TestFlight delivery retain their applicable authorisation and release checks. More art, story, inventories and a campaign remain outside this experiment.
+A short human session is next: does the corridor approach create tension, is enemy preparation readable, do block/dodge/repositioning offer distinct choices, does the recovery find have value, and does Retry invite another attempt? Physical touch/controller comfort and sustained phone performance remain separate evidence gates. Wait for that feedback before selecting another gameplay change. Main and the preview stack remain unmerged; more art, story, inventories and a campaign remain outside this experiment.

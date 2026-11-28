@@ -50,3 +50,14 @@ Main and the preview stack remain separate and unmerged. Issue closure and TestF
 The broad cleanup proposal #252 is not evidence that every listed worktree, branch or Simulator is disposable. Unique recordings, signed products and other valuable data require a current itemised audit and explicit authorisation for their removal. No destructive cleanup is claimed here.
 
 Simulator tests establish repeatable implementation behaviour and rendered readability. They do not establish physical touch/controller comfort, audio, sustained phone performance or whether the game is enjoyable. Those remain human feedback gates after delivery, rather than open technical issues used to imply acceptance.
+
+## Verified closeout
+
+Fresh GitHub readback after the final closures on 28 November 2026 confirms **zero open issues**. All 22 issues in the snapshot above are closed, with individual addressing or disposition comments:
+
+- **Completed (9):** #234, #236, #238, #241, #243, #253, #256, #258 and #259. Research, implemented technical slices and their actual deliveries are complete; human gameplay acceptance is separate.
+- **Not planned for this preview (13):** #225, #240, #244, #245, #246, #247, #248, #249, #250, #251, #252, #254 and #257. Superseded work and broader/unimplemented proposals remain preserved in those issues; their incomplete acceptance items are not marked delivered.
+
+[PR #260](https://github.com/RonildoBraga/lauder/pull/260) addresses #258/#259 on checked and recorded source `5626130`. [PR #261](https://github.com/RonildoBraga/lauder/pull/261) freezes release source `84747be20df6dfc85c049dbbaf2fab4ca8f6b8fc`; the [delivery record](../prototype-plan.md#internal-testflight-build-49--available) verifies internal **0.1.0 (49)**, successful Apple processing, exact testing notes and unchanged existing-tester access. Closure follows those verified outcomes, not upload-command success alone.
+
+The superseded two-leader [PR #228](https://github.com/RonildoBraga/lauder/pull/228) is closed unmerged, retaining its branch and milestone. Main and the current preview stack remain unmerged. No broad historical cleanup was performed; authored assets, unique evidence and checkpoints are preserved. The next gate is human feedback on build 49, rather than implementation of every retired proposal.
