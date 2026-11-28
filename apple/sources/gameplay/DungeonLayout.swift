@@ -2,7 +2,11 @@ import simd
 
 /// One small outdoor site and one house. Rules and presentation share all distances in metres.
 enum DungeonLayout {
-  enum Level: Int, CaseIterable, Sendable { case cellar = -1, ground = 0, upper = 1 }
+  enum Level: Int, CaseIterable, Sendable {
+    case cellar = -1
+    case ground = 0
+    case upper = 1
+  }
 
   struct Wall: Sendable {
     let bounds: PartyMotion.Box
