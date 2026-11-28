@@ -120,6 +120,8 @@ struct DungeonRunTests {
     try defeatActiveEnemy(&run)
     advance(&run, seconds: 0.7)
     try walk(&run, to: [0.8, 0.1])
+    advance(&run, seconds: 3)
+    try #require(run.hero.stamina == DuelSimulation.maxStamina)
 
     // Dodge into the blocked stair footprint. Its owed recovery keeps this on the ground;
     // buffer a sideways action only in the real late-recovery window, never inject state.
