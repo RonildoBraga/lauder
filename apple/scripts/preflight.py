@@ -8,9 +8,13 @@ import re
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[2]
-#: The only runtime payloads used by the primitive duel.
+#: Canonical app/image payloads that must exist before Apple tooling runs.
 ASSETS = (
     "apple/sources/content/mannequin.json",
+    "apple/sources/app/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
+    "apple/sources/content/sprites/mannequin-atlas.json",
+    "apple/sources/content/sprites/mannequin-atlas-0.png",
+    "apple/sources/content/sprites/mannequin-atlas-1.png",
     "apple/sources/content/sounds/strike-block.wav",
     "apple/sources/content/sounds/strike-body.wav",
     "apple/sources/content/sounds/sword-swing.wav",
@@ -37,11 +41,14 @@ def check_assets():
             problems.append(f"{name} (missing)")
             continue
         with path.open("rb") as stream:
-            if stream.read(128).startswith(_LFS_POINTER):
+            header = stream.read(128)
+            if header.startswith(_LFS_POINTER):
                 problems.append(f"{name} (Git LFS pointer)")
+            elif path.suffix == ".png" and not header.startswith(b"\x89PNG\r\n\x1a\n"):
+                problems.append(f"{name} (invalid PNG signature)")
     if problems:
         raise SystemExit(
-            "Git LFS assets are not downloaded:\n"
+            "Required app assets are missing or invalid:\n"
             + "\n".join(f"- {problem}" for problem in problems)
             + "\nInstall Git LFS, then run 'git lfs install' and 'git lfs pull' from the "
             "repository root.")

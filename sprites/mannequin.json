@@ -1,0 +1,186 @@
+{
+  "version": 1,
+  "appearance": "mannequin-hero-pilot",
+  "blend": "blender/animations/mannequin/mannequin.blend",
+  "pose": "apple/sources/content/mannequin.json",
+  "authoringManifest": "blender/animations/mannequin/manifest.json",
+  "runtimeSources": [
+    "apple/sources/content/MannequinPose.swift",
+    "apple/sources/gameplay/DuelSimulation.swift",
+    "apple/sources/gameplay/DuelNavigation.swift",
+    "apple/sources/gameplay/DungeonLayout.swift",
+    "apple/sources/world/PartyMotion.swift",
+    "apple/sources/world/Movement.swift"
+  ],
+  "assemblySources": [
+    "apple/sources/world/Mannequin.swift",
+    "apple/sources/world/DuelStage.swift"
+  ],
+  "directionsDegrees": [
+    -135,
+    -90,
+    -45,
+    0,
+    45,
+    90,
+    135,
+    180
+  ],
+  "clips": [
+    {
+      "name": "idle",
+      "mode": "still",
+      "samples": 1
+    },
+    {
+      "name": "run",
+      "mode": "cycle",
+      "samples": 12
+    },
+    {
+      "name": "slash",
+      "mode": "action",
+      "samplesPerPhase": 5
+    }
+  ],
+  "camera": {
+    "pitchDegrees": 35,
+    "yawDegrees": 45,
+    "referenceHeightMetres": 1.85
+  },
+  "render": {
+    "engine": "BLENDER_EEVEE",
+    "samples": 16,
+    "viewTransform": "Standard",
+    "look": "None",
+    "exposure": 0,
+    "gamma": 1,
+    "transparent": true,
+    "motionBlur": false,
+    "shadows": false,
+    "key": {
+      "position": [
+        3,
+        8,
+        5
+      ],
+      "energy": 3.4
+    },
+    "fill": {
+      "position": [
+        -5,
+        4,
+        -2
+      ],
+      "energy": 1.2
+    },
+    "lightUnits": "Initial Blender SUN energies, preserving world directions and 3400:1200 ratio; not a lux conversion or measured RealityKit colour match",
+    "displayDevice": "sRGB",
+    "outputColourSpace": "sRGB",
+    "ditherIntensity": 0,
+    "depthOfField": false,
+    "compositing": false,
+    "sequencer": false
+  },
+  "palette": {
+    "accent": [
+      0.22,
+      0.58,
+      0.61
+    ],
+    "limb": [
+      0.24,
+      0.24,
+      0.24
+    ],
+    "blade": [
+      0.666666667,
+      0.666666667,
+      0.666666667
+    ],
+    "grip": [
+      0.333333333,
+      0.333333333,
+      0.333333333
+    ],
+    "shield": [
+      0.7,
+      0.75,
+      0.73
+    ]
+  },
+  "equipment": {
+    "bladeSize": [
+      0.09,
+      0.075,
+      1.45
+    ],
+    "crossguardSize": [
+      0.3,
+      0.08,
+      0.08
+    ],
+    "gripSize": [
+      0.07,
+      0.07,
+      0.18
+    ],
+    "shieldSize": [
+      0.68,
+      0.72,
+      0.13
+    ],
+    "weaponHeight": 1.08,
+    "hiltDistance": 0.35,
+    "gripOffset": 0.08
+  },
+  "runtimeTier": 128,
+  "comparisonTier": 256,
+  "canvasPaddingPixels": 4,
+  "colourBleedPixels": 2,
+  "maximumPageDimension": 2048,
+  "maximumRuntimeRGBABytes": 33554432,
+  "unsupported": [
+    "walk",
+    "jog",
+    "backward",
+    "strafe_left",
+    "strafe_right",
+    "guard",
+    "moving-guard",
+    "dodge",
+    "sweep",
+    "thrust",
+    "hit",
+    "stagger",
+    "death",
+    "layered-reactions"
+  ],
+  "alpha": "straight RGBA8; transparent edge RGB bleed; no mipmaps",
+  "rootMotion": "Normalise ROOT horizontal translation before grounding/arm fitting; preserve vertical motion and keep rule-owned travel outside capture",
+  "canvasGrouping": "One fixed union canvas per clip and heading across every pose; common world scale/ground origin, explicit heading pivot; no per-frame trim, zoom, recenter or rotation",
+  "coordinates": {
+    "units": "metres",
+    "runtimeUp": "+Y",
+    "runtimeForward": "-Z",
+    "sourceUp": "+Z",
+    "sourceToRuntime": [
+      [
+        -1,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        1
+      ],
+      [
+        0,
+        1,
+        0
+      ]
+    ],
+    "pixels": "top-left origin, +X right, +Y down"
+  }
+}
