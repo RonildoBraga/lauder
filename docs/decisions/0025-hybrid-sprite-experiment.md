@@ -1,6 +1,6 @@
 # ADR 0025 — proposed hybrid sprite experiment over the existing 3D game
 
-**Date:** 29 November 2026. **Status:** proposed; no renderer or pipeline implementation approved.
+**Date:** 29 November 2026. **Status:** P0 comparison assigned after review; production sprite architecture remains proposed.
 **Tracking:** [review #277](https://github.com/RonildoBraga/lauder/issues/277).
 **Decision owner:** maintainer, after independent review and experiment evidence.
 
@@ -21,7 +21,7 @@ Authorise no production replacement yet. Seek approval for a small comparison in
 3. Try a small world-space sprite presenter at DuelStage's existing presentation seam, using shared page textures/UVs and existing resolved phase/displacement.
 4. Validate depth/occlusion, weapon/contact honesty, composed-state coverage and measured phone cost before adoption.
 
-This ADR remains proposed until the maintainer chooses a direction. The assignment to write it is not an assignment to implement these steps.
+Claude reviewed the proposal with no blocker in [#277](https://github.com/RonildoBraga/lauder/issues/277#issuecomment-7251133813). The maintainer then explicitly assigned P0 after addressing that feedback. P0 freezes the selected 35° camera and compares continuous 3D with eight drawn headings/12 Hz held base poses, keeping continuous props/live grip fitting and the same house/materials/lights. It does not assign sprite export/runtime, new art, phone delivery or merge. The [review disposition](../research/hybrid-sprite-rendering-proposal.md#claude-review-disposition-before-p0-implementation) records later upright-card, no-mip, per-clip-canvas and colour choices as proposals.
 
 ## Alternatives and trade-offs
 
@@ -52,8 +52,8 @@ The mannequin comparison establishes technical feasibility, not the eventual art
 
 ## Proposed work and review gates
 
-- [ ] Maintainer reviews this proposal; Claude independently challenges it in [#277](https://github.com/RonildoBraga/lauder/issues/277).
-- [ ] Separately assign [P0 camera/3D comparison #278](https://github.com/RonildoBraga/lauder/issues/278).
+- [x] Maintainer assigns P0 after Claude independently challenges the proposal in [#277](https://github.com/RonildoBraga/lauder/issues/277).
+- [x] Maintainer assigned [P0 camera/3D comparison #278](https://github.com/RonildoBraga/lauder/issues/278).
 - [ ] If warranted, assign [P1 bake/metadata #279](https://github.com/RonildoBraga/lauder/issues/279), then [P2 presentation #280](https://github.com/RonildoBraga/lauder/issues/280).
 - [ ] Use [P3 phone/decision #281](https://github.com/RonildoBraga/lauder/issues/281) for measured adoption evidence, with Codex/Claude cross-review of code and results.
 
