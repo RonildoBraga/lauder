@@ -1,0 +1,60 @@
+# ADR 0025 — proposed hybrid sprite experiment over the existing 3D game
+
+**Date:** 29 November 2026. **Status:** proposed; no renderer or pipeline implementation approved.
+**Tracking:** [review #277](https://github.com/RonildoBraga/lauder/issues/277).
+**Decision owner:** maintainer, after independent review and experiment evidence.
+
+## Context
+
+The maintainer wants a nostalgic isometric aesthetic without requiring pixel art: Blender-authored characters/animations rendered as directional sprites in the existing 3D RealityKit world. They explicitly requested research, reusable pipeline planning, GitHub tasks and Claude's challenge before significant changes.
+
+Build 52 remains the control. Its orthographic 35° pitch/45° yaw camera, continuous combat, flat swept collision, explicit stairs and floor/cutaway rules already provide reusable foundations. Current animation also composes gait, Guard, reactions and separate weapons; raw Action sheets are not a complete equivalent.
+
+The [research and implementation proposal](../research/hybrid-sprite-rendering-proposal.md) records source evidence, primary references, memory arithmetic and acceptance gates. No sprite performance or shadow solution is claimed verified.
+
+## Proposed decision
+
+Authorise no production replacement yet. Seek approval for a small comparison in the same house using the existing mannequin:
+
+1. Preserve the current 3D control and compare restrained stylised 3D/stepped poses.
+2. Freeze a matched camera/scale/coordinate contract, then bake a limited colour/alpha sprite set headlessly from saved Blender sources.
+3. Try a small world-space sprite presenter at DuelStage's existing presentation seam, using shared page textures/UVs and existing resolved phase/displacement.
+4. Validate depth/occlusion, weapon/contact honesty, composed-state coverage and measured phone cost before adoption.
+
+This ADR remains proposed until the maintainer chooses a direction. The assignment to write it is not an assignment to implement these steps.
+
+## Alternatives and trade-offs
+
+| Option | Strength | Cost / limitation |
+| --- | --- | --- |
+| Stylised 3D with controlled camera/shading/pose sampling | Existing depth, equipment fitting and lighting; least new asset machinery | May not deliver the desired pre-rendered appearance; needs an honest visual comparison. |
+| Colour/alpha sprites on world-space cards | Established 3D-authoring workflow; direct artistic control of each frame | Plane depth, directional/contact mismatch, memory, alpha cost and variant coverage. |
+| Sprites plus normal/depth passes and shadow proxies | Potentially stronger lighting/volume illusion | More data and shader/API complexity; not the initial recommendation. |
+| Switch to a traditional 2D engine or layered 2D overlay | Conventional sprite tools | Rebuilds or duplicates the 3D elevation/collision/visibility integration the maintainer wants to retain; reject for this study. |
+
+## Boundaries
+
+- Keep Swift/RealityKit, one game world and the authoritative rule clock. No SpriteKit layer, RCP workflow, custom engine or new dependency is selected.
+- Continuous movement/facing, accepted attack direction/contact, stamina, collisions, stairs, input and lifecycle remain unchanged. Eight-direction selection is visual only.
+- Blender remains source for model/animation assets; DungeonLayout remains source for current world geometry. Render saved sources in a background scratch process without saving the open artist scene.
+- Start with standard material/UV/opacity APIs and fixed matching lighting. An unlit card does not receive dynamic lighting/shadows, and a flat card does not regain depth through draw ordering. A shadow-only proxy and per-pixel depth are unproven, deferred branches.
+- Keep fixed world scale/foot pivot, bounded atlas pages and explicit capture metadata. Reuse provenance/contracts/CI/resource audits; load pages once rather than uploading images per frame.
+- Capture in place, rejecting or explicitly normalising horizontal root travel while retaining vertical body motion. Gameplay remains the sole owner of world displacement.
+- A few idle/walk frames are not full combat acceptance. Guard/reaction composition and the eight-direction versus continuous weapon/grip/contact conflict are early stop gates.
+
+## Consequences
+
+Gameplay and delivery foundations can be reused, and rejected experiments can be removed without losing the current game. Artist iteration could become repeatable without baking game logic into images.
+
+The hybrid may increase texture residency, alpha overdraw, render time and equipment/pose combinations. It sacrifices real limb depth and straightforward character lighting/shadows. If achieving consistency requires extensive variants or custom rendering, retain stylised 3D rather than weakening gameplay or expanding the framework.
+
+The mannequin comparison establishes technical feasibility, not the eventual art's charm. A separately approved representative appearance sample, shared across the compared renderers, is needed before an aesthetic adoption decision. No new production art is assigned by this proposal.
+
+## Proposed work and review gates
+
+- [ ] Maintainer reviews this proposal; Claude independently challenges it in [#277](https://github.com/RonildoBraga/lauder/issues/277).
+- [ ] Separately assign [P0 camera/3D comparison #278](https://github.com/RonildoBraga/lauder/issues/278).
+- [ ] If warranted, assign [P1 bake/metadata #279](https://github.com/RonildoBraga/lauder/issues/279), then [P2 presentation #280](https://github.com/RonildoBraga/lauder/issues/280).
+- [ ] Use [P3 phone/decision #281](https://github.com/RonildoBraga/lauder/issues/281) for measured adoption evidence, with Codex/Claude cross-review of code and results.
+
+Proposed phone targets/budgets in the research document are limits to agree, not measured achievements. No camera default, art replacement, source deletion, merge or TestFlight release follows automatically from this record.
