@@ -2,7 +2,15 @@
 
 **Updated:** 29 November 2026. **Tracking:** [cellar mission #272](https://github.com/RonildoBraga/lauder/issues/272); [committed thrust #270](https://github.com/RonildoBraga/lauder/issues/270); [outdoor #263](https://github.com/RonildoBraga/lauder/issues/263); previous dungeon [#243](https://github.com/RonildoBraga/lauder/issues/243).
 
-## Pre-merge stair and structure review
+## Integrated prototype and TestFlight build 54 preparation
+
+The maintainer instructed “Go ahead and check CI and Claude’s feedback on PRs #284, #285 and #288–290. Address anything outstanding, then merge the stack and deploy the latest build to my phone using TestFlight” (project chat, 29 November 2026; no public permalink). [Integration #291](https://github.com/RonildoBraga/lauder/pull/291) is squash-merged as `20c79ffff078fa4527ceaaf7e1ced9786d7aa7bf`; its tree exactly matches reviewed fixed source `b6c291e`. The 24 original stack PRs are closed explicitly as incorporated, preserving their original branches/heads and release evidence under the repository's squash-only/linear-history policy.
+
+Claude's actionable quaternion finding is fixed and [#287](https://github.com/RonildoBraga/lauder/issues/287) is closed. Hosted integration review additionally found an outside sentry unable to return through the entrance. [The bounded actual-travel correction](reviews/sentry-return-recovery.md) passes ordinary-input positive/negative controls, full native checks (77.940 seconds), all eight current rendered routes and [Check279](https://github.com/RonildoBraga/lauder/actions/runs/46238295869); the hosted current-source recheck has no findings. The retreat route ends at100 health without healing/kill credit, after genuine return/disengagement and fresh re-entry. The unchanged strict grip diagnostic passes all eight. Earlier 14-mode comparison results remain separately source-bound.
+
+Fresh API-key discovery found Lauder's own app record and selected unused **0.1.0 (54)**, checking accepted/processing reservations and unchanged existing internal tester groups. This preparation changes build metadata and status/evidence documentation only; app source/tests/resources match the reviewed integration. Normal clean-main archive will rerun the complete check and bind signing/archive/symbols and upload/processing/tester proof to the final frozen release source. Upload and availability are not yet claimed. No new sprite implementation, phone-performance acceptance or public App Store submission is assigned.
+
+### Earlier pre-merge stair and structure review
 
 [Issue #286](https://github.com/RonildoBraga/lauder/issues/286) tracks the maintainer's report that both stair entrances failed on a controller with a nearby uncleared enemy. Builds 52 and 53 have identical gameplay/input source. An existing active-encounter gate explains that case: the current flat combat owner cannot safely pursue or resolve contact across floors. The prepared fix retains this boundary and makes the reason visible with “Stairs blocked: fight or retreat.” Defeat the guard or retreat far enough for actual encounter disengagement; dodging beside the landing does not disengage it.
 

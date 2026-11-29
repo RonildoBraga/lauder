@@ -1,6 +1,6 @@
 # Legacy cleanup review
 
-**Date:** 29 November 2026. **Agent:** Codex, implementation auditor. **Status:** the maintainer approved the exact 67-file asset inventory and its bridge-only tooling retirement; all 86 approved asset/tool paths are removed. Isolated export/rebuild provenance verification and the complete standard native check pass. The addressing PR remains unmerged and requests Claude's cross-review.
+**Date:** 29 November 2026. **Agent:** Codex, implementation auditor. **Status:** the maintainer-approved 67-file asset inventory and its 19 bridge-only tool paths are removed and incorporated into main through [integration #291](https://github.com/RonildoBraga/lauder/pull/291). Isolated export/rebuild provenance verification, complete native checks and exact-source CI pass. Original source heads/history remain preserved; earlier PR #290 is closed as incorporated, not individually squash-merged.
 
 ## Active code and resources
 
