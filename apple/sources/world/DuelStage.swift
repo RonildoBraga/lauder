@@ -29,46 +29,55 @@ final class DuelStage {
   var environmentCutWallCount: Int { environment.cutWallCount }
 
   private let hero: Figure
+  private(set) var spritePilot: SpritePilot?
+  private var spriteRejected = false
+  var spriteEnabled: Bool { spritePilot?.isEnabled == true }
+  var spriteUnsupported: [String] { spritePilot?.unsupported ?? [] }
   #if DEBUG
-    private(set) var spritePilot: SpritePilot?
-    private var spriteRejected = false
     private var spriteCaptureVisibility: [(Entity, Bool)]?
     var spritePresentation: SpritePresentation? { spritePilot?.presentation }
+  #endif
 
-    func enableSpritePilot() async throws {
-      guard spritePilot == nil else { return }
-      guard WorldCamera.pitchDegrees == 35, WorldCamera.projectionKind == "orthographic" else {
-        throw SpriteAtlas.Failure.invalid("the pilot requires the fixed 35° orthographic camera")
-      }
-      let resources = try await SpritePilot.shared()
-      guard spritePilot == nil else { return }
-      let pilot = SpritePilot(resources: resources)
-      hero.body.addChild(pilot.root)
-      spritePilot = pilot
+  func enableSpritePilot() async throws {
+    guard spritePilot == nil else { return }
+    guard WorldCamera.pitchDegrees == 35, WorldCamera.projectionKind == "orthographic" else {
+      throw SpriteAtlas.Failure.invalid("the pilot requires the fixed 35° orthographic camera")
     }
+    let resources = try await SpritePilot.shared()
+    guard spritePilot == nil else { return }
+    let pilot = SpritePilot(resources: resources)
+    hero.body.addChild(pilot.root)
+    spritePilot = pilot
+  }
 
-    private func presentSprite(_ fighter: DuelFighter) {
-      guard let spritePilot else {
-        if spriteRejected { hideHeroForInvalidSpritePilot() }
-        return
-      }
-      spritePilot.present(
-        fighter: fighter, clip: hero.mannequin.selectedClip,
-        time: hero.mannequin.sampledPoseTime, reference: spriteReferenceLandmarks(),
-        relativeTo: root)
-      // The disabled mesh continues sampling only as a reference, never as a visual fallback.
-      hero.drawnFacing.isEnabled = false
-      hero.weapon.isEnabled = false
-      hero.shield.isEnabled = false
+  private func presentSprite(_ fighter: DuelFighter) {
+    guard let spritePilot else {
+      if spriteRejected { hideHeroForInvalidSpritePilot() }
+      return
     }
+    #if DEBUG
+      let reference = spriteReferenceLandmarks()
+    #else
+      let reference: [String: SIMD3<Float>] = [:]
+    #endif
+    spritePilot.present(
+      fighter: fighter, clip: hero.mannequin.selectedClip,
+      time: hero.mannequin.sampledPoseTime, reference: reference,
+      relativeTo: root)
+    // The disabled mesh continues sampling only as a reference, never as a visual fallback.
+    hero.drawnFacing.isEnabled = false
+    hero.weapon.isEnabled = false
+    hero.shield.isEnabled = false
+  }
 
-    func hideHeroForInvalidSpritePilot() {
-      spriteRejected = true
-      hero.drawnFacing.isEnabled = false
-      hero.weapon.isEnabled = false
-      hero.shield.isEnabled = false
-    }
+  func hideHeroForInvalidSpritePilot() {
+    spriteRejected = true
+    hero.drawnFacing.isEnabled = false
+    hero.weapon.isEnabled = false
+    hero.shield.isEnabled = false
+  }
 
+  #if DEBUG
     func spriteReferenceLandmarks() -> [String: SIMD3<Float>] {
       var result: [String: SIMD3<Float>] = [
         "ground": hero.body.convert(position: .zero, to: root),
@@ -293,9 +302,7 @@ final class DuelStage {
     presentFighters(
       hero: simulation.hero, opponents: [.init(id: 0, fighter: simulation.enemy)],
       deltaTime: deltaTime)
-    #if DEBUG
-      presentSprite(simulation.hero)
-    #endif
+    presentSprite(simulation.hero)
     let visual = enemyVisual(for: 0)
     visual.key = nil
     let fighter = simulation.enemy
@@ -319,14 +326,10 @@ final class DuelStage {
     primaryEnemyID = run.activeEncounter ?? visible.first?.id ?? 0
     _ = enemyVisual(for: primaryEnemyID)
     presentFighters(hero: run.hero, opponents: visible, deltaTime: deltaTime)
-    #if DEBUG
-      presentSprite(run.hero)
-      environment.present(
-        run, projection: view, deltaTime: deltaTime,
-        heroVisualPoints: spritePilot?.visualPoints(relativeTo: root))
-    #else
-      environment.present(run, projection: view, deltaTime: deltaTime)
-    #endif
+    presentSprite(run.hero)
+    environment.present(
+      run, projection: view, deltaTime: deltaTime,
+      heroVisualPoints: spritePilot?.visualPoints(relativeTo: root))
     focusRing.isEnabled = false
     if run.isFocused, let target = visible.first(where: { $0.id == run.activeEncounter }) {
       let fighter = target.fighter
@@ -380,9 +383,7 @@ final class DuelStage {
 
   func resetMotion() {
     hero.mannequin.resetMotion()
-    #if DEBUG
-      spritePilot?.reset()
-    #endif
+    spritePilot?.reset()
     for visual in enemies.values {
       visual.figure.mannequin.resetMotion()
       visual.key = nil

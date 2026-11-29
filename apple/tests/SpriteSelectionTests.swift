@@ -46,6 +46,25 @@
       #expect(atlas.select(fighter: fighter, clip: "idle", time: 0).reasons == ["death"])
     }
 
+    @Test(arguments: [DuelAction.Kind.dodge, .sweep, .thrust])
+    func unsupportedActionsNeverDisplayAnAttackPicture(kind: DuelAction.Kind) throws {
+      let atlas = try SpriteAtlas.load()
+      var fighter = DuelFighter(position: .zero, yaw: 0, health: 100)
+      var action = DuelAction(kind: kind, direction: [0, -1])
+      let p = action.profile
+      for elapsed in [Float(0), p.windup, p.windup + p.active, action.duration] {
+        action.elapsed = elapsed
+        fighter.action = action
+        let before = fighter
+        let selected = atlas.select(
+          fighter: fighter, clip: String(describing: kind), time: elapsed)
+        #expect(selected.frame.clip == "idle" && selected.frame.sample == 0)
+        #expect(selected.phase == nil && selected.phaseProgress == nil)
+        #expect(selected.reasons.contains(String(describing: kind)))
+        #expect(!selected.supported && fighter == before)
+      }
+    }
+
     @Test func sectorNoiseDemonstratesWhyAVisualRetentionMarginIsNeeded() throws {
       let atlas = try SpriteAtlas.load()
       let noise: [Float] = [-112.51, -112.49, -112.51, -112.49]

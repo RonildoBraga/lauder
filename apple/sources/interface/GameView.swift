@@ -13,9 +13,7 @@ struct GameView: View {
       Color(red: 0.08, green: 0.10, blue: 0.12).ignoresSafeArea()
       RealityView { [world] content in
         content.camera = .virtual
-        #if DEBUG
-          await world.prepareSpritePilot()
-        #endif
+        await world.prepareSpritePilot()
         content.add(world.root)
         world.attach(
           content.subscribe(to: SceneEvents.Update.self) { [weak world] event in
@@ -69,18 +67,16 @@ struct GameView: View {
           .ignoresSafeArea()
         }
       }
-      .opacity(spriteCapture ? 0 : 1)
-      #if DEBUG
-        if let failure = world.spriteFailure {
-          Text("Sprite pilot failed: \(failure)").foregroundStyle(.white).padding()
-            .background(.red).allowsHitTesting(false)
-        } else if let sprite = world.spritePresentation, !sprite.unsupported.isEmpty {
-          Text("Sprite diagnostic: \(sprite.unsupported.joined(separator: ", ")) → \(sprite.frame)")
-            .font(.caption).foregroundStyle(.black).padding(8).background(.orange)
-            .frame(maxHeight: .infinity, alignment: .bottom).allowsHitTesting(false)
-            .opacity(spriteCapture ? 0 : 1)
-        }
-      #endif
+      .opacity(spriteCapture || world.spriteFailure != nil ? 0 : 1)
+      if let failure = world.spriteFailure {
+        Text(failure).foregroundStyle(.white).padding()
+          .background(.red).allowsHitTesting(false)
+      } else if !world.spriteUnsupported.isEmpty {
+        Text("Preview pose: \(world.spriteUnsupported.joined(separator: ", "))")
+          .font(.caption2).foregroundStyle(.black).padding(6).background(.orange)
+          .frame(maxHeight: .infinity, alignment: .bottom).allowsHitTesting(false)
+          .opacity(spriteCapture ? 0 : 1)
+      }
     }
     .handlesGameControllerEvents(matching: .gamepad)
     .onChange(of: scenePhase, initial: true) { _, phase in
@@ -100,11 +96,9 @@ struct GameView: View {
   private var topBar: some View {
     HStack(alignment: .top, spacing: 12) {
       VStack(alignment: .leading, spacing: 4) {
-        #if DEBUG
-          if world.spritePresentation != nil {
-            Text("Hero sprite pilot · enemies and world are 3D").font(.caption2)
-          }
-        #endif
+        if world.spriteEnabled {
+          Text("Sprite preview · enemies and world are 3D").font(.caption2)
+        }
         HStack(spacing: 10) {
           meter(
             "Health", value: world.simulation.hero.health,

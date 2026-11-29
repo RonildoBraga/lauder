@@ -7,6 +7,28 @@
 
   @MainActor
   struct SpritePresentationTests {
+    @Test func anAcceptedDodgeCannotKeepThePriorSlashPicture() async throws {
+      let stage = DuelStage(style: .held)
+      try await stage.enableSpritePilot()
+      var simulation = DuelSimulation(enemyEnabled: false)
+      simulation.step(DuelCommand(attackPressed: true), deltaTime: DuelSimulation.fixedStep)
+      #expect(simulation.hero.action?.kind == .slash)
+      stage.present(simulation, deltaTime: DuelSimulation.fixedStep)
+      #expect(stage.spriteEnabled && stage.spriteUnsupported.isEmpty)
+      #expect(stage.spritePresentation?.boundFrame.hasPrefix("slash.") == true)
+      for _ in 0..<100 {
+        simulation.step(.neutral, deltaTime: DuelSimulation.fixedStep)
+      }
+      simulation.step(DuelCommand(dodgePressed: true), deltaTime: DuelSimulation.fixedStep)
+      #expect(simulation.hero.action?.kind == .dodge)
+      stage.present(simulation, deltaTime: DuelSimulation.fixedStep)
+      #expect(stage.spriteEnabled && stage.spriteUnsupported == ["dodge"])
+      #expect(stage.spritePresentation?.requestedClip == "dodge")
+      #expect(stage.spritePresentation?.boundFrame.hasPrefix("idle.") == true)
+      #expect(stage.spritePresentation?.enabledCardEntities == 1)
+      #expect(stage.root.findEntity(named: "hero.drawn-facing")?.isEnabled == false)
+    }
+
     @Test func overlappingPreparationCannotAttachDuplicateCards() async throws {
       let stage = DuelStage(style: .continuous)
       async let first: Void = stage.enableSpritePilot()
