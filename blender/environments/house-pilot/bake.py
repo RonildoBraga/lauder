@@ -186,7 +186,8 @@ for chart in job["charts"]:
     scene.render.filepath = str(folder / (chart["key"] + ".png"))
     bpy.ops.render.render(write_still=True)
 assert sha(source) == before, "The generated saved source changed during rendering"
-record = {"engine": scene.render.engine, "blenderVersion": bpy.app.version_string,
+record = {"engine": scene.render.engine, "exposure": scene.view_settings.exposure,
+          "blenderVersion": bpy.app.version_string,
           "faces": len(job["charts"]), "sourceBefore": before, "sourceAfter": sha(source),
           "maximumProjectionErrorPixels": maximum_error,
           "shadows": any(light.data.use_shadow for light in lights), "ambientOcclusion": False,

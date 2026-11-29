@@ -68,7 +68,7 @@
     "samples": 16,
     "viewTransform": "Standard",
     "look": "None",
-    "exposure": 0,
+    "exposure": 0.63,
     "gamma": 1,
     "transparent": true,
     "motionBlur": false,

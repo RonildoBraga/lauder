@@ -3,6 +3,7 @@
 import copy
 import importlib.util
 import json
+import struct
 from pathlib import Path
 import shutil
 import sys
@@ -151,6 +152,11 @@ class PayloadTests(unittest.TestCase):
         self.data = copy.deepcopy(self.baseline)
         self.changed_pixel(x + 1, y + 1, 3, 0)
         self.refuses("Nonopaque")
+
+    def test_actual_exposure_must_match_exact_blender_float32(self):
+        bits = struct.unpack(">I", struct.pack(">f", self.data["capture"]["exposure"]))[0]
+        self.data["capture"]["exposure"] = struct.unpack(">f", struct.pack(">I", bits + 1))[0]
+        self.refuses("Actual capture exposure mismatch")
 
     def test_capture_projection_source_and_light_recipe_cannot_be_faked(self):
         self.data["capture"]["sourceAfter"] = "0" * 64

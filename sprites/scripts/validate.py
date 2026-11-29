@@ -5,6 +5,7 @@ import hashlib
 import itertools
 import json
 import math
+import struct
 import sys
 from pathlib import Path, PurePosixPath
 
@@ -191,7 +192,12 @@ def validate(root=ROOT, output=None, runtime=True):
     actual = data["capture"]["actualSettings"]
     for key in ("engine", "samples", "viewTransform", "look", "exposure", "gamma", "transparent", "motionBlur",
                 "shadows", "displayDevice", "outputColourSpace", "ditherIntensity", "depthOfField", "compositing", "sequencer"):
-        require(actual[key] == recipe["render"][key], "Actual render setting mismatch: " + key)
+        expected = recipe["render"][key]
+        if key == "exposure":
+            # Blender RNA stores exposure in binary32; compare its exact representation,
+            # rather than accepting a tolerance or rounding the recorded observation.
+            expected = struct.unpack(">f", struct.pack(">f", expected))[0]
+        require(actual[key] == expected, "Actual render setting mismatch: " + key)
     require(actual["format"] == "PNG" and actual["colourMode"] == "RGBA" and actual["depth"] == "8"
             and actual["pixelAspect"] == [1, 1], "Actual image encoding mismatch")
     for name in ("key", "fill"):
