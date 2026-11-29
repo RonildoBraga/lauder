@@ -100,7 +100,7 @@
       let rightGrip = hilt + turn.act([0, 0, e.gripOffset])
       var world = library.world(library.sample(frame.clip, time: frame.poseTime))
       library.ground(&world)
-      library.fitArm(side: "R", target: rightGrip, world: &world)
+      _ = library.fitArm(side: "R", target: rightGrip, world: &world)
       let yaw = simd_quatf(angle: frame.yawDegrees * .pi / 180, axis: [0, 1, 0])
 
       func part(_ name: String, local: MannequinJointPose, size: [Float], colour: String) throws {

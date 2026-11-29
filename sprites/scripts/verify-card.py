@@ -164,6 +164,24 @@ def compare_masks(expected, actual):
             "outsideTolerance": missed + added, "missedPixels": missed, "extraPixels": added}
 
 
+def verify_uv_corners(sprite, frame, page, reflected=False):
+    corners = sprite["uvCorners"]
+    require(len(corners) == 4 and all(len(p) == 2 for p in corners), "actual_uv_corner_shape")
+    left, top = frame["rect"][0] / page["size"][0], frame["rect"][1] / page["size"][1]
+    width, height = frame["rect"][2] / page["size"][0], frame["rect"][3] / page["size"][1]
+    expected = [[left, top], [left + width, top], [left, top + height], [left + width, top + height]]
+    if reflected:
+        expected = [expected[2], expected[3], expected[0], expected[1]]
+    require(all(math.dist(actual, wanted) < 0.00001 for actual, wanted in zip(corners, expected)),
+            "actual_reflected_uv" if reflected else "actual_uv_corners")
+    dx = [a - b for a, b in zip(corners[1], corners[0])]
+    dy = [a - b for a, b in zip(corners[2], corners[0])]
+    determinant = dx[0] * dy[1] - dx[1] * dy[0]
+    require(math.isfinite(determinant) and abs(determinant - sprite["uvDeterminant"]) < 0.000001,
+            "actual_uv_determinant")
+    require(determinant < 0 if reflected else determinant > 0, "actual_uv_handedness")
+
+
 def verify_fixture(atlas_path, captures, helper, output):
     output = Path(output)
     output.mkdir(parents=True, exist_ok=False)
@@ -222,13 +240,16 @@ def verify_fixture(atlas_path, captures, helper, output):
         expected_scale = [frame["rect"][2] / page["size"][0], frame["rect"][3] / page["size"][1]]
         require(max(abs(a - b) for a, b in zip(sprite["uvOffset"], expected_uv)) < 0.00001
                 and max(abs(a - b) for a, b in zip(sprite["uvScale"], expected_scale)) < 0.00001, "actual_uv")
+        verify_uv_corners(sprite, frame, page)
     else:
         require(fixture["negativeExpected"] and fault in {"missing", "flipped", "stale"}, "negative_identity")
         require(not verdict["accepted"], "negative_control_false_pass:" + fault)
         require(verdict["reason"] == ("sprite_missing" if fault == "missing" else "alpha_registration"),
                 "negative_control_wrong_reason:" + fault)
+        if fault == "missing":
+            require(not sprite["enabled"], "negative_missing_not_bound")
         if fault == "flipped":
-            require(sprite["uvScale"][1] < 0, "negative_flip_not_bound")
+            verify_uv_corners(sprite, frame, page, reflected=True)
         if fault == "stale":
             require(sprite["boundFrame"] != frame["id"], "negative_stale_not_bound")
     result = {"fixture": fixture, "passed": True, "raster": verdict, "reference": reference,

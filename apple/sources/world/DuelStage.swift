@@ -123,7 +123,9 @@ final class DuelStage {
         spriteCaptureVisibility = root.children.map { ($0, $0.isEnabled) }
       }
       for (entity, enabled) in spriteCaptureVisibility! {
-        entity.isEnabled = environmentVisible ? enabled : entity === hero.body
+        let authoredLight = entity.components[DirectionalLightComponent.self] != nil
+        entity.isEnabled =
+          environmentVisible ? enabled : entity === hero.body || (authoredLight && enabled)
       }
       spritePilot?.root.isEnabled = cardVisible
       for visual in enemies.values {

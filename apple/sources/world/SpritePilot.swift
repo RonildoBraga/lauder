@@ -37,6 +37,8 @@
     let unsupported: [String]
     let uvOffset: [Float]
     let uvScale: [Float]
+    let uvCorners: [[Float]]
+    let uvDeterminant: Float
     let ground: [Float]
     let markerWorld: [String: [Float]]
     let referenceWorld: [String: [Float]]
@@ -60,6 +62,7 @@
       let textures: [TextureResource]
       let facts: [SpriteTextureFacts]
       let mesh: MeshResource
+      let reflectedMesh: MeshResource
       let materials: [UnlitMaterial]
       let flashes: [UnlitMaterial]
 
@@ -127,6 +130,11 @@
         descriptor.textureCoordinates = .init([[0, 1], [1, 1], [0, 0], [1, 0]])
         descriptor.primitives = .triangles([0, 1, 2, 2, 1, 3])
         mesh = try MeshResource.generate(from: [descriptor])
+        // Deliberate calibration fault only. Keep reflection in public mesh UVs because
+        // a material transform getter may decompose away a negative scale.
+        descriptor.name = "sprite-pilot.reflected-uv-fault"
+        descriptor.textureCoordinates = .init([[0, 0], [1, 0], [0, 1], [1, 1]])
+        reflectedMesh = try MeshResource.generate(from: [descriptor])
       }
     }
 
@@ -215,17 +223,16 @@
           Float(r[2]) / Float(page.size[0]), Float(r[3]) / Float(page.size[1]))
         let offset = SIMD2<Float>(
           Float(r[0]) / Float(page.size[0]), Float(r[1]) / Float(page.size[1]))
-        material.textureCoordinateTransform = .init(
-          offset: offset,
-          scale: fault == .flipped ? [scale.x, -scale.y] : scale)
-        if fault == .flipped {
-          material.textureCoordinateTransform.offset.y += scale.y
-        }
+        material.textureCoordinateTransform = .init(offset: offset, scale: scale)
+        let mesh = fault == .flipped ? resources.reflectedMesh : resources.mesh
+        if card.model?.mesh !== mesh { card.model?.mesh = mesh }
         card.model?.materials = [material]
         let b = actual.alphaBounds
+        let top = fault == .flipped ? r[3] - b[3] : b[1]
+        let bottom = fault == .flipped ? r[3] - b[1] : b[3]
         localVisualBounds = [
-          [Float(b[0]), Float(b[1])], [Float(b[2]), Float(b[1])],
-          [Float(b[0]), Float(b[3])], [Float(b[2]), Float(b[3])],
+          [Float(b[0]), Float(top)], [Float(b[2]), Float(top)],
+          [Float(b[0]), Float(bottom)], [Float(b[2]), Float(bottom)],
         ].map {
           SIMD3<Float>($0[0] / Float(r[2]) - 0.5, 0.5 - $0[1] / Float(r[3]), 0)
         }
@@ -235,6 +242,10 @@
       // Keep the selected-frame diagnostics independent from the actual binding/fault state.
       let material = card.model!.materials[0] as! UnlitMaterial
       let uv = material.textureCoordinateTransform
+      let corners = actualUVCorners(material: material)
+      let across = corners[1] - corners[0]
+      let down = corners[2] - corners[0]
+      let determinant = across.x * down.y - across.y * down.x
       guard let texture = material.color.texture?.resource,
         let boundPage = resources.textures.firstIndex(where: { $0 === texture })
       else {
@@ -259,11 +270,35 @@
         phase: picked.phase, selectedPhaseProgress: picked.phaseProgress,
         unsupported: overrideFrame == nil ? picked.reasons : [],
         uvOffset: [uv.offset.x, uv.offset.y], uvScale: [uv.scale.x, uv.scale.y],
+        uvCorners: corners.map { [$0.x, $0.y] }, uvDeterminant: determinant,
         ground: Self.array(root.convert(position: .zero, to: owner)),
         markerWorld: points.mapValues(Self.array), referenceWorld: reference.mapValues(Self.array),
         markerWorldError: overrideFrame == nil ? errors : [:], revision: revision,
         uniqueTextureResources: Set(resources.textures.map(ObjectIdentifier.init)).count,
         textures: resources.facts)
+    }
+
+    private func actualUVCorners(material: UnlitMaterial) -> [SIMD2<Float>] {
+      guard let part = card.model?.mesh.contents.models.first?.parts.first,
+        let coordinates = part.textureCoordinates
+      else {
+        preconditionFailure("The actual sprite mesh has no UV data")
+      }
+      let positions = part.positions.elements
+      let uvs = coordinates.elements
+      let corners: [SIMD3<Float>] = [
+        [-0.5, 0.5, 0], [0.5, 0.5, 0], [-0.5, -0.5, 0], [0.5, -0.5, 0],
+      ]
+      let transform = material.textureCoordinateTransform
+      return corners.map { corner in
+        guard let index = positions.firstIndex(where: { simd_distance($0, corner) < 0.00001 }),
+          uvs.indices.contains(index)
+        else { preconditionFailure("The actual sprite quad is invalid") }
+        let scaled = uvs[index] * transform.scale
+        let c = cos(transform.rotation)
+        let s = sin(transform.rotation)
+        return transform.offset + SIMD2(c * scaled.x - s * scaled.y, s * scaled.x + c * scaled.y)
+      }
     }
 
     func pixelWorld(_ pixel: [Float], frame: SpriteAtlas.Frame, relativeTo owner: Entity) -> SIMD3<

@@ -97,10 +97,30 @@
       #expect(pilot.presentation?.boundFrame == "idle.d2.s0")
       pilot.fault = .flipped
       stage.presentSpriteFixture(fighter, frame: frame)
-      #expect(pilot.presentation!.uvScale[1] < 0)
+      #expect(pilot.presentation!.uvDeterminant < 0)
+      #expect(pilot.presentation!.uvCorners[0][1] > pilot.presentation!.uvCorners[2][1])
+      pilot.fault = .stale
+      stage.presentSpriteFixture(fighter, frame: frame)
+      #expect(pilot.presentation!.uvDeterminant > 0)
+      #expect(pilot.card.model!.mesh === pilot.resources.mesh)
+      #expect(pilot.presentation?.boundFrame == "idle.d2.s0")
       pilot.fault = .missing
       stage.presentSpriteFixture(fighter, frame: frame)
       #expect(pilot.presentation?.enabled == false && !pilot.card.isEnabledInHierarchy)
+    }
+
+    @Test func isolatedReferenceCaptureKeepsItsTwoAuthoredLights() async throws {
+      let stage = DuelStage(style: .continuous)
+      try await stage.enableSpritePilot()
+      let lights = stage.root.children.filter {
+        $0.components[DirectionalLightComponent.self] != nil
+      }
+      #expect(lights.count == 2 && lights.allSatisfy(\.isEnabled))
+      stage.setSpriteFixtureVisibility(environmentVisible: false, cardVisible: false)
+      stage.showSpriteFixtureReference(true)
+      #expect(lights.allSatisfy(\.isEnabled))
+      #expect(stage.root.findEntity(named: "hero.drawn-facing")?.isEnabled == true)
+      #expect(stage.root.findEntity(named: "hero.weapon")?.isEnabled == true)
     }
   }
 #endif

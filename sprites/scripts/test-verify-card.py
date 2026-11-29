@@ -72,6 +72,15 @@ class RasterTests(unittest.TestCase):
         self.assertTrue(oracle.metadata_equal({"p": [27.0000059]}, {"p": [27.000006]}))
         self.assertFalse(oracle.metadata_equal({"p": [27.1]}, {"p": [27.0]}))
 
+    def test_actual_reflection_uses_uv_corners_instead_of_decomposed_scale_sign(self):
+        sprite = {"uvScale": [1, 1], "uvCorners": [[0, 1], [1, 1], [0, 0], [1, 0]],
+                  "uvDeterminant": -1}
+        frame = {"rect": [0, 0, 24, 28]}
+        page = {"size": [24, 28]}
+        oracle.verify_uv_corners(sprite, frame, page, reflected=True)
+        with self.assertRaisesRegex(ValueError, "actual_uv_determinant"):
+            oracle.verify_uv_corners({**sprite, "uvDeterminant": 1}, frame, page, reflected=True)
+
     def test_ready_epoch_pass_and_fixture_must_be_fresh(self):
         ready = {"version": 1, "state": "ready", "epoch": 4, "pass": "alpha",
                  "fixture": {"ordinal": 1}, "ruleClock": 0, "initialRuleClock": 0}
@@ -190,7 +199,10 @@ class NativePixelsTests(unittest.TestCase):
             base["page"] = page_info
             base["sprite"] = {"enabled": fault != "missing", "boundFrame": frame["id"] if fault != "stale" else "idle.d2.s0",
                               "page": 0, "pageHash": page_info["sha256"], "ground": [0, 0, 0],
-                              "uvOffset": [0, 0], "uvScale": [1, -1 if fault == "flipped" else 1]}
+                              "uvOffset": [0, 0], "uvScale": [1, 1],
+                              "uvCorners": [[0, 1], [1, 1], [0, 0], [1, 0]] if fault == "flipped"
+                              else [[0, 0], [1, 0], [0, 1], [1, 1]],
+                              "uvDeterminant": -1 if fault == "flipped" else 1}
             atlas = folder / "atlas.json"
             atlas.write_text(json.dumps({"frames": [frame], "pages": [page_info], "pixelsPerMetre": ppm}))
             expected = oracle.expected_mask(frame, (24, 28, page), ground, 1, [0, 0, 300, 200])
