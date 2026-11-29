@@ -43,19 +43,32 @@
       }
       let frame = pilot.resources.atlas.frame(clip: "idle", direction: 0, sample: 0)
       let fighter = DuelFighter(position: .zero, yaw: -3 * .pi / 4, health: 100)
+      let initialColourEntity = pilot.card
+      let cachedEntities = Set(pilot.root.children.map(ObjectIdentifier.init))
+      #expect(cachedEntities.count == 2)
       pilot.maskOnly = true
       stage.presentSpriteFixture(fighter, frame: frame)
+      #expect(pilot.card !== initialColourEntity)
       let silhouette = try #require(pilot.card.model?.materials.first as? UnlitMaterial)
       #expect(silhouette.color.texture?.swizzle.red == .one)
       #expect(pilot.presentation?.whiteSilhouette == true)
+      #expect(pilot.presentation?.enabledCardEntities == 1)
       pilot.maskOnly = false
       stage.presentSpriteFixture(fighter, frame: frame)
+      #expect(pilot.card === initialColourEntity)
       let coloured = try #require(pilot.card.model?.materials.first as? UnlitMaterial)
       #expect(coloured.color.texture?.swizzle.red == .red)
       #expect(coloured.color.texture?.swizzle.green == .green)
       #expect(coloured.color.texture?.swizzle.blue == .blue)
       #expect(pilot.presentation?.whiteSilhouette == false)
       #expect(pilot.presentation?.uniqueTextureResources == 2)
+      #expect(pilot.presentation?.cachedCardEntities == 2)
+      #expect(pilot.presentation?.enabledCardEntities == 1)
+      #expect(Set(pilot.root.children.map(ObjectIdentifier.init)) == cachedEntities)
+      pilot.fault = .missing
+      stage.presentSpriteFixture(fighter, frame: frame)
+      #expect(pilot.presentation?.enabledCardEntities == 0)
+      #expect(Set(pilot.root.children.map(ObjectIdentifier.init)) == cachedEntities)
     }
 
     @Test func actualStageEquipmentAndFittedSocketsMatchAllCapturedSamples() async throws {

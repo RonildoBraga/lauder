@@ -186,6 +186,54 @@ def verify_uv_corners(sprite, frame, page, reflected=False):
     require(determinant > 0 if reflected else determinant < 0, "actual_uv_handedness")
 
 
+def context_colour(frame, page, ground, ratio, raster, atlas_ppm):
+    """First-fixture colour-return sanity only; no exposure fit or general colour approval."""
+    page_width, _, pixels = page
+    x, y, width, height = frame["rect"]
+    crop, actual = raster
+    origin = [ground[0] - frame["pivot"][0] * ratio, ground[1] - frame["pivot"][1] * ratio]
+    samples, seen = [], set()
+    for row in range(1, height - 1):
+        above_ground = (frame["pivot"][1] - row - 0.5) / (atlas_ppm * math.cos(math.radians(35)))
+        if above_ground < 1.2:
+            continue
+        for col in range(1, width - 1):
+            index = ((y + row) * page_width + x + col) * 4
+            colour = pixels[index:index + 3]
+            if pixels[index + 3] != 255 or max(colour) - min(colour) < 32 or max(colour) >= 240:
+                continue
+            flat = True
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    neighbour = ((y + row + dy) * page_width + x + col + dx) * 4
+                    if pixels[neighbour + 3] != 255 or max(abs(a - b) for a, b in
+                        zip(colour, pixels[neighbour:neighbour + 3])) > 2:
+                        flat = False
+            if not flat:
+                continue
+            target = (math.floor(origin[0] + (col + 0.5) * ratio),
+                      math.floor(origin[1] + (row + 0.5) * ratio))
+            if target in seen:
+                continue
+            seen.add(target)
+            px, py = target[0] - crop[0], target[1] - crop[1]
+            require(0 <= px < crop[2] and 0 <= py < crop[3], "context_colour_crop")
+            offset = (py * crop[2] + px) * 4
+            observed = list(actual[offset:offset + 3])
+            delta = max(abs(a - b) for a, b in zip(colour, observed))
+            samples.append({"pixel": list(target), "expectedRGB": list(colour),
+                            "actualRGB": observed, "maximumChannelDelta": delta})
+            if len(samples) == 32:
+                break
+        if len(samples) == 32:
+            break
+    matches = sum(s["maximumChannelDelta"] <= 12 for s in samples)
+    return {"passed": matches >= 4, "candidatePixels": len(samples), "matches": matches,
+            "requiredMatches": 4, "maximumChannelMargin": 12,
+            "whitePixels": sum(min(s["actualRGB"]) >= 240 for s in samples), "samples": samples,
+            "scope": "first-fixture colour-return sanity, not colour, art or depth acceptance"}
+
+
 def verify_fixture(atlas_path, captures, helper, output):
     output = Path(output)
     output.mkdir(parents=True, exist_ok=False)
@@ -235,6 +283,7 @@ def verify_fixture(atlas_path, captures, helper, output):
     sprite = alpha["ready"]["sprite"]
     require(metadata_equal(sprite["ground"], first["reference"]["ground"]), "actual_ground")
     fault = fixture["fault"]
+    colour = None
     if fault == "none":
         require(not fixture["negativeExpected"], "unexpected_negative_flag")
         require(verdict["accepted"], verdict["reason"])
@@ -245,6 +294,12 @@ def verify_fixture(atlas_path, captures, helper, output):
         require(max(abs(a - b) for a, b in zip(sprite["uvOffset"], expected_uv)) < 0.00001
                 and max(abs(a - b) for a, b in zip(sprite["uvScale"], expected_scale)) < 0.00001, "actual_uv")
         verify_uv_corners(sprite, frame, page)
+        if fixture["ordinal"] == 0:
+            require(fixture["id"] == "idle-d0-l-1", "first_colour_fixture")
+            context_raster = decode(helper, by_pass["context"]["png"], output / "context", raster_crop)
+            colour = context_colour(frame, read(page_path), ground, ratio, context_raster, atlas["pixelsPerMetre"])
+            (output / "context-colour.json").write_text(json.dumps(colour, indent=2, sort_keys=True) + "\n")
+            require(colour["passed"], "context_colour_return")
     else:
         require(fixture["negativeExpected"] and fault in {"missing", "flipped", "stale"}, "negative_identity")
         require(not verdict["accepted"], "negative_control_false_pass:" + fault)
@@ -257,6 +312,7 @@ def verify_fixture(atlas_path, captures, helper, output):
         if fault == "stale":
             require(sprite["boundFrame"] != frame["id"], "negative_stale_not_bound")
     result = {"fixture": fixture, "passed": True, "raster": verdict, "reference": reference,
+              "contextColourReturn": colour,
               "tolerancePixels": TOLERANCE, "translationOrScaleFittedToSprite": False,
               "toleranceMetric": "symmetric Euclidean pixel neighbourhood",
               "atlasSHA256": sha(atlas_path), "selectedFrame": frame,

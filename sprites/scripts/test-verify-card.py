@@ -193,20 +193,28 @@ class NativePixelsTests(unittest.TestCase):
         self.assertNotEqual(subprocess.run(args, capture_output=True, timeout=10).returncode, 0)
 
     def test_complete_native_decode_oracle_rejects_all_three_raster_negatives(self):
-        for fault in ["none", "missing", "flipped", "stale"]:
-            folder = self.folder / ("complete-" + fault)
+        for fault, white_context in [("none", False), ("none", True), ("missing", False),
+                                     ("flipped", False), ("stale", False)]:
+            folder = self.folder / ("complete-" + fault + ("-white" if white_context else ""))
             folder.mkdir()
-            camera = {"eye": [20.489737, 21.139818, 20.489737], "target": [0, 0.85, 0],
+            level = -1 if fault == "none" else 0
+            elevation = level * 3
+            camera = {"eye": [20.489737, 21.139818 + elevation, 20.489737],
+                      "target": [0, 0.85 + elevation, 0],
                       "orthographicHeight": 14.998108857, "fieldOfView": 24,
                       "viewportRectPoints": [0, 0, 300, 200], "displayScale": 1,
                       "viewportAspect": 1.5}
-            reference = {"ground": [0, 0, 0], "right": [2 ** -0.5 / 2, 0, -2 ** -0.5 / 2],
-                         "up": [0, 0.5, 0]}
-            frame = {"id": "slash.d2.s6", "clip": "slash", "direction": 2, "sample": 6,
+            reference = {"ground": [0, elevation, 0],
+                         "right": [2 ** -0.5 / 2, elevation, -2 ** -0.5 / 2],
+                         "up": [0, 0.5 + elevation, 0]}
+            clip, direction, sample = ("idle", 0, 0) if fault == "none" else ("slash", 2, 6)
+            frame = {"id": f"{clip}.d{direction}.s{sample}", "clip": clip, "direction": direction,
+                     "sample": sample,
                      "page": 0, "rect": [0, 0, 24, 28], "pivot": [12, 24],
                      "alphaBounds": [4, 4, 20, 24], "projectedLandmarks": {}}
-            fixture = {"ordinal": 0, "id": "fixture", "clip": "slash", "direction": 2,
-                       "level": 0, "frameID": frame["id"], "fault": fault,
+            fixture = {"ordinal": 0, "id": "idle-d0-l-1" if fault == "none" else "fixture",
+                       "clip": clip, "direction": direction,
+                       "level": level, "frameID": frame["id"], "fault": fault,
                        "negativeExpected": fault != "none"}
             ppm = 200 / camera["orthographicHeight"]
             base = {"version": 1, "state": "ready", "fixture": fixture, "frame": frame,
@@ -225,14 +233,14 @@ class NativePixelsTests(unittest.TestCase):
             page = bytearray(24 * 28 * 4)
             shape = {(x, y) for x in range(4, 20) for y in range(4, 10)}
             shape |= {(x, y) for x in range(4, 10) for y in range(10, 24)}
-            for x, y in shape: page[(y * 24 + x) * 4:(y * 24 + x) * 4 + 4] = bytes([255] * 4)
+            for x, y in shape: page[(y * 24 + x) * 4:(y * 24 + x) * 4 + 4] = bytes([40, 150, 160, 255])
             page_file = folder / "page.png"
             write(page_file, 24, 28, page)
             page_info = {"file": page_file.name, "size": [24, 28],
                          "sha256": hashlib.sha256(page_file.read_bytes()).hexdigest()}
             base["page"] = page_info
             base["sprite"] = {"enabled": fault != "missing", "boundFrame": frame["id"] if fault != "stale" else "idle.d2.s0",
-                              "page": 0, "pageHash": page_info["sha256"], "ground": [0, 0, 0],
+                              "page": 0, "pageHash": page_info["sha256"], "ground": [0, elevation, 0],
                               "uvOffset": [0, 0], "uvScale": [1, 1],
                               "uvCorners": [[0, 0], [1, 0], [0, 1], [1, 1]] if fault == "flipped"
                               else [[0, 1], [1, 1], [0, 0], [1, 0]],
@@ -249,15 +257,28 @@ class NativePixelsTests(unittest.TestCase):
             alpha = bytearray([20, 20, 20, 255] * 300 * 200)
             for x, y in actual:
                 alpha[(y * 300 + x) * 4:(y * 300 + x) * 4 + 4] = bytes([255] * 4)
+            context = bytearray(alpha)
+            if not white_context:
+                for x, y in actual:
+                    context[(y * 300 + x) * 4:(y * 300 + x) * 4 + 4] = bytes([40, 150, 160, 255])
             captures = []
             for epoch, name in enumerate(["fiducials", "alpha", "context"]):
                 path = folder / (name + ".png")
-                write(path, 300, 200, fiducial if name == "fiducials" else alpha)
+                write(path, 300, 200, fiducial if name == "fiducials" else context if name == "context" else alpha)
                 captures.append({"ready": {**base, "epoch": epoch, "pass": name}, "png": str(path),
                                  "sha256": hashlib.sha256(path.read_bytes()).hexdigest()})
-            result = oracle.verify_fixture(atlas, captures, self.binary, folder / "verification")
-            self.assertTrue(result["passed"])
-            self.assertEqual(result["raster"]["accepted"], fault == "none")
+            if white_context:
+                with self.assertRaisesRegex(ValueError, "context_colour_return"):
+                    oracle.verify_fixture(atlas, captures, self.binary, folder / "verification")
+                colour = json.loads((folder / "verification/context-colour.json").read_text())
+                self.assertEqual(colour["matches"], 0)
+                self.assertGreaterEqual(colour["whitePixels"], 4)
+            else:
+                result = oracle.verify_fixture(atlas, captures, self.binary, folder / "verification")
+                self.assertTrue(result["passed"])
+                self.assertEqual(result["raster"]["accepted"], fault == "none")
+                if fault == "none":
+                    self.assertGreaterEqual(result["contextColourReturn"]["matches"], 4)
 
 
 if __name__ == "__main__":

@@ -22,6 +22,9 @@
   struct SpritePresentation: Encodable, Sendable {
     let renderer: String
     let enabled: Bool
+    let activeEntity: String
+    let cachedCardEntities: Int
+    let enabledCardEntities: Int
     let calibration: Bool
     let frame: String
     let boundFrame: String
@@ -161,29 +164,42 @@
     }
 
     let root = Entity()
-    let card: ModelEntity
+    private let colourCard: ModelEntity
+    private let whiteCard: ModelEntity
+    private var activeWhite = false
+    var card: ModelEntity { activeWhite ? whiteCard : colourCard }
     let resources: Resources
     private(set) var presentation: SpritePresentation?
     private(set) var revision = 0
-    private var key: String?
+    private var keys: [Bool: String] = [:]
     private var selection: SpriteAtlas.Selection?
     private var heading = SpriteHeading()
     private var traceFolders: Set<URL> = []
     private var localVisualBounds: [SIMD3<Float>] = []
+    private var cachedVisualBounds: [Bool: [SIMD3<Float>]] = [:]
     var overrideFrame: SpriteAtlas.Frame?
     var fault: Fault = .none
     var maskOnly = false
 
     init(resources: Resources) {
       self.resources = resources
-      card = ModelEntity(mesh: resources.mesh, materials: [resources.materials[0]])
+      colourCard = ModelEntity(mesh: resources.mesh, materials: [resources.materials[0]])
+      whiteCard = ModelEntity(mesh: resources.mesh, materials: [resources.flashes[0]])
       root.name = "hero.sprite-pilot"
-      card.name = "hero.sprite-pilot.card"
-      root.addChild(card)
+      colourCard.name = "hero.sprite-pilot.card"
+      whiteCard.name = "hero.sprite-pilot.silhouette"
+      whiteCard.isEnabled = false
+      root.addChild(colourCard)
+      root.addChild(whiteCard)
     }
 
     func reset() {
-      key = nil
+      keys.removeAll(keepingCapacity: true)
+      cachedVisualBounds.removeAll(keepingCapacity: true)
+      activeWhite = false
+      root.isEnabled = true
+      colourCard.isEnabled = true
+      whiteCard.isEnabled = false
       selection = nil
       localVisualBounds = []
       heading = SpriteHeading()
@@ -216,11 +232,14 @@
         fault == .stale
         ? atlas.frame(clip: "idle", direction: requested.direction, sample: 0) : requested
       let flash = fighter.hitFlash > 0 || maskOnly
+      let changedEntity = activeWhite != flash
+      activeWhite = flash
       let nextKey = "\(actual.id):\(flash):\(fault.rawValue)"
       root.orientation = simd_quatf(
         angle: atlas.camera.yawDegrees * .pi / 180 - fighter.yaw, axis: [0, 1, 0])
-      card.isEnabled = fault != .missing
-      if key != nextKey {
+      colourCard.isEnabled = !flash && fault != .missing
+      whiteCard.isEnabled = flash && fault != .missing
+      if keys[flash] != nextKey {
         let page = atlas.pages[actual.page]
         let r = actual.rect
         let width = Float(r[2]) / atlas.pixelsPerMetre
@@ -238,8 +257,8 @@
           Float(r[0]) / Float(page.size[0]), Float(r[1]) / Float(page.size[1]))
         material.textureCoordinateTransform = .init(offset: offset, scale: scale)
         let mesh = fault == .flipped ? resources.reflectedMesh : resources.mesh
-        // Replace the component when its selected binding changes. Mutating only the
-        // materials field left the previous white GPU binding visible in actual captures.
+        // Each cached entity keeps one swizzle kind for its entire lifetime. The renderer
+        // retained a white binding when one entity switched back to RGB in actual captures.
         card.model = ModelComponent(mesh: mesh, materials: [material])
         let b = actual.alphaBounds
         let top = fault == .flipped ? r[3] - b[3] : b[1]
@@ -250,9 +269,13 @@
         ].map {
           SIMD3<Float>($0[0] / Float(r[2]) - 0.5, 0.5 - $0[1] / Float(r[3]), 0)
         }
-        key = nextKey
+        cachedVisualBounds[flash] = localVisualBounds
+        keys[flash] = nextKey
+        revision += 1
+      } else if changedEntity {
         revision += 1
       }
+      localVisualBounds = cachedVisualBounds[flash] ?? []
       // Keep the selected-frame diagnostics independent from the actual binding/fault state.
       let material = card.model!.materials[0] as! UnlitMaterial
       let uv = material.textureCoordinateTransform
@@ -275,6 +298,8 @@
       }
       presentation = SpritePresentation(
         renderer: "sprite-pilot", enabled: card.isEnabledInHierarchy,
+        activeEntity: card.name, cachedCardEntities: 2,
+        enabledCardEntities: [colourCard, whiteCard].filter(\.isEnabledInHierarchy).count,
         calibration: overrideFrame != nil, frame: requested.id, boundFrame: actual.id,
         requestedClip: picked.requestedClip,
         page: boundPage, pageHash: atlas.pages[boundPage].sha256,
