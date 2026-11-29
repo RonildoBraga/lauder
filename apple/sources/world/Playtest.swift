@@ -89,6 +89,8 @@
       let roofHiddenFrames: Int
       let cutawayFrames: Int
       let visualStyle: String
+      let renderer: String
+      let gripMeasurement: String
       let heroClips: [String]
       let enemyClips: [String]
       let heldBasePoseFrames: Int
@@ -1058,6 +1060,10 @@
           }
       }
       if let folder {
+        do { try world.recordSpriteTrace(folder: folder, seconds: seconds) } catch {
+          fail("Could not write actual sprite evidence: \(error)", world: world)
+          return
+        }
         for opponent in world.run.enemies {
           let fighter = opponent.fighter
           let action = fighter.action
@@ -1140,6 +1146,8 @@
         levelsVisited: levelsVisited.sorted(), minimumElevation: minimumElevation,
         maximumElevation: maximumElevation, roofHiddenFrames: roofHiddenFrames,
         cutawayFrames: cutawayFrames, visualStyle: world.heroPresentation.style.rawValue,
+        renderer: world.spritePresentation == nil ? "3d" : "sprite-pilot",
+        gripMeasurement: world.spritePresentation == nil ? "actual-3D" : "hidden-3D-reference-only",
         heroClips: heroClips.sorted(), enemyClips: enemyClips.sorted(),
         heldBasePoseFrames: heldBasePoseFrames, changedBasePoseFrames: changedBasePoseFrames,
         maximumRightGripGap: maximumRightGripGap, maximumLeftGripGap: maximumLeftGripGap,

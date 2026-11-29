@@ -5,6 +5,7 @@ import SwiftUI
 @MainActor
 struct GameView: View {
   @Environment(\.scenePhase) private var scenePhase
+  @Environment(\.displayScale) private var displayScale
   let world: GameWorld
 
   var body: some View {
@@ -12,6 +13,9 @@ struct GameView: View {
       Color(red: 0.08, green: 0.10, blue: 0.12).ignoresSafeArea()
       RealityView { [world] content in
         content.camera = .virtual
+        #if DEBUG
+          await world.prepareSpritePilot()
+        #endif
         content.add(world.root)
         world.attach(
           content.subscribe(to: SceneEvents.Update.self) { [weak world] event in
@@ -20,48 +24,63 @@ struct GameView: View {
       }
       .realityViewCameraControls(.none)
       .ignoresSafeArea()
+      .spriteViewport(world: world, displayScale: displayScale)
 
-      VStack(spacing: 10) {
-        topBar
-        Spacer(minLength: 0)
-        if !world.isPaused && world.run.outcome == .fighting {
-          Text(world.observation)
-            .font(.caption.weight(.medium))
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
+      ZStack {
+        VStack(spacing: 10) {
+          topBar
+          Spacer(minLength: 0)
+          if !world.isPaused && world.run.outcome == .fighting {
+            Text(world.observation)
+              .font(.caption.weight(.medium))
+              .multilineTextAlignment(.center)
+              .padding(.horizontal, 12)
+              .padding(.vertical, 8)
+              .frostedPanel()
+              .frame(maxWidth: 300)
+              .allowsHitTesting(false)
+          }
+        }
+        .padding(16)
+
+        if world.isPaused {
+          Color.black.opacity(0.3).ignoresSafeArea().allowsHitTesting(false)
+          pauseMenu
+        } else if world.run.outcome != .fighting {
+          outcomePanel
+        }
+
+        if world.controls.needsNeutralInput {
+          Text("Release all controls to continue")
+            .font(.caption.weight(.semibold))
+            .padding(10)
             .frostedPanel()
-            .frame(maxWidth: 300)
+            .frame(maxHeight: .infinity, alignment: .top)
+            .padding(.top, 112)
             .allowsHitTesting(false)
         }
-      }
-      .padding(16)
 
-      if world.isPaused {
-        Color.black.opacity(0.3).ignoresSafeArea().allowsHitTesting(false)
-        pauseMenu
-      } else if world.run.outcome != .fighting {
-        outcomePanel
+        if world.controls.touchControlsEnabled {
+          // Never unmount on Pause: every captured finger must lift to clear the neutral gate.
+          TouchControls(
+            controls: world.controls, generation: world.controls.touchGeneration,
+            mode: world.session.mode, isFocused: world.simulation.isFocused
+          )
+          .ignoresSafeArea()
+        }
       }
-
-      if world.controls.needsNeutralInput {
-        Text("Release all controls to continue")
-          .font(.caption.weight(.semibold))
-          .padding(10)
-          .frostedPanel()
-          .frame(maxHeight: .infinity, alignment: .top)
-          .padding(.top, 112)
-          .allowsHitTesting(false)
-      }
-
-      if world.controls.touchControlsEnabled {
-        // Never unmount on Pause: every captured finger must lift to clear the neutral gate.
-        TouchControls(
-          controls: world.controls, generation: world.controls.touchGeneration,
-          mode: world.session.mode, isFocused: world.simulation.isFocused
-        )
-        .ignoresSafeArea()
-      }
+      .opacity(spriteCapture ? 0 : 1)
+      #if DEBUG
+        if let failure = world.spriteFailure {
+          Text("Sprite pilot failed: \(failure)").foregroundStyle(.white).padding()
+            .background(.red).allowsHitTesting(false)
+        } else if let sprite = world.spritePresentation, !sprite.unsupported.isEmpty {
+          Text("Sprite diagnostic: \(sprite.unsupported.joined(separator: ", ")) → \(sprite.frame)")
+            .font(.caption).foregroundStyle(.black).padding(8).background(.orange)
+            .frame(maxHeight: .infinity, alignment: .bottom).allowsHitTesting(false)
+            .opacity(spriteCapture ? 0 : 1)
+        }
+      #endif
     }
     .handlesGameControllerEvents(matching: .gamepad)
     .onChange(of: scenePhase, initial: true) { _, phase in
@@ -70,9 +89,22 @@ struct GameView: View {
     .onDisappear { world.stop() }
   }
 
+  private var spriteCapture: Bool {
+    #if DEBUG
+      world.isSpriteCapture
+    #else
+      false
+    #endif
+  }
+
   private var topBar: some View {
     HStack(alignment: .top, spacing: 12) {
       VStack(alignment: .leading, spacing: 4) {
+        #if DEBUG
+          if world.spritePresentation != nil {
+            Text("Hero sprite pilot · enemies and world are 3D").font(.caption2)
+          }
+        #endif
         HStack(spacing: 10) {
           meter(
             "Health", value: world.simulation.hero.health,
@@ -247,5 +279,20 @@ struct GameView: View {
     }
     .padding(20)
     .frostedPanel(cornerRadius: 14)
+  }
+}
+
+extension View {
+  @ViewBuilder fileprivate func spriteViewport(world: GameWorld, displayScale: CGFloat) -> some View
+  {
+    #if DEBUG
+      self.onGeometryChange(for: CGRect.self) {
+        $0.frame(in: .global)
+      } action: { rect in
+        world.setSpriteViewport(rect: rect, displayScale: displayScale)
+      }
+    #else
+      self
+    #endif
   }
 }

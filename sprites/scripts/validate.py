@@ -31,11 +31,23 @@ def relative(value):
 
 
 def inputs(recipe):
-    return sorted(set(["sprites/mannequin.json", recipe["blend"], recipe["pose"], recipe["authoringManifest"],
+    """Exact pixel inputs; app assembly/rule drift is checked semantically in hosted tests."""
+    return sorted(set(["sprites/mannequin.json", recipe["blend"], recipe["pose"],
                        "blender/animations/mannequin/original-party.blend",
-                       "blender/animations/mannequin/build.py", "blender/animations/mannequin/export.py",
                        "blender/animations/mannequin/verify.py",
-                       "blender/scripts/privacy.py", "LICENSE"] + recipe["runtimeSources"] + recipe["assemblySources"] + TOOLS))
+                       "apple/sources/content/MannequinPose.swift"] + TOOLS))
+
+
+def provenance(recipe):
+    """Capture-time context, not a requirement to re-bake after unrelated app edits."""
+    return sorted(set([recipe["authoringManifest"], "blender/animations/mannequin/build.py", "blender/animations/mannequin/export.py",
+                       "blender/scripts/privacy.py", "LICENSE"] + recipe["runtimeSources"]
+                      + recipe["assemblySources"]) - set(inputs(recipe)))
+
+
+def all_inputs(recipe):
+    """All inputs stay frozen during a capture, including historical code context."""
+    return sorted(inputs(recipe) + provenance(recipe))
 
 
 def finite(value):
@@ -60,7 +72,15 @@ def validate(root=ROOT, output=None, runtime=True):
     finite(data)
     require(data["version"] == recipe["version"] == 1, "Unsupported sprite schema")
     require(data["appearance"] == recipe["appearance"], "Appearance mismatch")
+    require(data["assembly"] == {"palette": recipe["palette"], "equipment": recipe["equipment"],
+                                 "roughness": 0.9, "metallic": 0}, "Capture assembly drift")
     require(set(data["inputs"]) == set(inputs(recipe)), "Input/tool fingerprint coverage mismatch")
+    require(set(data["codeProvenance"]) == set(provenance(recipe)), "Code provenance coverage mismatch")
+    for path, digest in data["codeProvenance"].items():
+        relative(path)
+        require(isinstance(digest, str) and len(digest) == 64
+                and all(c in "0123456789abcdef" for c in digest), "Invalid provenance digest")
+        require((root / path).is_file(), "Missing provenance source: " + path)
     for path, expected in data["inputs"].items():
         file = root / relative(path)
         with file.open("rb") as stream:

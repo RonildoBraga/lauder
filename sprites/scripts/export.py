@@ -13,7 +13,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from png import alpha_bounds, bleed, read, write
-from validate import ROOT, OUTPUT, inputs, relative, sha, validate
+from validate import ROOT, OUTPUT, all_inputs, inputs, provenance, relative, sha, validate
 
 sys.path.insert(0, str(ROOT / "blender/animations/mannequin"))
 from verify import add, rot  # Checked existing pose exporter maths; no Blender import.
@@ -100,7 +100,7 @@ def main():
     if args.publish and args.tier != 128:
         parser.error("The256 tier is an offline quality comparison, not a runtime payload")
     recipe = json.loads((ROOT / "sprites/mannequin.json").read_text())
-    before = {relative(path): sha(ROOT / relative(path)) for path in inputs(recipe)}
+    before = {relative(path): sha(ROOT / relative(path)) for path in all_inputs(recipe)}
     subprocess.run([sys.executable, "-I", "-B", str(ROOT / "blender/animations/mannequin/verify.py")], check=True)
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%d-%H%M%S")
     folder = (args.output or ROOT / ".local/sprites" / f"{stamp}-{args.tier}").resolve()
@@ -133,7 +133,7 @@ def main():
         subprocess.run([str(blender), "--background", "--factory-startup", "--python-exit-code", "1",
                         "--python", str(ROOT / "sprites/scripts/bake.py"), "--", str(folder / "job.json")],
                        stdout=log, stderr=subprocess.STDOUT, check=True)
-    require_unchanged = before == {path: sha(ROOT / path) for path in inputs(recipe)}
+    require_unchanged = before == {path: sha(ROOT / path) for path in all_inputs(recipe)}
     if not require_unchanged:
         raise ValueError("A source/recipe/tool changed during capture; refusing publication")
     staging = folder / "atlas"
@@ -182,8 +182,12 @@ def main():
         clips[spec["name"]] = clip
     capture = json.loads((folder / "render-record.json").read_text())
     capture["swiftVersion"] = swift_version
-    data = {"version": 1, "appearance": recipe["appearance"], "inputs": before, "pages": page_info,
+    data = {"version": 1, "appearance": recipe["appearance"],
+            "inputs": {path: before[path] for path in inputs(recipe)},
+            "codeProvenance": {path: before[path] for path in provenance(recipe)}, "pages": page_info,
             "frames": metadata, "clips": clips, "capture": capture, "coordinates": recipe["coordinates"],
+            "assembly": {"palette": recipe["palette"], "equipment": recipe["equipment"],
+                         "roughness": 0.9, "metallic": 0},
             "camera": recipe["camera"], "render": recipe["render"], "directionsDegrees": recipe["directionsDegrees"],
             "canvasGrouping": recipe["canvasGrouping"],
             "pixelsPerMetre": ppm, "tier": args.tier, "alpha": recipe["alpha"], "mipmaps": False,

@@ -1,0 +1,337 @@
+#if DEBUG
+  import CryptoKit
+  import Foundation
+  import Metal
+  import RealityKit
+  import UIKit
+  import simd
+
+  struct SpriteTextureFacts: Codable, Sendable {
+    let file: String
+    let sha256: String
+    let width: Int
+    let height: Int
+    let depth: Int
+    let arrayLength: Int
+    let mipmapLevelCount: Int
+    let pixelFormat: String
+    let textureType: String
+    let logicalTexelBytes: Int?
+  }
+
+  struct SpritePresentation: Encodable, Sendable {
+    let renderer: String
+    let enabled: Bool
+    let calibration: Bool
+    let frame: String
+    let boundFrame: String
+    let requestedClip: String
+    let page: Int
+    let pageHash: String
+    let direction: Int
+    let directionErrorDegrees: Float
+    let sourcePoseTime: Float
+    let selectedPoseTime: Float
+    let phase: String?
+    let selectedPhaseProgress: Float?
+    let unsupported: [String]
+    let uvOffset: [Float]
+    let uvScale: [Float]
+    let ground: [Float]
+    let markerWorld: [String: [Float]]
+    let referenceWorld: [String: [Float]]
+    let markerWorldError: [String: Float]
+    let revision: Int
+    let uniqueTextureResources: Int
+    let textures: [SpriteTextureFacts]
+    // The standard loaded RealityKit resource exposes format/mips, not allocation/residency.
+    let measuredGPUAllocatedBytes: Int? = nil
+    let measuredGPUResidentBytes: Int? = nil
+    let gpuMemoryMeasurement = "unmeasured; logical texel bytes are not GPU allocation/residency"
+    let hiddenReferenceSamplingRetained = true
+  }
+
+  /// One DEBUG actor. Image selection consumes the existing mannequin sample and rule phase.
+  @MainActor
+  final class SpritePilot {
+    @MainActor
+    final class Resources {
+      let atlas: SpriteAtlas
+      let textures: [TextureResource]
+      let facts: [SpriteTextureFacts]
+      let mesh: MeshResource
+      let materials: [UnlitMaterial]
+      let flashes: [UnlitMaterial]
+
+      init(bundle: Bundle) async throws {
+        atlas = try SpriteAtlas.load(bundle: bundle)
+        var loaded: [TextureResource] = []
+        var descriptions: [SpriteTextureFacts] = []
+        var normal: [UnlitMaterial] = []
+        var white: [UnlitMaterial] = []
+        for page in atlas.pages {
+          let name = (page.file as NSString).deletingPathExtension
+          guard let url = bundle.url(forResource: name, withExtension: "png") else {
+            throw SpriteAtlas.Failure.invalid("missing page \(page.file)")
+          }
+          let bytes = try Data(contentsOf: url)
+          let digest = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+          guard digest == page.sha256 else { throw SpriteAtlas.Failure.invalid("page hash") }
+          let texture = try await TextureResource(
+            contentsOf: url, withName: name,
+            options: .init(semantic: .color, compression: .none, mipmapsMode: .none))
+          guard texture.width == page.size[0], texture.height == page.size[1],
+            texture.mipmapLevelCount == 1, texture.depth == 1, texture.arrayLength == 1,
+            texture.textureType == .type2D
+          else {
+            throw SpriteAtlas.Failure.invalid("actual loaded texture shape/mips")
+          }
+          let rgba = [MTLPixelFormat.rgba8Unorm, .rgba8Unorm_srgb, .bgra8Unorm, .bgra8Unorm_srgb]
+          guard rgba.contains(texture.pixelFormat) else {
+            throw SpriteAtlas.Failure.invalid(
+              "unexpected actual texture format \(texture.pixelFormat)")
+          }
+          descriptions.append(
+            SpriteTextureFacts(
+              file: page.file, sha256: digest,
+              width: texture.width, height: texture.height, depth: texture.depth,
+              arrayLength: texture.arrayLength, mipmapLevelCount: texture.mipmapLevelCount,
+              pixelFormat: String(describing: texture.pixelFormat),
+              textureType: String(describing: texture.textureType),
+              logicalTexelBytes: texture.width * texture.height * 4))
+          loaded.append(texture)
+          var material = UnlitMaterial(applyPostProcessToneMap: false)
+          material.color = .init(tint: .white, texture: .init(texture))
+          material.opacityThreshold = 0.5
+          material.blending = .opaque
+          material.readsDepth = true
+          material.writesDepth = true
+          material.faceCulling = .back
+          normal.append(material)
+          var flash = material
+          var mask = UnlitMaterial.Texture(texture)
+          mask.swizzle = .init(red: .one, green: .one, blue: .one, alpha: .alpha)
+          flash.color = .init(tint: .white, texture: mask)
+          white.append(flash)
+        }
+        textures = loaded
+        facts = descriptions
+        materials = normal
+        flashes = white
+        var descriptor = MeshDescriptor(name: "sprite-pilot.unit-card")
+        descriptor.positions = .init([
+          [-0.5, -0.5, 0], [0.5, -0.5, 0], [-0.5, 0.5, 0], [0.5, 0.5, 0],
+        ])
+        descriptor.normals = .init(Array(repeating: [0, 0, 1], count: 4))
+        // The explicit quad fixes its UV convention; raster probes independently verify it.
+        descriptor.textureCoordinates = .init([[0, 1], [1, 1], [0, 0], [1, 0]])
+        descriptor.primitives = .triangles([0, 1, 2, 2, 1, 3])
+        mesh = try MeshResource.generate(from: [descriptor])
+      }
+    }
+
+    enum Fault: String, Codable { case none, missing, flipped, stale }
+    private static var pending: Task<Resources, Error>?
+    static func shared(bundle: Bundle = .main) async throws -> Resources {
+      if let pending { return try await pending.value }
+      let task = Task { @MainActor in try await Resources(bundle: bundle) }
+      pending = task
+      return try await task.value
+    }
+
+    let root = Entity()
+    let card: ModelEntity
+    let resources: Resources
+    private(set) var presentation: SpritePresentation?
+    private(set) var revision = 0
+    private var key: String?
+    private var selection: SpriteAtlas.Selection?
+    private var heading = SpriteHeading()
+    private var traceFolders: Set<URL> = []
+    private var localVisualBounds: [SIMD3<Float>] = []
+    var overrideFrame: SpriteAtlas.Frame?
+    var fault: Fault = .none
+    var maskOnly = false
+
+    init(resources: Resources) {
+      self.resources = resources
+      card = ModelEntity(mesh: resources.mesh, materials: [resources.materials[0]])
+      root.name = "hero.sprite-pilot"
+      card.name = "hero.sprite-pilot.card"
+      root.addChild(card)
+    }
+
+    func reset() {
+      key = nil
+      selection = nil
+      localVisualBounds = []
+      heading = SpriteHeading()
+      presentation = nil
+      overrideFrame = nil
+      fault = .none
+      maskOnly = false
+    }
+
+    func present(
+      fighter: DuelFighter, clip: String, time: Float,
+      reference: [String: SIMD3<Float>], relativeTo owner: Entity
+    ) {
+      let atlas = resources.atlas
+      var picked = atlas.select(
+        fighter: fighter, clip: clip, time: time,
+        sourceDuration: MannequinLibrary.shared.clips[clip]?.duration)
+      if overrideFrame == nil {
+        let direction = heading.select(yaw: fighter.yaw, atlas: atlas)
+        picked = .init(
+          frame: atlas.frame(
+            clip: picked.frame.clip, direction: direction,
+            sample: picked.frame.sample), requestedClip: picked.requestedClip,
+          sourcePoseTime: picked.sourcePoseTime, phase: picked.phase,
+          phaseProgress: picked.phaseProgress, reasons: picked.reasons)
+      }
+      selection = picked
+      let requested = overrideFrame ?? picked.frame
+      let actual =
+        fault == .stale
+        ? atlas.frame(clip: "idle", direction: requested.direction, sample: 0) : requested
+      let flash = fighter.hitFlash > 0 || maskOnly
+      let nextKey = "\(actual.id):\(flash):\(fault.rawValue)"
+      root.orientation = simd_quatf(
+        angle: atlas.camera.yawDegrees * .pi / 180 - fighter.yaw, axis: [0, 1, 0])
+      card.isEnabled = fault != .missing
+      if key != nextKey {
+        let page = atlas.pages[actual.page]
+        let r = actual.rect
+        let width = Float(r[2]) / atlas.pixelsPerMetre
+        let height = Float(r[3]) / atlas.pixelsPerMetre / cos(atlas.camera.pitchDegrees * .pi / 180)
+        card.scale = [width, height, 1]
+        card.position = [
+          (Float(r[2]) / 2 - actual.pivot[0]) / atlas.pixelsPerMetre,
+          (actual.pivot[1] - Float(r[3]) / 2) / atlas.pixelsPerMetre
+            / cos(atlas.camera.pitchDegrees * .pi / 180), 0,
+        ]
+        var material = flash ? resources.flashes[actual.page] : resources.materials[actual.page]
+        let scale = SIMD2<Float>(
+          Float(r[2]) / Float(page.size[0]), Float(r[3]) / Float(page.size[1]))
+        let offset = SIMD2<Float>(
+          Float(r[0]) / Float(page.size[0]), Float(r[1]) / Float(page.size[1]))
+        material.textureCoordinateTransform = .init(
+          offset: offset,
+          scale: fault == .flipped ? [scale.x, -scale.y] : scale)
+        if fault == .flipped {
+          material.textureCoordinateTransform.offset.y += scale.y
+        }
+        card.model?.materials = [material]
+        let b = actual.alphaBounds
+        localVisualBounds = [
+          [Float(b[0]), Float(b[1])], [Float(b[2]), Float(b[1])],
+          [Float(b[0]), Float(b[3])], [Float(b[2]), Float(b[3])],
+        ].map {
+          SIMD3<Float>($0[0] / Float(r[2]) - 0.5, 0.5 - $0[1] / Float(r[3]), 0)
+        }
+        key = nextKey
+        revision += 1
+      }
+      // Keep the selected-frame diagnostics independent from the actual binding/fault state.
+      let material = card.model!.materials[0] as! UnlitMaterial
+      let uv = material.textureCoordinateTransform
+      guard let texture = material.color.texture?.resource,
+        let boundPage = resources.textures.firstIndex(where: { $0 === texture })
+      else {
+        preconditionFailure("The actual sprite material has no checked page binding")
+      }
+      let points = requested.projectedLandmarks.mapValues {
+        pixelWorld($0, frame: requested, relativeTo: owner)
+      }
+      var errors: [String: Float] = [:]
+      for (name, point) in points {
+        if let target = reference[name] { errors[name] = simd_distance(point, target) }
+      }
+      presentation = SpritePresentation(
+        renderer: "sprite-pilot", enabled: card.isEnabledInHierarchy,
+        calibration: overrideFrame != nil, frame: requested.id, boundFrame: actual.id,
+        requestedClip: picked.requestedClip,
+        page: boundPage, pageHash: atlas.pages[boundPage].sha256,
+        direction: requested.direction,
+        directionErrorDegrees: SpriteAtlas.angle(fighter.yaw - requested.yawDegrees * .pi / 180)
+          * 180 / .pi,
+        sourcePoseTime: time, selectedPoseTime: requested.poseTime,
+        phase: picked.phase, selectedPhaseProgress: picked.phaseProgress,
+        unsupported: overrideFrame == nil ? picked.reasons : [],
+        uvOffset: [uv.offset.x, uv.offset.y], uvScale: [uv.scale.x, uv.scale.y],
+        ground: Self.array(root.convert(position: .zero, to: owner)),
+        markerWorld: points.mapValues(Self.array), referenceWorld: reference.mapValues(Self.array),
+        markerWorldError: overrideFrame == nil ? errors : [:], revision: revision,
+        uniqueTextureResources: Set(resources.textures.map(ObjectIdentifier.init)).count,
+        textures: resources.facts)
+    }
+
+    func pixelWorld(_ pixel: [Float], frame: SpriteAtlas.Frame, relativeTo owner: Entity) -> SIMD3<
+      Float
+    > {
+      card.convert(
+        position: [
+          pixel[0] / Float(frame.rect[2]) - 0.5,
+          0.5 - pixel[1] / Float(frame.rect[3]), 0,
+        ], to: owner)
+    }
+
+    func visualPoints(relativeTo owner: Entity) -> [SIMD3<Float>] {
+      guard card.isEnabledInHierarchy else { return [] }
+      return localVisualBounds.map { card.convert(position: $0, to: owner) }
+    }
+
+    func recordTrace(
+      folder: URL, seconds: Float, projection: CameraProjection,
+      viewport: [Float], displayScale: Float
+    ) throws {
+      guard let presentation else { return }
+      let url = folder.appendingPathComponent("sprite-trace.jsonl")
+      if !traceFolders.contains(folder) {
+        let facts = try JSONSerialization.jsonObject(with: JSONEncoder().encode(resources.facts))
+        let header: [String: Any] = [
+          "record": "resources", "renderer": "sprite-pilot",
+          "textures": facts,
+          "uniqueTextureResources": Set(resources.textures.map(ObjectIdentifier.init)).count,
+          "gpuMemoryMeasurement": "unmeasured",
+          "hiddenReferenceGripGate": "reference-only; unchanged",
+          "hiddenReferenceSamplingRetained": true,
+        ]
+        var data = try JSONSerialization.data(withJSONObject: header, options: [.sortedKeys])
+        data.append(10)
+        try data.write(to: url, options: .atomic)
+        traceFolders.insert(folder)
+      }
+      var record =
+        try JSONSerialization.jsonObject(with: JSONEncoder().encode(presentation)) as! [String: Any]
+      record.removeValue(forKey: "textures")
+      record["record"] = "frame"
+      record["seconds"] = seconds
+      record["camera"] = [
+        "eye": Self.array(projection.eye), "target": Self.array(projection.target),
+        "orthographicHeight": projection.orthographicHeight ?? 0, "viewportRectPoints": viewport,
+        "displayScale": displayScale, "viewportAspect": projection.aspect,
+      ]
+      var pixelErrors: [String: Float] = [:]
+      if viewport.count == 4, viewport[2] > 0, viewport[3] > 0 {
+        let pixels = SIMD2<Float>(viewport[2], viewport[3]) * displayScale
+        for (name, point) in presentation.markerWorld {
+          guard let reference = presentation.referenceWorld[name],
+            let a = projection.screen(ofWorld: SIMD3(point[0], point[1], point[2])),
+            let b = projection.screen(ofWorld: SIMD3(reference[0], reference[1], reference[2]))
+          else { continue }
+          pixelErrors[name] = simd_length((a - b) * pixels)
+        }
+      }
+      record["markerPixelError"] = pixelErrors
+      var data = try JSONSerialization.data(withJSONObject: record, options: [.sortedKeys])
+      data.append(10)
+      let handle = try FileHandle(forWritingTo: url)
+      defer { try? handle.close() }
+      try handle.seekToEnd()
+      try handle.write(contentsOf: data)
+    }
+
+    static func array(_ vector: SIMD3<Float>) -> [Float] { [vector.x, vector.y, vector.z] }
+  }
+#endif

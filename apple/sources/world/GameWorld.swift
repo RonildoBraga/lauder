@@ -29,6 +29,47 @@ final class GameWorld {
   @ObservationIgnored private var wasReady = false
   #if DEBUG
     @ObservationIgnored private(set) var playtest: PlaytestRunner?
+    @ObservationIgnored private(set) var spriteProbe: SpriteProbe?
+    @ObservationIgnored private var spriteViewport: [Float] = [0, 0, 0, 0]
+    @ObservationIgnored private var spriteDisplayScale: Float = 1
+    private(set) var spriteFailure: String?
+    var spritePresentation: SpritePresentation? { stage.spritePresentation }
+    var isSpriteCapture: Bool { spriteProbe != nil }
+
+    func setSpriteViewport(rect: CGRect, displayScale: CGFloat) {
+      spriteViewport = [Float(rect.minX), Float(rect.minY), Float(rect.width), Float(rect.height)]
+      spriteDisplayScale = Float(displayScale)
+    }
+
+    func recordSpriteTrace(folder: URL, seconds: Float) throws {
+      try stage.spritePilot?.recordTrace(
+        folder: folder, seconds: seconds,
+        projection: camera.projection(
+          aspect: spriteViewport[3] > 0 ? spriteViewport[2] / spriteViewport[3] : 1),
+        viewport: spriteViewport, displayScale: spriteDisplayScale)
+    }
+
+    func prepareSpritePilot() async {
+      let name = UserDefaults.standard.string(forKey: "LauderSpriteProbe")
+      guard UserDefaults.standard.bool(forKey: "LauderSpritePilot") || name != nil else { return }
+      do {
+        try await stage.enableSpritePilot()
+        if let name {
+          if session.mode != .paused { session.togglePause() }
+          cancelPending()
+          spriteProbe = try SpriteProbe(
+            name: name,
+            documents: FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0],
+            stage: stage, camera: camera, owner: root, ruleClock: simulation.elapsed)
+        } else {
+          stage.present(run, deltaTime: 0, projection: camera.projection(aspect: 1))
+        }
+      } catch {
+        spriteFailure = String(describing: error)
+        // An explicitly requested invalid pilot must not silently look like the 3D control.
+        stage.hideHeroForInvalidSpritePilot()
+      }
+    }
   #endif
 
   var isActive: Bool { applicationActive && presented }
@@ -60,6 +101,11 @@ final class GameWorld {
   func setActive(_ active: Bool) {
     guard active != applicationActive else { return }
     applicationActive = active
+    #if DEBUG
+      if !active {
+        spriteProbe?.cancel(reason: "application became inactive", ruleClock: simulation.elapsed)
+      }
+    #endif
     controls.setActive(isActive)
     cancelPending()
   }
@@ -111,6 +157,12 @@ final class GameWorld {
   func step(deltaTime: TimeInterval) {
     guard isActive else { return }
     #if DEBUG
+      if let spriteProbe {
+        spriteProbe.tick(
+          ruleClock: simulation.elapsed, viewport: spriteViewport,
+          displayScale: spriteDisplayScale)
+        return
+      }
       if let runner = playtest, !runner.isFinished {
         controls.scriptedRaw = runner.input(world: self)
       }
