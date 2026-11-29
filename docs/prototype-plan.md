@@ -1,8 +1,29 @@
 # Lauder — outdoor house prototype
 
-**Updated:** 29 November 2026. **Tracking:** [cellar mission #272](https://github.com/RonildoBraga/lauder/issues/272); [committed thrust #270](https://github.com/RonildoBraga/lauder/issues/270); [outdoor #263](https://github.com/RonildoBraga/lauder/issues/263); previous dungeon [#243](https://github.com/RonildoBraga/lauder/issues/243).
+**Updated:** 30 November 2026. **Tracking:** [cellar mission #272](https://github.com/RonildoBraga/lauder/issues/272); [committed thrust #270](https://github.com/RonildoBraga/lauder/issues/270); [outdoor #263](https://github.com/RonildoBraga/lauder/issues/263); previous dungeon [#243](https://github.com/RonildoBraga/lauder/issues/243).
 
-## Post-test follow-up
+## Sprite phone preview — preparation
+
+On 30 November 2026 the maintainer explicitly instructed **“lets keep the sprite approach and deploy to my phone”** (project chat; no public permalink). This chooses sprites and assigns a Release/TestFlight preview despite the disclosed original floor-clipping limitation. [#280](https://github.com/RonildoBraga/lauder/issues/280) tracks renderer integration and [#281](https://github.com/RonildoBraga/lauder/issues/281) tracks phone validation/delivery. This instruction supersedes the earlier direction pause below; historical reports retain their actual failed gates. The review branch prepares **0.1.0 (55)** after read-only Apple discovery. No merge is assigned; main and the available build 54 remain 3D.
+
+Only the hero plus baked sword/shield become sprites. Enemies, house, warnings, collision, stairs, accepted combat phases, input and lifecycle stay unchanged. Release verifies/loads the checked pages before play and blocks input/simulation on failure with guidance, without silently falling back to 3D. Debug retains the explicit candidate, 3D control and still calibration; calibration, fault and trace machinery is excluded from Release.
+
+The atlas covers idle, run and slash only. Unbaked slow walk/backpedal/strafe use run approximations; Guard, Dodge, reactions, death and other unbaked states remain diagnostic idle pictures. Dodge must never masquerade as slash. The HUD identifies **Sprite preview · enemies and world are 3D** and labels **Preview pose: …**. Pictures cannot alter action timing, protection, stamina, damage or displacement.
+
+The zero-bias card retains the [measured depth failure and unaccepted colour match](reviews/p2-sprite-presenter.md). No new art, shader, per-pixel depth or large offset is assigned. Page-byte arithmetic and Simulator timing are not phone allocation/residency or frame-pacing measurements. This is a preview to evaluate, not complete visual adoption.
+
+Delivery gates remain **pending**:
+
+- Integrate main/P1 semantic guards with the Release presenter and focused startup/selection tests.
+- Run the full standard check and actual ordinary sprite routes; inspect supported/diagnostic states, stair/door/cellar travel, interruption and reset.
+- Verify actual Release startup uses sprites without test arguments and excludes Debug fixtures/faults/traces. Request independent review, address findings and check source CI.
+- Refresh Lauder's own Apple app/build reservations before the upload. Use the documented reviewed-preview archive path on the clean named branch; bind signing, archive, symbols and resource audits to the exact reviewed source.
+- Upload with existing API-key authentication; wait for successful Apple processing and verify unchanged existing-tester access and exact testing notes. Upload-command success alone is not delivery.
+- Record later physical controls, readability, quality and sustained performance separately. Do not close unverified acceptance gates just because the preview is available.
+
+No new build is claimed available here. The verified earlier delivery remains TestFlight 0.1.0 (54).
+
+## Post-test follow-up — previous pilot chronology
 
 After delivered build54 the maintainer reported “I tested and it worked, can you continue with what is next and resolve and close all the issues” (project chat, 29 November 2026; no public permalink). Record this as positive user testing, without inventing measured frame pacing or exhaustive input/lifecycle coverage.
 
@@ -26,7 +47,11 @@ Actual capture on the integrated base produces **208 frames**: eight idle headin
 
 The unsigned Debug app audit exposed Xcode's PNG conversion, including a second failed attempt with compression alone disabled. The actual copy tool also invokes conversion when stripping PNG text. With **both** `COMPRESS_PNG_FILES = NO` and `STRIP_PNG_TEXT = NO` in app Debug/Release settings, actual Debug and independently built Release PNGs/manifest match canonical SHA-256 hashes and dimensions exactly. Offline mutation checks cover both settings/configurations, and a new hosted bundle test preserves the same strict invariant.
 
-The full shared check passes on clean source **743ba6f7cc3aba6503370c889bb422073fd791ea** (**119.733 seconds native**), including all ten native input routes and the new bundle test. Source/file hashes remain unchanged after checking. Independent source/asset review verified all 208 packed cells against original rendered pixels, every input hash, unchanged saved sources, alpha borders, phase/pivot metadata and public previews derived from the final atlas. Independent unsigned Release packaging passes; the later status documentation changes no application, test, resource or tooling bytes. Requested Claude review, exact-head CI and integration remain separate gates. P2 still requires actual card/raster, occlusion, phase/weapon and loaded-texture evidence; P3 physical measurements/adoption remain separate. No game sprite presenter, new upload or production-art adoption is included in P1.
+The full shared check passes on clean source **743ba6f7cc3aba6503370c889bb422073fd791ea** (**119.733 seconds native**), including all ten native input routes and the new bundle test. Source/file hashes remain unchanged after checking. Independent source/asset review verified all 208 packed cells against original rendered pixels, every input hash, unchanged saved sources, alpha borders, phase/pivot metadata and public previews derived from the final atlas. Independent unsigned Release packaging passes; the later status documentation changes no application, test, resource or tooling bytes. [PR #298](https://github.com/RonildoBraga/lauder/pull/298) is merged as `3aad19e771fbeecfaa31e2ce218f5cb49886834d`; exact-head [CI292](https://github.com/RonildoBraga/lauder/actions/runs/46256397527) and the [independent final review](https://github.com/RonildoBraga/lauder/pull/298#issuecomment-7255062186) pass. #279 is closed completed. Claude was requested to review; no reply is inferred from the request. P2 still requires actual card/raster, occlusion, phase/weapon and loaded-texture evidence; P3 physical measurements/adoption remain separate. No game sprite presenter, new upload or production-art adoption is included in P1.
+
+### Resumed P2 presenter — stopped at the depth gate
+
+[PR #299](https://github.com/RonildoBraga/lauder/pull/299) preserves the bounded Debug comparison, frozen renderer `1c30b46`. The full check passes (121.040 seconds native), and all 225 static captures satisfy registration and negative-control gates with unchanged rule clocks. [Results and images](reviews/p2-sprite-presenter.md) separately record the failed floor/weapon depth and unaccepted colour match. Ordinary sprite gameplay, phone and adoption gates remain unaccepted; native rule routes and paused fixtures do not substitute for them. Default/Release stay 3D. The maintainer has been asked about retaining 3D characters or investigating another depth solution; no answer or expanded scope is inferred. The independent reusable P1 workflow fix is in PR #300. #280/#281 remain open for that decision.
 
 ### P1 provenance follow-up and P2 outcome
 

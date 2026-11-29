@@ -1,8 +1,16 @@
 # ADR 0025 — proposed hybrid sprite experiment over the existing 3D game
 
-**Date:** 29 November 2026. **Status:** P0 pose-only preview delivered; bounded P1 resumed; production sprite architecture remains proposed.
+**Date:** 29 November 2026. **Updated:** 30 November 2026. **Status:** bounded review-branch sprite phone preview assigned; preparation/verification pending; full visual/performance adoption remains unaccepted.
 **Tracking:** [review #277](https://github.com/RonildoBraga/lauder/issues/277).
 **Decision owner:** maintainer, after independent review and experiment evidence.
+
+## Current assignment — sprite phone preview
+
+On 30 November 2026 the maintainer instructed **“lets keep the sprite approach and deploy to my phone”** (project chat; no public permalink). This chooses sprites and assigns review-branch Release/TestFlight preparation of the bounded hero/equipment candidate. [#280](https://github.com/RonildoBraga/lauder/issues/280) and [#281](https://github.com/RonildoBraga/lauder/issues/281) track implementation and phone delivery/validation. Checks, review, signing, processing and tester access remain pending in the [plan](../prototype-plan.md#sprite-phone-preview--preparation). Main and the available build 54 remain 3D; no merge or new delivered build is implied.
+
+Only the hero plus baked sword/shield become sprites; enemies/environment/warnings remain 3D. Gameplay input, displacement, clocks, contact and stairs remain authoritative. The atlas contains idle, run and slash. Unbaked locomotion uses labelled run approximations; Guard, Dodge and other unbaked states use diagnostic idle pictures, with Dodge never selecting slash. The HUD identifies mixed rendering and unsupported poses. Startup asset failure blocks play without a silent 3D fallback. Debug preserves the control/calibration; fixtures, fault injection and traces stay outside Release.
+
+The original depth gate still failed and colour matching remains unaccepted. Phone delivery is an explicitly assigned preview of those limitations, not a retroactive pass or approval for normal/depth shaders, large offsets, new art or another framework. Physical quality, controls, GPU residency and sustained performance require actual evidence. Historical proposal/outcome sections below retain their original scope; this current assignment supersedes their earlier phone/direction pause.
 
 ## Context
 
@@ -12,7 +20,7 @@ Build 52 remains the control. Its orthographic 35° pitch/45° yaw camera, conti
 
 The [research and implementation proposal](../research/hybrid-sprite-rendering-proposal.md) records source evidence, primary references, memory arithmetic and acceptance gates. No sprite performance or shadow solution is claimed verified.
 
-## Proposed decision
+## Original proposed decision
 
 Authorise no production replacement yet. Seek approval for a small comparison in the same house using the existing mannequin:
 
@@ -52,7 +60,7 @@ The hybrid may increase texture residency, alpha overdraw, render time and equip
 
 The mannequin comparison establishes technical feasibility, not the eventual art's charm. A separately approved representative appearance sample, shared across the compared renderers, is needed before an aesthetic adoption decision. No new production art is assigned by this proposal.
 
-## Proposed work and review gates
+## Original proposed work and review gates
 
 - [x] Maintainer assigns P0 after Claude independently challenges the proposal in [#277](https://github.com/RonildoBraga/lauder/issues/277).
 - [x] Maintainer assigned [P0 camera/3D comparison #278](https://github.com/RonildoBraga/lauder/issues/278).
