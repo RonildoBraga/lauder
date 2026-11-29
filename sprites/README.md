@@ -1,6 +1,6 @@
 # Bounded mannequin sprite-bake pilot
 
-P1 is in progress under [#279](https://github.com/RonildoBraga/lauder/issues/279). The maintainer explicitly resumed the bounded sprite pilot after testing build 54. The game still uses its existing 3D presenter. P1 produces checked images/metadata; P2 owns the independent card comparison. Phone measurements and adoption remain a separate P3 decision.
+P1 is merged in [PR #298](https://github.com/RonildoBraga/lauder/pull/298); [#279](https://github.com/RonildoBraga/lauder/issues/279) is closed with its evidence. The maintainer explicitly resumed the bounded sprite pilot after testing build 54. The game still uses its existing 3D presenter. P1 produces checked images/metadata; P2 owns the independent card comparison. Phone measurements and adoption remain a separate P3 decision.
 
 ## Ownership and regeneration
 

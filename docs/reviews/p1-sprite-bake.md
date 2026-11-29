@@ -1,6 +1,6 @@
 # P1 sprite-bake evidence
 
-**Status: complete offline captures and payload gates pass; built-bundle preservation passes; full shared checks and independent review remain pending.** [#279](https://github.com/RonildoBraga/lauder/issues/279) tracks the resumed bounded exporter pilot. The [recipe and reproduction instructions](../../sprites/README.md) define its scope. The active game still uses 3D mannequins; no sprite presenter, production art, adoption, phone measurement or new release is established here.
+**Status: original P1 is merged in PR #298; the focused provenance follow-up passes the full shared check and independent source recheck.** [#279](https://github.com/RonildoBraga/lauder/issues/279) tracks the resumed bounded exporter pilot. The [recipe and reproduction instructions](../../sprites/README.md) define its scope. The active game still uses 3D mannequins; no sprite presenter, production art, adoption, phone measurement or new release is established here.
 
 ## Failed packing gate and bounded refinement
 
