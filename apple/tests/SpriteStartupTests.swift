@@ -32,6 +32,7 @@ struct SpriteStartupTests {
     await startup.value
     #expect(world.spriteFailure != nil)
     #expect(!world.spriteEnabled)
+    #expect(!world.houseTexturesEnabled)
     world.setActive(true)
     world.setActive(false)
     world.setActive(true)

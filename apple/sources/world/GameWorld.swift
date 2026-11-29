@@ -31,6 +31,7 @@ final class GameWorld {
   private(set) var spriteFailure: String?
   var spriteEnabled: Bool { stage.spriteEnabled }
   var spriteUnsupported: [String] { stage.spriteUnsupported }
+  private(set) var houseTexturesEnabled = false
   #if DEBUG
     @ObservationIgnored private(set) var playtest: PlaytestRunner?
     @ObservationIgnored private(set) var spriteProbe: SpriteProbe?
@@ -81,7 +82,10 @@ final class GameWorld {
         if UserDefaults.standard.bool(forKey: "LauderHouseTextures") {
           try await stage.enableHouseTextures()
         }
+      #else
+        try await stage.enableHouseTextures()
       #endif
+      houseTexturesEnabled = stage.houseTexturesEnabled
       spriteFailure = nil
       #if DEBUG
         if let name {
@@ -104,7 +108,7 @@ final class GameWorld {
         stage.present(run, deltaTime: 0, projection: camera.projection(aspect: 1))
       #endif
     } catch {
-      spriteFailure = "Character sprites could not load. Please close and reopen Lauder."
+      spriteFailure = "Scene assets could not load. Please close and reopen Lauder."
       #if DEBUG
         if UserDefaults.standard.bool(forKey: "LauderHouseTextures") {
           spriteFailure = "House texture comparison failed: \(error)"

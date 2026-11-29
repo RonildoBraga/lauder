@@ -195,6 +195,7 @@
     {
       let control = EnvironmentPresentation()
       let candidate = EnvironmentPresentation()
+      #expect(!control.houseTexturesEnabled && !candidate.houseTexturesEnabled)
       let controlNodes = descendants(control.root)
       let originals = descendants(candidate.root)
       try #require(controlNodes.map(\.name) == originals.map(\.name))
@@ -218,6 +219,7 @@
       async let first: Void = candidate.enableHouseTextures()
       async let second: Void = candidate.enableHouseTextures()
       _ = try await (first, second)
+      #expect(candidate.houseTexturesEnabled && !control.houseTexturesEnabled)
       let once = descendants(candidate.root)
       try await candidate.enableHouseTextures()
       #expect(

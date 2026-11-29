@@ -1,5 +1,11 @@
 # Lauder — outdoor house prototype
 
+## Internal TestFlight house preview — build 57
+
+The maintainer now instructs **“deploy to my phone”** after the bounded workshop comparison (project chat, 30 November 2026; no public permalink). This authorizes an internal TestFlight preview for the unchanged existing testers, using the named-branch `--reviewed-preview` workflow; it does not authorize merging #308 or expanding environment scope. Fresh Lauder-specific discovery checks both accepted/processing uploads and builds before selecting candidate 57. Archive/upload refresh that reservation check.
+
+The [preview contract](reviews/house-texture-phone-preview.md) records the minimal Release promotion, exact-source checks and delivery requirements. Current source, CI, Apple processing and tester-availability receipts are tracked in [#306](https://github.com/RonildoBraga/lauder/issues/306) and its linked release PR. A configured build number is not delivery proof. Earlier entries below preserve their original preparation and verification status.
+
 ## One-room house texture comparison — implemented; review requested
 
 The maintainer assigns [#306](https://github.com/RonildoBraga/lauder/issues/306) after reviewing Claude's proposal: compare a baked workshop and its upstairs stair in Simulator, keeping gameplay and collisions unchanged. [ADR 0027](decisions/0027-workshop-texture-pilot.md) owns the experimental boundary. Native export records actual presentation boxes from `EnvironmentPresentation`; generated surface children retain the original entity/group/cutaway owners and exterior geometry. The Debug candidate uses one shared unlit atlas with the existing sprite lighting recipe. The normal and Release environment remain live-lit.
