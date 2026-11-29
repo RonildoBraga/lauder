@@ -211,3 +211,8 @@ P0 freezes the selected camera. Outstanding later decisions: calibrated sprite r
 ## P0 measured result
 
 The separately implemented [P0 comparison](../reviews/p0-visual-comparison/README.md), source e13a12f, passes the full standard check, Release build and all 14 rendered route assertions. Actual diagnostics and inspected captures confirm the intended presentation. Its contact gate fails: stepped body facing/held poses with continuous props add up to 0.252 m right-hand separation versus effectively zero in the control, plus larger shield residuals. The control’s own left residual is reported separately. P1/P2 are paused for review rather than implementing around the failure. This does not prove a later sprite with baked equipment fails; it does rule out adopting this snapped 3D arm unchanged. No sprite, new art or phone-performance result is claimed.
+
+
+## Pose-only follow-up result
+
+The separately assigned [pose-only follow-up](../reviews/p0-continuous-facing/README.md), source 6fa555b, holds idle/locomotion while keeping facing and contact actions continuous. Full checks/CI and all 14 rendered routes pass, with contact parity against the continuous control; the control’s shield residual remains explicit. The authorised internal TestFlight 0.1.0 (53) preview is available with actual Release-mode and Apple/tester proof. No sprite, new-art or measured-phone result follows from that delivery. Evaluate this cheaper 3D motion option before resuming the paused P1/P2 asset/rendering work.

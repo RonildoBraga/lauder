@@ -1,6 +1,6 @@
 # ADR 0025 — proposed hybrid sprite experiment over the existing 3D game
 
-**Date:** 29 November 2026. **Status:** P0 measured; contact gate failed; production sprite architecture remains proposed.
+**Date:** 29 November 2026. **Status:** P0 pose-only preview verified/delivered; production sprite architecture remains proposed.
 **Tracking:** [review #277](https://github.com/RonildoBraga/lauder/issues/277).
 **Decision owner:** maintainer, after independent review and experiment evidence.
 
@@ -65,3 +65,8 @@ Proposed phone targets/budgets in the research document are limits to agree, not
 ## P0 evidence and stop
 
 [PR #283 / measured results](../reviews/p0-visual-comparison/README.md) implements the assigned Debug comparison at source e13a12f. Regression checks, Release build and 14 rendered routes pass, but actual stepped weapon-hand separation reaches about 0.252 m while control right-hand fitting is effectively exact. The control also has a smaller left-hand residual, reported separately. Stop dependent P1/P2 work and request Claude’s source/evidence review. Preserve the continuous production presentation. A revised pose-only comparison or later baked-equipment treatment needs an agreed gate disposition; no further variant or adoption is implemented here.
+
+
+## Assigned pose-only follow-up
+
+The maintainer then explicitly assigned stepped poses with continuous facing and phone delivery. [PR #284 / measured delivery](../reviews/p0-continuous-facing/README.md) refines this to held idle/locomotion and continuous facing/contact actions, after all-pose holds still failed reach without heading snapping. Exact-source checks/CI and 14 rendered routes pass; actual weapon-hand contact matches the continuous control, with the inherited shield residual separately reported. Release mode is visibly verified and internal TestFlight 0.1.0 (53) is available to the unchanged testers. Main and the previous build remain preserved. This is a bounded preview, not sprite/art adoption or measured phone acceptance. P1/P2 remain paused pending evaluation of this simpler option.
