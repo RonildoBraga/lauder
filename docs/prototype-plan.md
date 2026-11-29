@@ -1,5 +1,11 @@
 # Lauder — outdoor house prototype
 
+## One-room house texture comparison — in progress
+
+The maintainer assigns [#306](https://github.com/RonildoBraga/lauder/issues/306) after reviewing Claude's proposal: compare a baked workshop and its upstairs stair in Simulator, keeping gameplay and collisions unchanged. [ADR 0027](decisions/0027-workshop-texture-pilot.md) owns the experimental boundary. Native export records actual presentation boxes from `EnvironmentPresentation`; generated surface children retain the original entity/group/cutaway owners and exterior geometry. The Debug candidate uses one shared unlit atlas with the existing sprite lighting recipe. The normal and Release environment remain live-lit.
+
+Validation is in progress: portable texture/provenance and mutation checks, native layout/geometry/opacity checks, paired static views, ordinary input-driven routes and the complete standard check. Static views do not establish stair traversal or fade behaviour. Claude's implementation review will be requested on the prepared PR. This assignment does not close #304's colour-calibration or #281's physical residency/performance gates and does not authorise a merge or TestFlight upload.
+
 **Updated:** 30 November 2026. **Tracking:** [cellar mission #272](https://github.com/RonildoBraga/lauder/issues/272); [committed thrust #270](https://github.com/RonildoBraga/lauder/issues/270); [outdoor #263](https://github.com/RonildoBraga/lauder/issues/263); previous dungeon [#243](https://github.com/RonildoBraga/lauder/issues/243).
 
 ## Internal TestFlight build 56 — preparation

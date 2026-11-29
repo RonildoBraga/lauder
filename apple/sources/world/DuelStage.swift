@@ -37,6 +37,14 @@ final class DuelStage {
     private var spriteCaptureVisibility: [(Entity, Bool)]?
     private var spriteReferenceMaterials: [(ModelEntity, [any Material])] = []
     var spritePresentation: SpritePresentation? { spritePilot?.presentation }
+    func enableHouseTextures() async throws { try await environment.enableHouseTextures() }
+    func presentHouseTextureComparison(_ fighter: DuelFighter) throws {
+      guard let atlas = spritePilot?.resources.atlas,
+        let frame = atlas.frames.first(where: { $0.clip == "idle" && $0.direction == 4 })
+      else { throw SpriteAtlas.Failure.invalid("house comparison requires hero sprites") }
+      setSpriteFixtureVisibility(environmentVisible: true, cardVisible: true)
+      presentSpriteFixture(fighter, frame: frame)
+    }
   #endif
 
   func enableSpritePilot() async throws {

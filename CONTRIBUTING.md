@@ -112,6 +112,17 @@ Use Simulator for everyday checks and intermediate PRs; the [prototype plan](doc
 
 ## World and animation authoring
 
+The [one-room texture pilot](docs/decisions/0027-workshop-texture-pilot.md) exports actual constructed presentation boxes; do not maintain another house layout in Blender. From the repository root:
+
+```bash
+./apple/scripts/house-pilot --export-layout --output .local/house-layout
+python3 -I -B blender/environments/house-pilot/export.py --layout .local/house-layout/geometry.json --output .local/house-bake --publish
+./apple/scripts/house-pilot --output .local/house-comparison
+./apple/scripts/play --sprite-pilot --house-textures
+```
+
+Use fresh output directories to preserve evidence. Export/capture builds and uses an iOS 27+ Simulator; only the bake needs installed Blender. It runs separately headless, saves/reloads its generated scratch scene and leaves the open Blender document alone. Generated runtime files live in `apple/sources/content/environment`; `./scripts/check` validates their provenance, decoded pixels, bounds and native geometry without Blender. `house-pilot` produces twelve matching live/baked static views; use `./apple/scripts/playtest --sprite-pilot --house-textures` for the ordinary input-driven routes. Static views are not traversal, fade or phone-performance evidence. This Debug experiment does not change default/Release world rendering.
+
 The current outdoor/house geometry is maintained in [DungeonLayout.swift](apple/sources/gameplay/DungeonLayout.swift), shared by collision, stairs and presentation. Change that one layout rather than creating a second Blender copy. The active [architecture](docs/architecture.md) owns the boundaries; no Blender installation is needed to iterate on gameplay rules.
 
 Blender remains the source of the mannequin's saved rig and Actions in [blender/animations/mannequin](blender/animations/mannequin/README.md). Follow that README to rebuild or export poses intentionally, preserve source/export hashes, and validate the committed JSON. Use a separate headless process without saving or changing the open artist scene. The retained `blender/scripts/privacy.py` helper removes local paths from deliberate generated sources; it is not a bridge editor.

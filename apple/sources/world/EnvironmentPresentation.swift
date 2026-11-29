@@ -19,6 +19,26 @@ final class EnvironmentPresentation {
   private var presented = false
   private(set) var cutWallCount = 0
   var roofVisible: Bool { roof.isEnabled }
+  #if DEBUG
+    private var textureBoxes: [HouseTexturePilot.Tracked] = []
+    private var textureTask: Task<Void, Error>?
+    var houseTextureSnapshot: HouseTexturePilot.Snapshot {
+      HouseTexturePilot.snapshot(textureBoxes)
+    }
+
+    func enableHouseTextures() async throws {
+      if let textureTask {
+        try await textureTask.value
+        return
+      }
+      let task = Task { try await HouseTexturePilot.apply(textureBoxes) }
+      textureTask = task
+      do { try await task.value } catch {
+        textureTask = nil
+        throw error
+      }
+    }
+  #endif
 
   struct Appearance {
     var opacity: Float = 1
@@ -106,10 +126,24 @@ final class EnvironmentPresentation {
       ([-2, -1.5], [4, 3], UIColor(red: 0.39, green: 0.32, blue: 0.23, alpha: 1)),
       ([-12.3, -4.5], [1.5, 2], UIColor(red: 0.28, green: 0.34, blue: 0.31, alpha: 1)),
     ]
-    for (point, size, color) in roomMarks {
-      floorGroups[.ground]?.addChild(
-        box(size: [size.x, 0.005, size.y], position: [point.x, 0.004, point.y], color: color))
+    for (index, mark) in roomMarks.enumerated() {
+      let (point, size, color) = mark
+      let model = box(
+        size: [size.x, 0.005, size.y], position: [point.x, 0.004, point.y], color: color)
+      model.name = index == 0 ? "environment.workshop-mark" : "environment.service-mark"
+      floorGroups[.ground]?.addChild(model)
     }
+    #if DEBUG
+      if UserDefaults.standard.bool(forKey: "LauderHouseExport") {
+        let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+          .appendingPathComponent("house-pilot-geometry.json")
+        do {
+          let encoder = JSONEncoder()
+          encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+          try encoder.encode(houseTextureSnapshot).write(to: url, options: .atomic)
+        } catch { assertionFailure("Cannot export house presentation: \(error)") }
+      }
+    #endif
   }
 
   func reset() {
@@ -447,6 +481,14 @@ final class EnvironmentPresentation {
       mesh: .generateBox(size: size),
       materials: [SimpleMaterial(color: color, roughness: 1, isMetallic: false)])
     model.position = position
+    #if DEBUG
+      var r: CGFloat = 0
+      var g: CGFloat = 0
+      var b: CGFloat = 0
+      var a: CGFloat = 0
+      color.getRed(&r, green: &g, blue: &b, alpha: &a)
+      textureBoxes.append(.init(entity: model, size: size, colour: [Float(r), Float(g), Float(b)]))
+    #endif
     return model
   }
 
