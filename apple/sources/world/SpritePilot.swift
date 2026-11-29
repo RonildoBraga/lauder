@@ -39,6 +39,8 @@
     let uvScale: [Float]
     let uvCorners: [[Float]]
     let uvDeterminant: Float
+    let whiteSilhouette: Bool
+    let textureSwizzle: [UInt]
     let ground: [Float]
     let markerWorld: [String: [Float]]
     let referenceWorld: [String: [Float]]
@@ -103,19 +105,8 @@
               textureType: String(describing: texture.textureType),
               logicalTexelBytes: texture.width * texture.height * 4))
           loaded.append(texture)
-          var material = UnlitMaterial(applyPostProcessToneMap: false)
-          material.color = .init(tint: .white, texture: .init(texture))
-          material.opacityThreshold = 0.5
-          material.blending = .opaque
-          material.readsDepth = true
-          material.writesDepth = true
-          material.faceCulling = .back
-          normal.append(material)
-          var flash = material
-          var mask = UnlitMaterial.Texture(texture)
-          mask.swizzle = .init(red: .one, green: .one, blue: .one, alpha: .alpha)
-          flash.color = .init(tint: .white, texture: mask)
-          white.append(flash)
+          normal.append(Self.material(texture: texture, whiteSilhouette: false))
+          white.append(Self.material(texture: texture, whiteSilhouette: true))
         }
         textures = loaded
         facts = descriptions
@@ -135,6 +126,25 @@
         descriptor.name = "sprite-pilot.reflected-uv-fault"
         descriptor.textureCoordinates = .init([[0, 0], [1, 0], [0, 1], [1, 1]])
         reflectedMesh = try MeshResource.generate(from: [descriptor])
+      }
+
+      private static func material(texture: TextureResource, whiteSilhouette: Bool) -> UnlitMaterial
+      {
+        // Fresh material instances keep the normal and silhouette parameter blocks independent.
+        // Both share the same loaded page; no duplicate image or white texture is allocated.
+        var material = UnlitMaterial(applyPostProcessToneMap: false)
+        var sampled = UnlitMaterial.Texture(texture)
+        sampled.swizzle =
+          whiteSilhouette
+          ? .init(red: .one, green: .one, blue: .one, alpha: .alpha)
+          : .init(red: .red, green: .green, blue: .blue, alpha: .alpha)
+        material.color = .init(tint: .white, texture: sampled)
+        material.opacityThreshold = 0.5
+        material.blending = .opaque
+        material.readsDepth = true
+        material.writesDepth = true
+        material.faceCulling = .back
+        return material
       }
     }
 
@@ -246,14 +256,15 @@
       let across = corners[1] - corners[0]
       let down = corners[2] - corners[0]
       let determinant = across.x * down.y - across.y * down.x
-      guard let texture = material.color.texture?.resource,
-        let boundPage = resources.textures.firstIndex(where: { $0 === texture })
+      guard let sampledTexture = material.color.texture,
+        let boundPage = resources.textures.firstIndex(where: { $0 === sampledTexture.resource })
       else {
         preconditionFailure("The actual sprite material has no checked page binding")
       }
       let points = requested.projectedLandmarks.mapValues {
         pixelWorld($0, frame: requested, relativeTo: owner)
       }
+      let swizzle = sampledTexture.swizzle
       var errors: [String: Float] = [:]
       for (name, point) in points {
         if let target = reference[name] { errors[name] = simd_distance(point, target) }
@@ -271,6 +282,10 @@
         unsupported: overrideFrame == nil ? picked.reasons : [],
         uvOffset: [uv.offset.x, uv.offset.y], uvScale: [uv.scale.x, uv.scale.y],
         uvCorners: corners.map { [$0.x, $0.y] }, uvDeterminant: determinant,
+        whiteSilhouette: flash,
+        textureSwizzle: [swizzle.red, swizzle.green, swizzle.blue, swizzle.alpha].map {
+          UInt($0.rawValue)
+        },
         ground: Self.array(root.convert(position: .zero, to: owner)),
         markerWorld: points.mapValues(Self.array), referenceWorld: reference.mapValues(Self.array),
         markerWorldError: overrideFrame == nil ? errors : [:], revision: revision,

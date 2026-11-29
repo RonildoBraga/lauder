@@ -286,10 +286,16 @@ extension View {
   @ViewBuilder fileprivate func spriteViewport(world: GameWorld, displayScale: CGFloat) -> some View
   {
     #if DEBUG
-      self.onGeometryChange(for: CGRect.self) {
-        $0.frame(in: .global)
-      } action: { rect in
-        world.setSpriteViewport(rect: rect, displayScale: displayScale)
+      self.overlay {
+        // RealityView draws beyond its safe-area layout when it ignoresSafeArea. Measure
+        // a reader that independently occupies that same drawing area, not the layout box.
+        GeometryReader { proxy in
+          Color.clear.onChange(of: proxy.frame(in: .global), initial: true) { _, rect in
+            world.setSpriteViewport(rect: rect, displayScale: displayScale)
+          }
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
       }
     #else
       self

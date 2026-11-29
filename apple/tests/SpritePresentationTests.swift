@@ -26,6 +26,38 @@
       #expect(a.facts.compactMap(\.logicalTexelBytes).reduce(0, +) == a.atlas.rgba8BaseBytes)
     }
 
+    @Test func alphaThenContextRestoresAnIndependentColourMaterialWithTheSamePage() async throws {
+      let stage = DuelStage(style: .continuous)
+      try await stage.enableSpritePilot()
+      let pilot = stage.spritePilot!
+      for index in pilot.resources.textures.indices {
+        let normal = try #require(pilot.resources.materials[index].color.texture)
+        let flash = try #require(pilot.resources.flashes[index].color.texture)
+        #expect(normal.resource === flash.resource)
+        #expect(
+          normal.swizzle.red == .red && normal.swizzle.green == .green
+            && normal.swizzle.blue == .blue)
+        #expect(
+          flash.swizzle.red == .one && flash.swizzle.green == .one && flash.swizzle.blue == .one)
+        #expect(normal.swizzle.alpha == .alpha && flash.swizzle.alpha == .alpha)
+      }
+      let frame = pilot.resources.atlas.frame(clip: "idle", direction: 0, sample: 0)
+      let fighter = DuelFighter(position: .zero, yaw: -3 * .pi / 4, health: 100)
+      pilot.maskOnly = true
+      stage.presentSpriteFixture(fighter, frame: frame)
+      let silhouette = try #require(pilot.card.model?.materials.first as? UnlitMaterial)
+      #expect(silhouette.color.texture?.swizzle.red == .one)
+      #expect(pilot.presentation?.whiteSilhouette == true)
+      pilot.maskOnly = false
+      stage.presentSpriteFixture(fighter, frame: frame)
+      let coloured = try #require(pilot.card.model?.materials.first as? UnlitMaterial)
+      #expect(coloured.color.texture?.swizzle.red == .red)
+      #expect(coloured.color.texture?.swizzle.green == .green)
+      #expect(coloured.color.texture?.swizzle.blue == .blue)
+      #expect(pilot.presentation?.whiteSilhouette == false)
+      #expect(pilot.presentation?.uniqueTextureResources == 2)
+    }
+
     @Test func actualStageEquipmentAndFittedSocketsMatchAllCapturedSamples() async throws {
       let stage = DuelStage(style: .continuous)
       try await stage.enableSpritePilot()
