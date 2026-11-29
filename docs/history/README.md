@@ -35,7 +35,7 @@ Review evidence remains at its original paths, including:
 
 - [Outdoor readability](../reviews/outdoor-readability/README.md), [committed thrust](../reviews/committed-thrust/README.md) and [cellar mission](../reviews/cellar-mission/README.md).
 - [P0 camera/pose comparison](../reviews/p0-visual-comparison/README.md) and [continuous-facing comparison](../reviews/p0-continuous-facing/README.md).
-- [P1 sprite bake](../reviews/p1-sprite-bake.md), [original P2 presenter](../reviews/p2-sprite-presenter.md), [sprite preview](../reviews/sprite-phone-preview.md) and [capture-matched depth/motion](../reviews/sprite-depth-and-motion.md).
+- [P1 sprite bake](../reviews/p1-sprite-bake.md), [original P2 presenter](../reviews/p2-sprite-presenter.md), [sprite preview](../reviews/sprite-phone-preview.md) and [capture-matched depth/motion](../reviews/sprite-depth-and-motion.md) and [build 56 delivery](../reviews/sprite-depth-testflight-56.md).
 - [Stair navigation](../reviews/stair-navigation.md), [one-room texture comparison](../reviews/house-texture-pilot/README.md) and [house phone-preview contract](../reviews/house-texture-phone-preview.md).
 
 Some of these records document failed comparisons or limitations that still apply. Retain their images, provenance and source references when simplifying active documentation. Current review, release and physical acceptance gates belong in the [current plan](../prototype-plan.md).
