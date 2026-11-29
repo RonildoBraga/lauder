@@ -51,12 +51,14 @@ def camera_arguments(pitch, projection=None):
             + (["-LauderCameraProjection", projection] if projection else []))
 
 
-def presentation_arguments(pitch=None, projection=None, style=None, sprite_pilot=False):
+def presentation_arguments(pitch=None, projection=None, style=None, sprite_pilot=False, house_textures=False):
     """P0 uses the agreed camera in both arms; historical camera studies stay available."""
+    if house_textures and not sprite_pilot:
+        raise SystemExit("House textures require --sprite-pilot for the matched comparison.")
     if sprite_pilot:
         if pitch not in (None, "35") or projection not in (None, "orthographic") or style:
             raise SystemExit("The sprite pilot requires 35 degrees, orthographic projection and no P0 style override.")
-        return camera_arguments("35", "orthographic") + ["-LauderSpritePilot", "YES"]
+        return camera_arguments("35", "orthographic") + ["-LauderSpritePilot", "YES"] + (["-LauderHouseTextures", "YES"] if house_textures else [])
     if style:
         if pitch not in (None, "35") or projection not in (None, "orthographic"):
             raise SystemExit("The P0 visual comparison requires 35 degrees and orthographic projection.")
@@ -219,8 +221,8 @@ def collect_sprite_trace(source, destination, summary, *, atlas_path=None):
 
 
 def play(device, scenario, folder, timeout, camera_pitch=None, camera_projection=None, visual_style=None,
-         sprite_pilot=False):
-    arguments = presentation_arguments(camera_pitch, camera_projection, visual_style, sprite_pilot)
+         sprite_pilot=False, house_textures=False):
+    arguments = presentation_arguments(camera_pitch, camera_projection, visual_style, sprite_pilot, house_textures)
     run(["xcrun", "simctl", "terminate", device, BUNDLE])
     results = documents(device) / scenario
     shutil.rmtree(results, ignore_errors=True)
@@ -310,6 +312,7 @@ def main():
                         help="P0 comparison: continuous, stepped+snapped, or held travel with smooth facing/actions")
     parser.add_argument("--sprite-pilot", action="store_true",
                         help="P2 Debug-only sprite candidate; keep the fixed camera and collect its actual trace")
+    parser.add_argument("--house-textures", action="store_true", help="Debug-only baked workshop comparison; requires --sprite-pilot")
     options = parser.parse_args()
     if options.list:
         print("\n".join(SCENARIOS))
@@ -319,7 +322,7 @@ def main():
         raise SystemExit(f"Unknown scenario: {', '.join(unknown)}. Try --list.")
 
     presentation_arguments(options.camera_pitch, options.camera_projection, options.visual_style,
-                           options.sprite_pilot)
+                           options.sprite_pilot, options.house_textures)
 
     check_assets()
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -334,7 +337,7 @@ def main():
     passed = True
     for scenario in options.scenarios:
         summary, images = play(device, scenario, folder, options.timeout, options.camera_pitch,
-                               options.camera_projection, options.visual_style, options.sprite_pilot)
+                               options.camera_projection, options.visual_style, options.sprite_pilot, options.house_textures)
         report(summary, images)
         passed = passed and summary["passed"]
     shown = folder.relative_to(ROOT) if folder.is_relative_to(ROOT) else folder

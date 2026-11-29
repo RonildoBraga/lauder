@@ -10,6 +10,9 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[2]
 #: Canonical app/image payloads that must exist before Apple tooling runs.
 ASSETS = (
+    "apple/sources/content/environment/house-pilot-atlas.json",
+    "apple/sources/content/environment/house-pilot-atlas.png",
+    "apple/sources/content/environment/house-pilot-geometry.json",
     "apple/sources/content/mannequin.json",
     "apple/sources/app/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
     "apple/sources/content/sprites/mannequin-atlas.json",

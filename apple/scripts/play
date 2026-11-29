@@ -47,9 +47,10 @@ def main():
     parser.add_argument("--visual-style", choices=tools.VISUAL_STYLES,
                         help="P0 comparison: continuous, stepped+snapped, or held travel with smooth facing/actions")
     parser.add_argument("--sprite-pilot", action="store_true", help="P2 Debug-only sprite candidate")
+    parser.add_argument("--house-textures", action="store_true", help="Debug-only baked workshop; requires --sprite-pilot")
     options = parser.parse_args()
     arguments = tools.presentation_arguments(options.camera_pitch, options.camera_projection,
-                                             options.visual_style, options.sprite_pilot)
+                                             options.visual_style, options.sprite_pilot, options.house_textures)
     tools.check_assets()
     device = tools.simulator()
     app = tools.build(device, ROOT / ".local/play/DerivedData")
