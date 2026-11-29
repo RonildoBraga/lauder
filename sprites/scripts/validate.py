@@ -382,17 +382,17 @@ def validate(root=ROOT, output=None, runtime=True):
                     "Frame action phase/progress mismatch")
             require(abs(frame["poseTime"] - (start + (end - start) * progress)) <= 0.000001,
                     "Frame authored phase time mismatch")
-            require(frame["cycle"] is None, "Action frame carries a locomotion cycle")
+            require(frame.get("cycle") is None, "Action frame carries a locomotion cycle")
         elif specs[frame["clip"]]["mode"] == "cycle":
             require(abs(frame["cycle"] - frame["sample"] / clip["samples"]) < 0.000001
                     and 0 <= frame["cycle"] < 1, "Invalid loop sample")
             require(abs(frame["poseTime"] - frame["cycle"] * clip["duration"]) <= 0.000001,
                     "Frame locomotion time mismatch")
-            require(frame["phase"] is None and frame["phaseProgress"] is None,
+            require(frame.get("phase") is None and frame.get("phaseProgress") is None,
                     "Locomotion frame carries an action phase")
         else:
-            require(frame["poseTime"] == 0 and frame["cycle"] is None
-                    and frame["phase"] is None and frame["phaseProgress"] is None,
+            require(frame["poseTime"] == 0 and frame.get("cycle") is None
+                    and frame.get("phase") is None and frame.get("phaseProgress") is None,
                     "Still pose time mismatch")
     padding = recipe["canvasPaddingPixels"]
     for (name, direction), (left, right, bottom, top) in source_bounds.items():
