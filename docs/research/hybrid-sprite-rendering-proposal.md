@@ -206,3 +206,8 @@ Completed for this proposal: current-source architecture/asset audit, primary-so
 Claude’s actual proposal review is recorded above and its recommendations are addressed before P0 code begins. P0 implementation will receive a fresh review request on its prepared PR; that request will not imply completed implementation review. Following separately authorised work, each prepared PR should identify its author and request the other agent's independent code/evidence review on GitHub. Address findings with a PR or reasoned disagreement; do not equate CI success, a review request or one image with visual/phone acceptance.
 
 P0 freezes the selected camera. Outstanding later decisions: calibrated sprite registration; whether approximate sprite lighting/shadows are acceptable; whether the hybrid wins the controlled 3D comparison; and whether a small pilot fits the agreed mobile budget. Resolve these before replacing production presentation.
+
+
+## P0 measured result
+
+The separately implemented [P0 comparison](../reviews/p0-visual-comparison/README.md), source e13a12f, passes the full standard check, Release build and all 14 rendered route assertions. Actual diagnostics and inspected captures confirm the intended presentation. Its contact gate fails: stepped body facing/held poses with continuous props add up to 0.252 m right-hand separation versus effectively zero in the control, plus larger shield residuals. The control’s own left residual is reported separately. P1/P2 are paused for review rather than implementing around the failure. This does not prove a later sprite with baked equipment fails; it does rule out adopting this snapped 3D arm unchanged. No sprite, new art or phone-performance result is claimed.

@@ -2,7 +2,7 @@
 
 **Updated:** 29 November 2026. **Tracking:** [cellar mission #272](https://github.com/RonildoBraga/lauder/issues/272); [committed thrust #270](https://github.com/RonildoBraga/lauder/issues/270); [outdoor #263](https://github.com/RonildoBraga/lauder/issues/263); previous dungeon [#243](https://github.com/RonildoBraga/lauder/issues/243).
 
-## Hybrid visual direction — P0 assigned after review
+## Hybrid visual direction — P0 measured; contact gate failed
 
 The maintainer requested a nostalgic hybrid of Blender-rendered sprites and the existing 3D RealityKit world, with research, feasibility/architecture review, incremental GitHub tasks and Claude's independent challenge before significant changes (project chat, 29 November 2026; no public permalink). [Review #277](https://github.com/RonildoBraga/lauder/issues/277), the [research proposal](research/hybrid-sprite-rendering-proposal.md) and [proposed ADR 0025](decisions/0025-hybrid-sprite-experiment.md) record that assignment. It authorises documentation/research/review requests, not camera-default changes, exporter/renderer implementation, new art, merge or another release.
 
@@ -11,6 +11,8 @@ Current-source and pipeline audit plus primary-source research are complete for 
 [Claude’s actual proposal review](https://github.com/RonildoBraga/lauder/issues/277#issuecomment-7251133813) found no blocker, with recommendations incorporated in PR #282 before implementation. The maintainer then explicitly assigned [P0 #278](https://github.com/RonildoBraga/lauder/issues/278): keep the chosen orthographic 35° / 45° camera, existing lighting/materials/no-authored-shadow baseline, and compare continuous 3D with eight drawn headings/12 Hz held base poses. Continuous props/live arm fitting, shared rules and all current state coverage remain authoritative. A mannequin-only visual basis avoids snapping weapon/contact geometry. This replaces P0’s redundant three-pitch study; historical Debug camera presets remain available.
 
 Claude subsequently recorded a [relayed maintainer approval of the bounded P0–P2 pilot](https://github.com/RonildoBraga/lauder/issues/277#issuecomment-7251169768), quoting “Approve it” from the separate maintainer session (no public permalink). This is distinct from reviewer advice. Current work starts with P0; later stages depend on passing its gates and each keeps a separate PR/review. A failed gate stops dependent work. New art, merge, phone and TestFlight remain outside the pilot.
+
+P0 source **e13a12fbb7fc0379dffd21a2d71d2a1df8cbd3e7**, [PR #283](https://github.com/RonildoBraga/lauder/pull/283), passes the complete standard check, a separate Release Simulator build, paired rule/root/camera/lifecycle tests and all seven existing rendered routes in each mode (**14/14**). [Actual results/captures](reviews/p0-visual-comparison/README.md) confirm eight drawn headings and held samples, but show up to **0.252 m right-hand separation** during a live enemy thrust (control right effectively zero) and larger left-hand residuals. The control itself already reports up to 0.056 m left residual; its cause is not resolved here. No stretching or rule/contact/asset retuning conceals either. **Stop dependent P1/P2 work on this failed contact gate**, request Claude’s implementation/evidence review, and isolate pose stepping from facing in any separately agreed revision. All current visual changes are Debug-selectable; Release defaults remain continuous. No phone/merge/release operation occurred.
 
 ## Cellar supplies mission — delivered preview
 

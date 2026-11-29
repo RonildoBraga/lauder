@@ -1,6 +1,6 @@
 # ADR 0025 — proposed hybrid sprite experiment over the existing 3D game
 
-**Date:** 29 November 2026. **Status:** P0 comparison assigned after review; production sprite architecture remains proposed.
+**Date:** 29 November 2026. **Status:** P0 measured; contact gate failed; production sprite architecture remains proposed.
 **Tracking:** [review #277](https://github.com/RonildoBraga/lauder/issues/277).
 **Decision owner:** maintainer, after independent review and experiment evidence.
 
@@ -60,3 +60,8 @@ The mannequin comparison establishes technical feasibility, not the eventual art
 - [ ] Use [P3 phone/decision #281](https://github.com/RonildoBraga/lauder/issues/281) for measured adoption evidence, with Codex/Claude cross-review of code and results.
 
 Proposed phone targets/budgets in the research document are limits to agree, not measured achievements. No camera default, art replacement, source deletion, merge or TestFlight release follows automatically from this record.
+
+
+## P0 evidence and stop
+
+[PR #283 / measured results](../reviews/p0-visual-comparison/README.md) implements the assigned Debug comparison at source e13a12f. Regression checks, Release build and 14 rendered routes pass, but actual stepped weapon-hand separation reaches about 0.252 m while control right-hand fitting is effectively exact. The control also has a smaller left-hand residual, reported separately. Stop dependent P1/P2 work and request Claude’s source/evidence review. Preserve the continuous production presentation. A revised pose-only comparison or later baked-equipment treatment needs an agreed gate disposition; no further variant or adoption is implemented here.
