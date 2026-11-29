@@ -58,9 +58,11 @@ struct AttackWarningGeometryTests {
 
   @Test
   func aDoorwayThrustKeepsReachableFloorAcrossAdjoiningFloorPatches() {
-    let profile = DuelAction(kind: .thrust, direction: [1, 0]).profile
+    let action = DuelAction(kind: .thrust, direction: [1, 0])
+    let profile = action.profile
     let envelope = AttackWarningGeometry.envelope(
-      reach: profile.reach, halfAngle: profile.halfAngle, radius: DuelArena.radius, segments: 12)
+      reach: profile.reach + action.lungeDistance, halfAngle: profile.halfAngle,
+      radius: DuelArena.radius, segments: 12)
     let origin = SIMD2<Float>(1.8, 0.75)
     let obstacles = DungeonLayout.obstacles(shortcutOpen: false)
     let triangles = AttackWarningGeometry.reachable(
@@ -77,9 +79,11 @@ struct AttackWarningGeometryTests {
 
   @Test(arguments: [DuelAction.Kind.sweep, .thrust])
   func partiallyBlockedEnvelopesRetainCertifiedPiecesAndTruthfulEmptyCases(kind: DuelAction.Kind) {
-    let profile = DuelAction(kind: kind, direction: [1, 0]).profile
+    let action = DuelAction(kind: kind, direction: [1, 0])
+    let profile = action.profile
     let envelope = AttackWarningGeometry.envelope(
-      reach: profile.reach, halfAngle: profile.halfAngle, radius: DuelArena.radius,
+      reach: profile.reach + action.lungeDistance, halfAngle: profile.halfAngle,
+      radius: DuelArena.radius,
       segments: kind == .sweep ? 32 : 12)
     // This geometry regression is independent of the playable house's changing stair plan.
     let floors = [PartyMotion.Box(minimum: [-6, -5], maximum: [2, 2])]

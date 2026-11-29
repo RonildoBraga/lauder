@@ -72,6 +72,18 @@ struct PartyMotion {
     return [Float(result.x), Float(result.y)]
   }
 
+  /// Committed travel stops at the first contact instead of sliding along scenery.
+  func resolveStraight(start: SIMD2<Float>, delta: SIMD2<Float>) -> SIMD2<Float> {
+    guard Self.finite(start), Self.finite(delta), Self.finite(start + delta),
+      simd_length_squared(delta) > 0
+    else { return start }
+    let origin = Self.precise(start)
+    let movement = Self.precise(delta)
+    let fraction = hit(from: origin, delta: movement, radius: radius)?.fraction ?? 1
+    let result = origin + movement * fraction
+    return [Float(result.x), Float(result.y)]
+  }
+
   /// Full straight-segment clearance, with no sliding or start-overlap recovery.
   func canTraverse(from start: SIMD2<Float>, to end: SIMD2<Float>) -> Bool {
     guard Self.finite(start), Self.finite(end) else { return false }

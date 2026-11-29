@@ -197,7 +197,7 @@ struct DungeonRunTests {
     try landOneCounter(&run)
     try #require(run.enemy!.health < DuelSimulation.enemyMaxHealth)
     for point: SIMD2<Float> in [[0.8, 1.2], [3.5, 1.2], [5, 6]] {
-      try walk(&run, to: point)
+      try walk(&run, to: point, sprinting: true)
     }
     for _ in 0..<1200 where run.activeEncounter != nil {
       run.step(.neutral, deltaTime: 1 / 120)
@@ -231,11 +231,14 @@ struct DungeonRunTests {
     }
   }
 
-  private func walk(_ run: inout DungeonRun, to target: SIMD2<Float>) throws {
+  private func walk(
+    _ run: inout DungeonRun, to target: SIMD2<Float>, sprinting: Bool = false
+  ) throws {
     for _ in 0..<2400 {
       let offset = target - run.hero.position
       if simd_length(offset) < 0.035 { return }
-      run.step(.init(movement: simd_normalize(offset)), deltaTime: 1 / 120)
+      run.step(
+        .init(movement: simd_normalize(offset), sprintHeld: sprinting), deltaTime: 1 / 120)
       if run.outcome != .fighting { break }
     }
     try #require(

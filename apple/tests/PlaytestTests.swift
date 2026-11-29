@@ -52,6 +52,11 @@
         #expect(summary.outcome == "fighting" && summary.heroHits >= 5 && summary.heroHealth > 0)
         #expect(summary.encountersCleared == [0])
         #expect(summary.blocks > 0 && summary.retries == 0 && !summary.focused)
+      case "outdoor-lunge":
+        #expect(summary.heroHits == 1 && summary.heroHealth == DuelSimulation.heroMaxHealth)
+        #expect(summary.blocks >= 1 && summary.retries == 0)
+        #expect(summary.marks.contains { $0.name == "sidestep avoids committed lunge" })
+        #expect(summary.marks.contains { $0.name == "manual counter punishes recovery" })
       default: Issue.record("Unasserted scenario")
       }
     }

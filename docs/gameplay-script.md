@@ -1,6 +1,6 @@
 # Outdoor house prototype — gameplay walkthrough
 
-**Status:** implementation candidate in [PR #265](https://github.com/RonildoBraga/lauder/pull/265), tracked by [issue #263](https://github.com/RonildoBraga/lauder/issues/263). The [prototype plan](prototype-plan.md) owns actual validation results. This is the next greybox slice; TestFlight build 49 remains the previously delivered dungeon.
+**Status:** the outdoor route is delivered in TestFlight build 50, tracked by [issue #263](https://github.com/RonildoBraga/lauder/issues/263). The assigned [committed-thrust follow-up #270](https://github.com/RonildoBraga/lauder/issues/270) is in progress and is not in that delivered build. The [prototype plan](prototype-plan.md) owns actual validation results.
 
 ## Arrive in the courtyard
 
@@ -13,6 +13,8 @@ Move with WASD, the left stick or the touch stick. Analogue movement retains slo
 The roof and geometry above the occupied floor cut away automatically. Foreground wall tops disappear where they obscure the hero or visible threat; low bases and rear walls retain the room's shape. The solid collision footprint remains even when a wall top is hidden. Occupants do not fade with roofs.
 
 A sentry guards the workshop. Attack, directional Guard, Dodge and Focus keep their existing combat rules. Focus permits retreat while facing the opponent. Sprint temporarily faces the travel direction while retaining the selected target; ordinary focused facing returns when sprint stops. There is no new sprint attack or tap/hold delay on Dodge.
+
+In the assigned thrust follow-up, the guard first prepares visibly, then lunges straight along its committed direction. A deliberate early retreat or sidestep can make it miss; Guard and Dodge remain defensive choices. A late straight backstep is more dangerous. The guard stops against scenery or occupied body space and keeps its recovery after the attack, giving you time to choose a counter. Its ground cue covers the possible travel and blade reach without tracking you. The broad sweep keeps its existing stationary movement.
 
 A player can retreat through the entrance into the courtyard. Once sufficiently beyond the sentry's local leash and the sentry has returned home and finished its action, the encounter disengages. The sentry resets its health on the next engagement; the hero's injury remains. Leaving does not award a clear or preserve chip damage. This permits retreat without making repeated free attacks the completion strategy.
 

@@ -6,18 +6,20 @@
   /// Native command routes through the actual dungeon; never inject damage, poses or progress.
   @MainActor
   final class PlaytestRunner {
-    enum Route: Sendable { case journey, defence, recovery, focus, sprint }
+    enum Route: Sendable { case journey, defence, recovery, focus, sprint, lunge }
     private nonisolated static let journey = Route.journey
     private nonisolated static let defence = Route.defence
     private nonisolated static let recovery = Route.recovery
     private nonisolated static let focus = Route.focus
     private nonisolated static let sprint = Route.sprint
+    private nonisolated static let lunge = Route.lunge
     nonisolated static let scenarios: [(String, Route)] = [
       ("outdoor-journey", journey),
       ("outdoor-defence", defence),
       ("outdoor-recovery", recovery),
       ("outdoor-focus", focus),
       ("outdoor-sprint", sprint),
+      ("outdoor-lunge", lunge),
     ]
     nonisolated static var scenarioNames: [String] { scenarios.map(\.0) }
 
@@ -109,6 +111,11 @@
     private var cutawayFrames = 0
     private var normalTravel: Float = 0
     private var sprintStartStamina: Float = 0
+    private var lungeOrigin = SIMD2<Float>.zero
+    private var lungeDirection = SIMD2<Float>.zero
+    private var sidestepDirection = SIMD2<Float>.zero
+    private var lungeHealth: Float = 0
+    private var lungeHits = 0
 
     var isFinished: Bool { summary != nil }
     var status: String {
@@ -121,6 +128,7 @@
       case .recovery: 4
       case .focus: 5
       case .sprint: 5
+      case .lunge: 4
       }
     }
 
@@ -160,6 +168,7 @@
       case .recovery: return recoveryInput(world)
       case .focus: return focusInput(world)
       case .sprint: return sprintInput(world)
+      case .lunge: return lungeInput(world)
       }
     }
 
@@ -499,6 +508,83 @@
         finish(world)
       }
       return .init()
+    }
+
+    private func lungeInput(_ world: GameWorld) -> InputRules.Raw {
+      if stage == 0 {
+        if let input = enterFirstRoom(world) { return input }
+        completed = 1
+        mark("first room entered")
+        advance()
+      }
+      if !world.run.isFocused { return .init(controllerFocus: frames.isMultiple(of: 2)) }
+      guard let enemy = world.run.enemy else {
+        fail("The lunge route lost its engaged opponent", world: world)
+        return .init()
+      }
+      if stage == 1 {
+        guard let action = enemy.action, action.kind == .thrust, action.phase == .windup,
+          action.phaseProgress >= 0.45
+        else { return .init(controllerGuard: true) }
+        lungeOrigin = enemy.position
+        lungeDirection = action.direction
+        lungeHealth = world.run.hero.health
+        lungeHits = world.simulation.hitsLanded
+        movementStart = world.run.hero.position
+        let side = SIMD2<Float>(-action.direction.y, action.direction.x)
+        guard
+          let clearSide = [side, -side].first(where: {
+            world.simulation.hasClearPath(to: movementStart + $0 * 1.15)
+          })
+        else {
+          fail("The lunge route has no legal sidestep", world: world)
+          return .init()
+        }
+        sidestepDirection = clearSide
+        completed = 2
+        mark("committed thrust preparation")
+        advance()
+      }
+      if stage == 2 {
+        guard let action = enemy.action, action.kind == .thrust,
+          action.direction == lungeDirection
+        else {
+          fail("The committed thrust changed direction or ended before inspection", world: world)
+          return .init()
+        }
+        if action.phase != .recovery {
+          return simd_distance(movementStart, world.run.hero.position) < 1.1
+            ? .init(stick: stick(towards: sidestepDirection)) : .init()
+        }
+        let travel = simd_distance(lungeOrigin, enemy.position)
+        guard world.run.hero.health == lungeHealth,
+          simd_distance(movementStart, world.run.hero.position) >= 1.05,
+          travel > 0.5 && travel <= action.lungeDistance + 0.001
+        else {
+          fail("Sidestepping did not avoid a real forward lunge", world: world)
+          return .init()
+        }
+        completed = 3
+        mark("sidestep avoids committed lunge")
+        advance()
+      }
+      if world.simulation.hitsLanded > lungeHits {
+        guard world.run.hero.health == lungeHealth else {
+          fail("The lunge counter traded health instead of punishing the miss", world: world)
+          return .init()
+        }
+        completed = 4
+        mark("manual counter punishes recovery")
+        finish(world)
+        return .init()
+      }
+      guard let action = enemy.action, action.kind == .thrust, action.phase == .recovery else {
+        fail("The missed lunge did not leave a usable manual counter window", world: world)
+        return .init()
+      }
+      let offset = enemy.position - world.run.hero.position
+      return simd_length(offset) > 1.8
+        ? .init(stick: stick(towards: offset)) : .init(controllerAttack: frames.isMultiple(of: 2))
     }
 
     private func recoveryInput(_ world: GameWorld) -> InputRules.Raw {

@@ -54,7 +54,7 @@ struct DuelAction: Equatable, Sendable {
         halfAngle: .pi * 0.58, damage: 40, stamina: 22)
     case .thrust:
       Profile(
-        windup: 0.95, active: 0.16, recovery: 1.1, reach: 2.75,
+        windup: 0.95, active: 0.24, recovery: 1.1, reach: 2.75,
         halfAngle: .pi / 9, damage: 65, stamina: 34)
     case .dodge:
       Profile(
@@ -78,6 +78,13 @@ struct DuelAction: Equatable, Sendable {
     }
   }
   var isInvulnerable: Bool { kind == .dodge && phase == .active }
+
+  /// Only the committed thrust translates its fighter, during its active interval.
+  var lungeDistance: Float { kind == .thrust ? 2 : 0 }
+
+  func lungeTravel(at time: Float) -> Float {
+    lungeDistance * min(1, max(0, (time - profile.windup) / profile.active))
+  }
 
   /// The blade's local yaw and tip distance are shared with the primitive presenter.
   var bladeAngle: Float {
@@ -490,6 +497,12 @@ struct DuelSimulation: Sendable {
       hero.action = action
     }
     if var action = enemy.action {
+      let travel =
+        action.lungeTravel(at: action.elapsed + dt) - action.lungeTravel(at: action.elapsed)
+      if travel > 0 {
+        enemy.position = move(
+          enemy.position, delta: action.direction * travel, avoiding: hero.position, sliding: false)
+      }
       action.previousElapsed = action.elapsed
       action.elapsed += dt
       if action.previousElapsed < action.profile.windup, action.elapsed >= action.profile.windup {
@@ -606,9 +619,12 @@ struct DuelSimulation: Sendable {
   }
 
   private func move(
-    _ start: SIMD2<Float>, delta: SIMD2<Float>, avoiding other: SIMD2<Float>?
+    _ start: SIMD2<Float>, delta: SIMD2<Float>, avoiding other: SIMD2<Float>?, sliding: Bool = true
   ) -> SIMD2<Float> {
-    let candidate = collision.resolve(start: start, delta: delta)
+    let candidate =
+      sliding
+      ? collision.resolve(start: start, delta: delta)
+      : collision.resolveStraight(start: start, delta: delta)
     guard let other else { return candidate }
     let displacement = candidate - start
     let offset = start - other

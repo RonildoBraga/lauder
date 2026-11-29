@@ -374,8 +374,8 @@ final class DuelStage {
       let action = simulation.enemy.action, action.phase == .windup,
       action.kind == .sweep || action.kind == .thrust
     else { return }
-    // Enemy actions freeze their origin and direction when accepted. Do not aim this
-    // presentation at the hero: it previews the committed attack, even after a sidestep.
+    // Wind-up holds the accepted origin and direction. The thrust cue includes its later
+    // forward travel; it never follows a sidestepping hero or moves with the active lunge.
     attackWarning.position = [simulation.enemy.position.x, 0.004, simulation.enemy.position.y]
     attackWarning.orientation = simd_quatf(
       angle: Movement.yaw(towards: action.direction), axis: [0, 1, 0])
@@ -396,15 +396,18 @@ final class DuelStage {
   }
 
   private static func makeEnvelope(kind: DuelAction.Kind) -> AttackWarningGeometry.Envelope {
-    let profile = DuelAction(kind: kind, direction: [0, -1]).profile
+    let action = DuelAction(kind: kind, direction: [0, -1])
+    let profile = action.profile
     return AttackWarningGeometry.envelope(
-      reach: profile.reach, halfAngle: profile.halfAngle, radius: DuelArena.radius,
+      reach: profile.reach + action.lungeDistance, halfAngle: profile.halfAngle,
+      radius: DuelArena.radius,
       segments: kind == .sweep ? 32 : 12)
   }
 
   private static func warning(kind: DuelAction.Kind) -> Entity {
     // Contact tests a target disc, not a point. Include the same radius/range and angular
-    // padding in this full-action envelope; thrust may reach it only late in its active phase.
+    // padding and committed travel in this full-action envelope. A thrust reaches its outer
+    // edge only late in the active lunge; scenery or an occupied body can shorten that travel.
     // It is a preparation cue, not a promise of contact: timing and scenery still decide hits.
     // The 0.6m cutout preserves feet and the focus ring, inside normal 0.76m body separation.
     let geometry = envelope(kind: kind)

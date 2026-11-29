@@ -102,20 +102,26 @@ struct DungeonStageTests {
     #expect(!enemy.isEnabled && !focus.isEnabled && !warning.isEnabled)
   }
 
-  @Test
-  func dungeonWindupCachesItsReachableCueWithoutChangingTheCommittedAttack() throws {
+  @Test(arguments: [DuelAction.Kind.sweep, .thrust])
+  func dungeonWindupCachesItsReachableCueWithoutChangingTheCommittedAttack(
+    kind: DuelAction.Kind
+  ) throws {
     var run = DungeonRun()
     let stage = DuelStage()
     for waypoint: SIMD2<Float> in [[0, 7], [0, 5.25], [3.25, 5.25], [3.25, 0.75], [0, 1.2]] {
       #expect(walk(&run, to: waypoint))
     }
-    for _ in 0..<900 {
-      if run.enemy?.action?.phase == .windup { break }
+    // Travel leaves the hero facing the last waypoint. Acquire the actual opponent so
+    // held Guard faces its attacks while this presentation fixture waits through the sweep.
+    run.step(.init(focusPressed: true), deltaTime: DuelSimulation.fixedStep)
+    #expect(run.isFocused)
+    for _ in 0..<1800 {
+      if run.enemy?.action?.phase == .windup && run.enemy?.action?.kind == kind { break }
       run.step(.init(guardHeld: true), deltaTime: DuelSimulation.fixedStep)
     }
     let enemy = try #require(run.enemy)
     let action = try #require(enemy.action)
-    #expect(action.phase == .windup && action.kind == .sweep)
+    #expect(action.phase == .windup && action.kind == kind)
     stage.present(run, deltaTime: 0)
     let warning = try #require(stage.root.findEntity(named: "duel.attack-warning"))
     let clipped = try #require(warning.findEntity(named: "duel.attack-warning.reachable"))
@@ -123,7 +129,8 @@ struct DungeonStageTests {
     let mesh = try #require(fill.model?.mesh)
     let part = try #require(mesh.contents.models.first?.parts.first)
     #expect(warning.isEnabled && clipped.isEnabled)
-    #expect(stage.visibleWarningKinds == ["sweep"] && stage.warningTriangleCount > 0)
+    #expect(stage.visibleWarningKinds == [kind == .sweep ? "sweep" : "thrust"])
+    #expect(stage.warningTriangleCount > 0)
     let indices = try #require(part.triangleIndices?.elements)
     let positions = part.positions.elements
     #expect(indices.count == stage.warningTriangleCount * 3, "RealityKit may deduplicate vertices")
@@ -159,6 +166,7 @@ struct DungeonStageTests {
     }
     stage.present(run, deltaTime: 0)
     #expect(run.enemy?.action?.phase == .active)
+    #expect(run.hero.health == DuelSimulation.heroMaxHealth)
     #expect(
       !warning.isEnabled && stage.visibleWarningKinds.isEmpty && stage.warningTriangleCount == 0)
   }

@@ -1,6 +1,18 @@
 # Lauder — outdoor house prototype
 
-**Updated:** 29 November 2026. **Tracking:** [issue #263](https://github.com/RonildoBraga/lauder/issues/263); previous dungeon [#243](https://github.com/RonildoBraga/lauder/issues/243).
+**Updated:** 29 November 2026. **Tracking:** [committed thrust #270](https://github.com/RonildoBraga/lauder/issues/270); [outdoor #263](https://github.com/RonildoBraga/lauder/issues/263); previous dungeon [#243](https://github.com/RonildoBraga/lauder/issues/243).
+
+## Committed thrust prototype — in progress
+
+After the delivered build 50, the maintainer responded “Looks good” and accepted the recommendation for a committed lunge with “Proceed with your recommendations” (project chat, 29 November 2026; no public permalink). [Issue #270](https://github.com/RonildoBraga/lauder/issues/270) tracks this narrow combat experiment. It supersedes the previous next-step wait for the purpose of this assignment; it does not establish exhaustive physical acceptance or assign the rest of the retired #245 balance proposal. Main and the signed build 50 source stay preserved. No merge or another TestFlight upload is assigned.
+
+The existing thrust retains 0.95 s preparation and 1.1 s recovery. During its 0.24 s active interval it attempts at most 2 m forward along its accepted direction, using the existing clock. Straight swept scenery collision and occupied-body separation shorten travel without sliding or accumulating a later movement burst. Current-floor obstacles include stair holes/undersides; enemies do not gain stair traversal. Contact uses the resolved fighter position and the same blade/action values, once per target/action. The sweep remains stationary. These are provisional tuning values to assess, not a claim that combat is balanced.
+
+The intended choice is a deliberate early retreat, perpendicular sidestep, directional Guard or timed Dodge. A late straight backstep should no longer be the universally safe response. A missed lunge retains a real manually exploited recovery window. Existing hit flash, recoil and audio are reused; there is no parry, extra input, automatic counter or stun-lock system.
+
+The cached wind-up envelope includes the maximum lunge travel and blade reach, retaining the existing target-disc padding, central cutout and conservative floor/scenery clipping. It describes a possible threat region, not exact promised contact, and does not follow the hero after commitment. The root and blade consume resolved rule state. Pause/input gates freeze the same action; resuming advances ordinary ticks without replaying paused motion, and Retry/Restart clear it through existing owners.
+
+**Verification pending:** focused native rule/renderer/lifecycle tests, the complete standard check, independent response/geometry probes and six source-bound rendered routes. `outdoor-lunge` reaches the first room, reads the committed preparation, sidesteps actual travel and manually counters during recovery. Existing defence covers Guard/Dodge; journey retains all floors/discovery/shortcut; recovery/Focus/Sprint remain required. Actual evidence and reviewer replies will replace this pending status. Simulator correctness does not establish phone comfort/performance or enjoyment.
 
 ## Outdoor and layered-house prototype — delivered preview
 
@@ -304,12 +316,12 @@ At this historical checkpoint, no new phone, TestFlight, enjoyment or measured p
 Historical checkpoint commands (use the README's dungeon routes on the current branch):
 
     ./scripts/check
-    ./apple/scripts/playtest duel-attack duel-defence duel-recovery duel-focus
+    ./apple/scripts/playtest
 
 The routes drive real shared input, not injected damage or outcomes. The original three cover a native win, block/timed evasion, and pause/release/resume/Restart. The fourth covers focus, boundary retreat and strafe through a real victory; source-bound results are above. Retained collision tests include previous wall-contact escape regressions as plain geometry fixtures.
 
 ## Next gate
 
-The bounded slice is delivered as internal TestFlight 0.1.0 (50), with exact-source CI, local checks, reviewed source, signing/audits, Apple processing and existing-tester access verified above. The focused readability findings in #266 are addressed in #267; Claude’s final non-blocking recheck remains requested and is not implied by delivery. Main and the preview stack stay unmerged. A later merge or further release needs its own assigned scope; physical acceptance remains open.
+The outdoor slice is delivered as TestFlight 0.1.0 (50), and the maintainer has assigned the bounded committed-thrust experiment in #270. Finish its source-bound checks/recordings and review before a separately authorised merge or release. The addressed #266 readability findings still await Claude’s final non-blocking recheck; no approval is inferred from delivery. Main and the preview stack stay unmerged. Phone comfort/performance remain separate from Simulator evidence.
 
-A later human session should assess whether sprint and the two outdoor routes make travel enjoyable, the stairs and cutaways preserve orientation, and the discoveries/return shortcut give exploration purpose. Physical control comfort and sustained phone performance need milestone evidence. Do not add buildings, art, streaming or more combat mechanics before reviewing this bounded slice.
+A later human session should assess whether sprint and the two outdoor routes make travel enjoyable, the stairs and cutaways preserve orientation, and the discoveries/return shortcut give exploration purpose. Physical control comfort and sustained phone performance need milestone evidence. Keep further buildings, art, streaming, parries and additional combat systems behind review of the bounded lunge slice.
