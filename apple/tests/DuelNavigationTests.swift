@@ -95,15 +95,18 @@ struct DuelNavigationTests {
     }
   }
 
-  @Test(arguments: [Float(-1), Float(1)])
-  func diagonalEntriesCanReachBothFloorsAndReturn(side: Float) {
+  @Test(arguments: [Float(-1), Float(1)], [42, 45, 48])
+  func diagonalEntriesCanReachBothFloorsAndReturn(side: Float, degrees: Int) {
     let space = DuelSpace.house(shortcutOpen: false)
     for stair in DungeonLayout.stairs {
       var location = DuelLocation(level: stair.from)
       var point = stair.start - stair.direction * 0.55 - SIMD2(side * 0.2, 0)
       for forward in [true, false] {
         let destination = forward ? stair.to : stair.from
-        let direction = simd_normalize((forward ? stair.direction : -stair.direction) + [side, 0])
+        let angle = Float(degrees) * .pi / 180
+        let direction =
+          (forward ? stair.direction : -stair.direction) * cos(angle)
+          + SIMD2<Float>(side * sin(angle), 0)
         for _ in 0..<1200 {
           point = space.move(from: point, location: &location, delta: direction * 2.8 / 120)
           if location.level == destination && location.stair == nil { break }

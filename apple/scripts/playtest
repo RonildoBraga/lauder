@@ -211,6 +211,7 @@ def play(device, scenario, folder, timeout, camera_pitch=None, camera_projection
     summary = json.loads(summary_file.read_text())
     shutil.copy(summary_file, folder / f"{scenario}-summary.json")
     shutil.copy(results / "trace.csv", folder / f"{scenario}-trace.csv")
+    shutil.copy(results / "opponents.csv", folder / f"{scenario}-opponents.csv")
     return summary, images
 
 

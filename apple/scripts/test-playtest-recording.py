@@ -3,9 +3,11 @@
 
 import importlib.machinery
 import importlib.util
+import json
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import time
 import unittest
 from unittest.mock import patch
@@ -28,6 +30,48 @@ class RecordingTests(unittest.TestCase):
         for pitch, projection in (("40", None), (None, "perspective")):
             with self.assertRaisesRegex(SystemExit, "requires 35 degrees"):
                 playtest.presentation_arguments(pitch, projection, "stepped")
+
+    def test_completed_play_collects_summary_and_both_traces(self):
+        scenario = "outdoor-pressure"
+        expected_summary = {"scenario": scenario, "passed": True}
+        payloads = {
+            "summary.json": json.dumps(expected_summary).encode(),
+            "trace.csv": b"seconds,heroX,heroZ\n1,2,3\n",
+            "opponents.csv": b"seconds,id,health\n1,0,160\n1,1,136\n",
+        }
+        with tempfile.TemporaryDirectory(prefix="lauder-collection-test-") as temporary:
+            root = Path(temporary)
+            documents = root / "Documents/playtest"
+            results = documents / scenario
+            output = root / "collected"
+            output.mkdir()
+
+            def native(command, **_options):
+                self.assertEqual(command[:2], ["xcrun", "simctl"])
+                self.assertIn(command[2], ("terminate", "launch"))
+                if command[2] == "launch":
+                    results.mkdir(parents=True)
+                    for name, data in payloads.items():
+                        (results / name).write_bytes(data)
+                return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
+
+            with patch.object(playtest, "documents", return_value=documents), \
+                    patch.object(playtest, "run", side_effect=native) as run, \
+                    patch.object(playtest, "start_recording", return_value=object()) as start, \
+                    patch.object(playtest, "stop_recording") as stop, \
+                    patch.object(playtest.time, "sleep"):
+                summary, images = playtest.play("offline", scenario, output, timeout=5)
+
+            self.assertEqual(summary, expected_summary)
+            self.assertEqual(images, [])
+            self.assertEqual({path.name for path in output.iterdir()},
+                             {f"{scenario}-{name}" for name in payloads})
+            for name, data in payloads.items():
+                self.assertEqual((output / f"{scenario}-{name}").read_bytes(), data)
+            start.assert_called_once_with("offline", output / f"{scenario}.mp4")
+            stop.assert_called_once_with(start.return_value)
+            self.assertEqual([call.args[0][2] for call in run.call_args_list],
+                             ["terminate", "launch", "terminate"])
 
     def setUp(self):
         self.children = []

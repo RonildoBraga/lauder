@@ -125,5 +125,24 @@
       #expect(world.playtest == nil)
       #expect(world.observation == "Unknown playtest: unknown-duel")
     }
+
+    @Test(arguments: [20, 30, 59, 61])
+    func pressureRouteEntersTheActualAlertRegionAtDifferentPresentationCadences(frameRate: Int)
+      throws
+    {
+      let cadence = 1 / Float(frameRate)
+      let world = GameWorld()
+      let runner = try #require(PlaytestRunner(scenario: "outdoor-pressure"))
+      var frames = 0
+      while !runner.isFinished && frames < Int(185 / cadence) {
+        world.update(raw: runner.input(world: world), deltaTime: cadence)
+        runner.record(world: world, deltaTime: cadence, milliseconds: 0)
+        frames += 1
+      }
+      let summary = try #require(runner.summary)
+      #expect(summary.passed, "\(summary.failures)")
+      #expect(summary.maximumActiveEnemies == 2 && summary.attackingEnemyIDs == [0, 1])
+      #expect(summary.cellarPursuerIDs == [0, 1] && summary.retries == 1)
+    }
   }
 #endif

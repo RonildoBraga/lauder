@@ -334,7 +334,7 @@
         advance()
       case 1:
         if var input = walk(
-          world, through: [[-4, 1.2], [-4, -1.8], [-10.1, -1.8], [-11.5, -1.8]])
+          world, through: [[-4, 1.2], [-4, -1.8], [-10.1, -1.8], [-12, -1.8]])
         {
           input.keyboardSprint = true
           return input
@@ -347,7 +347,9 @@
         mark("both room guards pursue together")
         advance()
       case 2:
-        if var input = walk(world, through: [[-12.5, 0.4], [-15, 0.4], [-15, -5.5], [-12, -4]]) {
+        if var input = walk(
+          world, through: [[-12.5, 0.4], [-15, 0.4], [-15, -5.65], [-12, -4]])
+        {
           input.keyboardSprint = true
           return input
         }
