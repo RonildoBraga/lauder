@@ -4,7 +4,7 @@
 
 ## Assignment and frozen source
 
-The maintainer explicitly asked to check CI/Claude feedback, address outstanding findings, merge #305 and deliver through TestFlight ([assignment record](../prototype-plan.md#internal-testflight-build-56--available); project chat, no public permalink). The scope is internal TestFlight only, preserving user data, signing material and existing tester membership. New proposals are separate design work.
+The maintainer explicitly asked to check CI/Claude feedback, address outstanding findings, merge #305 and deliver through TestFlight ([assignment record](../history/prototype-plan-through-build-57.md#internal-testflight-build-56--preparation); project chat, no public permalink). The scope is internal TestFlight only, preserving user data, signing material and existing tester membership. New proposals are separate design work.
 
 - **Version/build:** 0.1.0 (56), bundle `com.ronildo.lauder`.
 - **Frozen main source:** `be89f42eee19699c4e5f0dab389237e1f0e97290`, [PR #305](https://github.com/RonildoBraga/lauder/pull/305).

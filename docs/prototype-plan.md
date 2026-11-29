@@ -26,9 +26,9 @@ The hero's logical RGBA page budget is 31.85 MiB under the fixed 32 MiB cap. The
 
 ## Delivery status
 
-**Phone preview 0.1.0 (57), source `1eb930eb4e2048b458c90ca0618cad3ac69ae76c`:** [PR #309](https://github.com/RonildoBraga/lauder/pull/309) enables the workshop in Release, stacked on the unmerged [#308](https://github.com/RonildoBraga/lauder/pull/308) comparison. The source-bound [preview contract](reviews/house-texture-phone-preview.md) remains frozen; final CI, processing, notes and audit receipts are posted on the PR and [#306](https://github.com/RonildoBraga/lauder/issues/306).
+**Phone preview 0.1.0 (57), source `1eb930eb4e2048b458c90ca0618cad3ac69ae76c`:** [PR #309](https://github.com/RonildoBraga/lauder/pull/309) enables the workshop in Release, originally stacked on [#308](https://github.com/RonildoBraga/lauder/pull/308) comparison. The source-bound [preview contract](reviews/house-texture-phone-preview.md) remains frozen; final CI, processing, notes and audit receipts are posted on the PR and [#306](https://github.com/RonildoBraga/lauder/issues/306).
 
-The build is installed and launched on the baseline iPhone, and the maintainer reports “it worked”. Apple processing is COMPLETE/VALID with unchanged existing internal-tester access verified. The direct install updated the existing app without uninstalling or changing saved Documents/preferences. This is positive gameplay feedback, not measured phone frame pacing or complete physical-control acceptance. Neither preview PR is merged by this cleanup, and no new upload is assigned by it.
+The build is installed and launched on the baseline iPhone, and the maintainer reports “it worked”. Apple processing is COMPLETE/VALID with unchanged existing internal-tester access verified. The direct install updated the existing app without uninstalling or changing saved Documents/preferences. This is positive gameplay feedback, not measured phone frame pacing or complete physical-control acceptance. The integration preserves the original source branches, signed archives and the [build 56 delivery report](reviews/sprite-depth-testflight-56.md); it does not replace either delivered binary.
 
 Build 56 is the previous sprite/depth comparison; build 54 is the older fully 3D control. Older delivery statements remain in the dated [history](history/prototype-plan-through-build-57.md), not interleaved with current instructions.
 
@@ -59,13 +59,15 @@ All ten ordinary routes pass for the parent workshop candidate. Three fresh buil
 
 ## Next gate
 
-The current assignment is [cleanup #310](https://github.com/RonildoBraga/lauder/issues/310): remove misleading active-project references and genuine unused helpers while preserving working gameplay, authored sources, licences, checkpoint tags and release evidence. Request Claude's independent review through GitHub; a request or silence is not approval.
+The [cleanup #310](https://github.com/RonildoBraga/lauder/issues/310) removes misleading active-project references and moves test-only projection helpers out of runtime. Claude's actual [review](https://github.com/RonildoBraga/lauder/pull/311#issuecomment-7264698643) finds no blocker. Integration under [#306](https://github.com/RonildoBraga/lauder/issues/306#issuecomment-7264739514) preserves working gameplay, authored sources, licences, checkpoint tags and release evidence; the issue receipts record completion on main.
 
 The existing visual/performance work remains bounded:
 
 - [#306](https://github.com/RonildoBraga/lauder/issues/306): workshop comparison and review, without converting the whole environment.
 - [#304](https://github.com/RonildoBraga/lauder/issues/304): sprite/world colour calibration; no blanket colour-match claim.
-- [#280](https://github.com/RonildoBraga/lauder/issues/280): remaining composition, occlusion and terrain-aware-foot limits.
+- [#280](https://github.com/RonildoBraga/lauder/issues/280): completed P2 presenter scope; remaining quality gates are consolidated in #281.
 - [#281](https://github.com/RonildoBraga/lauder/issues/281): actual texture residency, sustained device performance and physical adoption gates.
 
-After cleanup/review, choose one small gameplay question from player feedback before adding systems: does the optional shortcut give exploration enough purpose, and is the risk/reward of the cellar return clear? Further environments, art, streaming and combat expansion require an agreed task, not this plan's existence.
+The maintainer has separately assigned [#304's +0.63-stop hero/workshop correction](https://github.com/RonildoBraga/lauder/issues/304#issuecomment-7264739840) and a reviewed phone preview. Claude owns the separately authorized single-hero icon; coordinate through #310 without overlapping edits. Colour acceptance and physical measurements remain separate from delivery. Other rooms and the atlas budget stay unchanged.
+
+After that bounded work and review, choose one small gameplay question from player feedback before adding systems: does the optional shortcut give exploration enough purpose, and is the risk/reward of the cellar return clear? Further environments, art, streaming and combat expansion require an agreed task, not this plan's existence.
