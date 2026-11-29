@@ -91,11 +91,50 @@
       rejects()
       blade.scale = SIMD3<Float>(repeating: 1)
       let originalModel = try #require(blade.model)
+      for name in [proxy.name, "hero.weapon", "hero.shield"] {
+        let node = try #require(stage.root.findEntity(named: name))
+        node.isEnabled = false
+        rejects()
+        node.isEnabled = true
+      }
+      let body = try #require(stage.root.findEntity(named: "duel.hero"))
+      for node in [body, proxy] {
+        node.components.set(OpacityComponent(opacity: 0))
+        rejects()
+        node.components.remove(OpacityComponent.self)
+      }
+      let extra = ModelEntity(mesh: originalModel.mesh, materials: originalModel.materials)
+      extra.name = "unexpected.visible.part"
+      body.addChild(extra)
+      rejects()
+      extra.name = proxy.name
+      rejects()
+      extra.removeFromParent()
       blade.model?.mesh = .generateBox(size: [0.18, 0.075, 1.45])
+      rejects()
+      blade.model = originalModel
+      var shifted = MeshDescriptor(name: "shifted-box")
+      shifted.positions = .init(
+        (0..<8).map { corner in
+          SIMD3<Float>(
+            corner & 1 == 0 ? -0.045 : 0.045,
+            corner & 2 == 0 ? -0.0375 : 0.0375,
+            corner & 4 == 0 ? -0.725 : 0.725) + [0.02, 0, 0]
+        })
+      shifted.primitives = .triangles([
+        0, 1, 2, 1, 3, 2, 4, 6, 5, 5, 6, 7,
+        0, 4, 1, 1, 4, 5, 2, 3, 6, 3, 7, 6,
+        0, 2, 4, 2, 6, 4, 1, 5, 3, 3, 5, 7,
+      ])
+      blade.model?.mesh = try MeshResource.generate(from: [shifted])
       rejects()
       blade.model = originalModel
       let materials = try #require(proxy.model?.materials)
       var changed = try #require(materials.first as? SimpleMaterial)
+      changed.triangleFillMode = .lines
+      proxy.model?.materials = [changed]
+      rejects()
+      changed = try #require(materials.first as? SimpleMaterial)
       changed.color.tint = .red
       proxy.model?.materials = [changed]
       rejects()
@@ -133,6 +172,19 @@
       }
       let library = MannequinLibrary.shared
       let body = try entity("duel.hero")
+      func visibleModels(_ node: Entity) -> [Entity] {
+        guard node.isEnabledInHierarchy else { return [] }
+        let own = node.components[ModelComponent.self] == nil ? [] : [node]
+        return own + node.children.flatMap { visibleModels($0) }
+      }
+      let actualModels = visibleModels(body)
+      let expectedNames = Set(
+        library.proxies.map { "hero.proxy.\($0.name)" }
+          + ["hero.blade", "hero.crossguard", "hero.grip", "hero.shield"])
+      try check(
+        actualModels.count == 21 && actualModels.count == expectedNames.count
+          && Set(actualModels.map(\.name)) == expectedNames,
+        "visible model coverage")
       let ground = body.position(relativeTo: stage.root)
       let e = assembly.equipment
       let weapon = try entity("hero.weapon")
@@ -209,6 +261,13 @@
           let material = model.materials.first as? SimpleMaterial,
           let tint = assembly.palette[colour]
         else { throw Mismatch(reason: "missing model/material \(name)") }
+        var ancestor: Entity? = node
+        var opacity: Float = 1
+        while let current = ancestor {
+          opacity *= current.components[OpacityComponent.self]?.opacity ?? 1
+          ancestor = current.parent
+        }
+        try check(opacity.isFinite && abs(opacity - 1) < 0.00001, "ancestor opacity \(name)")
         try check(
           simd_distance(node.position(relativeTo: stage.root), ground + yaw.act(local.position))
             < 0.0003
@@ -217,18 +276,24 @@
                 node.orientation(relativeTo: stage.root).vector,
                 (yaw * local.rotation).vector)) > 0.99999
             && simd_distance(node.scale, SIMD3<Float>(repeating: 1)) < 0.00001
-            && simd_distance(model.mesh.bounds.extents, SIMD3(size)) < 0.00001,
+            && simd_distance(model.mesh.bounds.extents, SIMD3(size)) < 0.00001
+            && simd_length(model.mesh.bounds.center) < 0.00001,
           "transform/size \(name)")
         var r: CGFloat = 0
         var g: CGFloat = 0
         var b: CGFloat = 0
         var a: CGFloat = 0
+        let rasterDefaults = SimpleMaterial()
         try check(
           material.color.tint.getRed(&r, green: &g, blue: &b, alpha: &a)
             && simd_distance(SIMD3(Float(r), Float(g), Float(b)), SIMD3(tint)) < 0.00001
             && a == 1 && material.color.texture == nil
             && material.roughness == .float(assembly.roughness)
-            && material.metallic == .float(assembly.metallic), "material \(name)")
+            && material.metallic == .float(assembly.metallic)
+            && material.triangleFillMode == .fill
+            && material.faceCulling == rasterDefaults.faceCulling
+            && material.readsDepth == rasterDefaults.readsDepth
+            && material.writesDepth == rasterDefaults.writesDepth, "material \(name)")
       }
       for proxy in library.proxies {
         let local = MannequinJointPose(proxy.position + proxy.rotation)
