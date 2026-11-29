@@ -307,11 +307,11 @@ final class SpritePilot {
     #endif
     #if DEBUG
       let flat = fault == .flat
+      root.orientation = simd_quatf(
+        angle: (flat ? atlas.camera.yawDegrees * .pi / 180 : 0) - fighter.yaw, axis: [0, 1, 0])
     #else
-      let flat = false
+      root.orientation = simd_quatf(angle: -fighter.yaw, axis: [0, 1, 0])
     #endif
-    root.orientation = simd_quatf(
-      angle: (flat ? atlas.camera.yawDegrees * .pi / 180 : 0) - fighter.yaw, axis: [0, 1, 0])
     #if DEBUG
       colourCard.isEnabled = !flash && !missing
       whiteCard.isEnabled = flash && !missing
