@@ -7,7 +7,7 @@
   @MainActor
   final class PlaytestRunner {
     enum Route: Sendable {
-      case journey, defence, recovery, focus, sprint, lunge, shortcut, retreat
+      case journey, defence, recovery, focus, sprint, lunge, shortcut, retreat, pursuit, pressure
     }
     private nonisolated static let journey = Route.journey
     private nonisolated static let defence = Route.defence
@@ -17,6 +17,8 @@
     private nonisolated static let lunge = Route.lunge
     private nonisolated static let shortcut = Route.shortcut
     private nonisolated static let retreat = Route.retreat
+    private nonisolated static let pursuit = Route.pursuit
+    private nonisolated static let pressure = Route.pressure
     nonisolated static let scenarios: [(String, Route)] = [
       ("outdoor-journey", journey),
       ("outdoor-defence", defence),
@@ -26,6 +28,8 @@
       ("outdoor-lunge", lunge),
       ("outdoor-shortcut", shortcut),
       ("outdoor-retreat", retreat),
+      ("outdoor-pursuit", pursuit),
+      ("outdoor-pressure", pressure),
     ]
     nonisolated static var scenarioNames: [String] { scenarios.map(\.0) }
 
@@ -93,6 +97,9 @@
       let maximumLeftGripGap: Float
       let heroEnabledFrames: Int
       let naturalGripGatePassed: Bool
+      let maximumActiveEnemies: Int
+      let attackingEnemyIDs: [Int]
+      let cellarPursuerIDs: [Int]
     }
 
     let name: String
@@ -113,11 +120,13 @@
     private var retreating = false
     private var seenThreats: Set<String> = []
     private var seenWarnings: Set<String> = []
-    private var previousEnemyAction: DuelAction?
-    private var previousEncounter: Int?
+    private var previousEnemyActions: [Int: DuelAction] = [:]
+    private var warnedEnemies: Set<Int> = []
+    private var maximumActiveEnemies = 0
+    private var attackingEnemyIDs: Set<Int> = []
+    private var cellarPursuerIDs: Set<Int> = []
     private var windupsObserved = 0
     private var windupsWarned = 0
-    private var currentWindupWarned = false
     private var folder: URL?
     private var orientation = "unknown"
     private var levelsVisited: Set<Int> = []
@@ -154,7 +163,9 @@
       case .sprint: 5
       case .lunge: 4
       case .shortcut: 8
-      case .retreat: 5
+      case .retreat: 4
+      case .pursuit: 4
+      case .pressure: 4
       }
     }
 
@@ -174,6 +185,10 @@
                 to: folder.appendingPathComponent("trace.csv"), atomically: true, encoding: .utf8)
             try "".write(
               to: folder.appendingPathComponent("marks.log"), atomically: true, encoding: .utf8)
+            try "seconds,id,x,z,elevation,level,stair,health,action,phase,elapsed,visible,warning\n"
+              .write(
+                to: folder.appendingPathComponent("opponents.csv"), atomically: true,
+                encoding: .utf8)
           } catch {
             failures.append("Could not prepare playtest evidence: \(error.localizedDescription)")
           }
@@ -184,7 +199,9 @@
     func input(world: GameWorld) -> InputRules.Raw {
       guard !isFinished else { return .init() }
       if frames < 3 { return .init() }
-      if world.run.outcome == .lost && !(route == .shortcut && stage == 4) {
+      if world.run.outcome == .lost
+        && !(route == .shortcut && stage == 4) && !(route == .pressure && stage == 4)
+      {
         fail("The route lost its only attempt", world: world)
         return .init()
       }
@@ -197,6 +214,8 @@
       case .lunge: return lungeInput(world)
       case .shortcut: return shortcutInput(world)
       case .retreat: return retreatInput(world)
+      case .pursuit: return pursuitInput(world)
+      case .pressure: return pressureInput(world)
       }
     }
 
@@ -204,109 +223,168 @@
       Movement.stick(towards: direction, cameraOffset: WorldCamera.offset)
     }
 
-    /// Draw a real committed thrust through the entrance, then retreat around its solid wall.
+    /// Retreat changes distance and risk, never the guard's identity or alert state.
     private func retreatInput(_ world: GameWorld) -> InputRules.Raw {
-      let enemy = world.run.enemy
       switch stage {
       case 0:
-        if let input = walk(world, through: [[5, 0.75], [1.5, 0.75]]) {
-          return input
-        }
-        guard world.run.activeEncounter == 0 else {
-          fail("The doorway route did not activate the workshop guard", world: world)
-          return .init()
-        }
+        if let input = enterFirstRoom(world) { return input }
         completed = 1
-        mark("live guard lured to east entrance")
+        mark("workshop guard alerted")
         advance()
       case 1:
-        if !world.run.isFocused {
-          return .init(controllerFocus: frames.isMultiple(of: 2), keyboardGuard: true)
-        }
-        if var input = walk(world, through: [[2.7, 0.75]]) {
-          input.keyboardGuard = true
-          return input
-        }
-        advance()
-      case 2:
-        if let enemy, enemy.action?.kind == .thrust, enemy.action?.phase == .windup {
-          lungeOrigin = enemy.position
-          mark("committed thrust drawn through doorway")
-          advance()
-        } else if stageSeconds > 12 {
-          fail("The entrance guard did not commit a thrust", world: world)
-        } else {
-          return .init(
-            controllerFocus: !world.run.isFocused && frames.isMultiple(of: 2),
-            keyboardGuard: true)
-        }
-      case 3:
-        if let input = walk(world, through: [[4.2, -1.2]]) { return input }
-        advance()
-      case 4:
-        if enemy?.action?.kind == .thrust, enemy?.action?.phase == .recovery {
-          advance()
-        } else if stageSeconds > 4 {
-          fail("The committed doorway thrust never reached recovery", world: world)
-        }
-      case 5:
-        if let input = walk(world, through: [[3, -3.4]]) { return input }
-        advance()
-      case 6:
-        if let enemy, enemy.position.y < -0.9 {
-          guard enemy.position.x > 2.3 + DuelArena.radius,
-            simd_distance(enemy.position, lungeOrigin) > 1
-          else {
-            fail("The guard never actually travelled outside the wall", world: world)
-            return .init()
-          }
-          completed = 2
-          mark("guard outside and south of entrance")
-          advance()
-        } else if stageSeconds > 12 {
-          fail("The guard did not follow around the exterior corner", world: world)
-        } else {
-          return .init(
-            controllerFocus: !world.run.isFocused && frames.isMultiple(of: 2),
-            keyboardGuard: true)
-        }
-      case 7:
-        if var input = walk(world, through: [[8, -3]]) {
+        if var input = walk(world, through: [[3.2, 1.2], [5, 1.2], [5, -4]]) {
           input.keyboardSprint = true
           return input
         }
-        lungeHealth = world.run.hero.health
-        completed = 3
-        mark("hero retreats beyond local leash")
+        completed = 2
+        mark("hero rounds the exterior wall")
         advance()
-      case 8:
-        if world.run.activeEncounter == nil {
-          guard world.run.clearedEncounters.isEmpty, world.simulation.hitsLanded == 0,
-            simd_distance(world.simulation.enemy.position, DungeonLayout.encounters[0].home) < 0.15,
-            world.run.hero.health <= lungeHealth, !world.run.healingUsed
+      case 2:
+        if let enemy = world.run.enemy, enemy.position.x > 2.3 + DuelArena.radius,
+          enemy.position.y < -0.6
+        {
+          guard world.run.activeEncounter == 0 && world.run.clearedEncounters.isEmpty,
+            enemy.health == DuelSimulation.enemyMaxHealth, !world.run.healingUsed
           else {
-            fail(
-              "Retreat cleared the guard, healed the hero or skipped its real return", world: world)
+            fail("Exterior pursuit reset or cleared a living guard", world: world)
             return .init()
           }
-          lungeHealth = world.run.hero.health
-          completed = 4
-          mark("guard returns through doorway and disengages")
+          completed = 3
+          mark("same guard pursues through door and around wall")
           advance()
-        } else if stageSeconds > 20 {
-          fail("The leashed guard remained stuck outside the wall", world: world)
+        } else if stageSeconds > 15 {
+          fail("The alerted guard could not follow the exterior route", world: world)
         }
       default:
-        if let input = walk(world, through: [[3.2, -3], [3.2, 1.2], [0, 1.2]]) { return input }
-        guard world.run.activeEncounter == 0,
-          world.run.enemy?.health == DuelSimulation.enemyMaxHealth,
-          world.run.hero.health == lungeHealth, world.run.clearedEncounters.isEmpty
-        else {
-          fail("Re-entry did not create a fresh guard while preserving hero health", world: world)
+        if seenWarnings.count == 2 {
+          completed = 4
+          mark("persistent outside pursuer retains both attacks")
+          finish(world)
+        } else if stageSeconds > 16 {
+          fail("The outside guard did not retain both attacks", world: world)
+        }
+      }
+      return .init(
+        controllerFocus: !world.run.isFocused && frames.isMultiple(of: 2), keyboardGuard: true)
+    }
+
+    private func pursuitInput(_ world: GameWorld) -> InputRules.Raw {
+      switch stage {
+      case 0:
+        if let input = enterFirstRoom(world) { return input }
+        completed = 1
+        mark("live guard before open stair escape")
+        advance()
+      case 1:
+        if var input = walk(world, through: [[0.8, 0.1], [0.8, -4.5], [-3, -4.5], [-3, -1.5]]) {
+          input.keyboardSprint = true
+          return input
+        }
+        guard world.run.currentLevel == .upper, !world.run.isOnStairs else {
+          fail("A live guard prevented the hero climbing upstairs", world: world)
           return .init()
         }
-        completed = 5
-        mark("re-entry starts fresh guard without healing hero")
+        completed = 2
+        mark("hero escapes upstairs without clearing the guard")
+        advance()
+      case 2:
+        if let enemy = world.run.enemies.first, enemy.fighter.location.level == .upper,
+          enemy.fighter.location.stair == nil
+        {
+          completed = 3
+          mark("same guard walks upstairs and continues pursuit")
+          advance()
+        } else if stageSeconds > 18 {
+          fail("The guard never actually climbed upstairs", world: world)
+        }
+      case 3:
+        if var input = walk(
+          world, through: [[-4.8, 1.2], [-4.8, -4.5], [0.8, -4.5], [0.8, 0.1], [-3, 1.2]])
+        {
+          input.keyboardSprint = true
+          return input
+        }
+        advance()
+      default:
+        if let enemy = world.run.enemies.first, enemy.fighter.location.level == .ground,
+          enemy.fighter.location.stair == nil, seenWarnings.count == 2
+        {
+          guard enemy.id == 0 && world.run.clearedEncounters.isEmpty && world.run.hero.health > 0
+          else {
+            fail("Stair pursuit lost a living actor or awarded a clear", world: world)
+            return .init()
+          }
+          completed = 4
+          mark("both actors return downstairs with the encounter intact")
+          finish(world)
+        } else if stageSeconds > 20 {
+          fail("The guard did not follow back downstairs", world: world)
+        }
+      }
+      return .init(
+        controllerFocus: !world.run.isFocused && frames.isMultiple(of: 2), keyboardGuard: true)
+    }
+
+    private func pressureInput(_ world: GameWorld) -> InputRules.Raw {
+      switch stage {
+      case 0:
+        if let input = enterFirstRoom(world) { return input }
+        completed = 1
+        advance()
+      case 1:
+        if var input = walk(
+          world, through: [[-4, 1.2], [-4, -1.8], [-10.1, -1.8], [-11.5, -1.8]])
+        {
+          input.keyboardSprint = true
+          return input
+        }
+        guard Set(world.run.enemies.map(\.id)) == [0, 1] else {
+          fail("Entering another room replaced the first alerted guard", world: world)
+          return .init()
+        }
+        completed = 2
+        mark("both room guards pursue together")
+        advance()
+      case 2:
+        if var input = walk(world, through: [[-12.5, 0.4], [-15, 0.4], [-15, -5.5], [-12, -4]]) {
+          input.keyboardSprint = true
+          return input
+        }
+        guard world.run.currentLevel == .cellar, !world.run.isOnStairs else {
+          fail("Multiple guards prevented the cellar escape", world: world)
+          return .init()
+        }
+        completed = 3
+        mark("hero reaches cellar with both guards still alerted")
+        advance()
+      case 3:
+        if cellarPursuerIDs == [0, 1], attackingEnemyIDs == [0, 1] {
+          mark("both guards descend and independently attack")
+          advance()
+        } else if stageSeconds > 25 {
+          fail("Both guards did not reach and threaten the cellar", world: world)
+        }
+        return .init(
+          controllerFocus: !world.run.isFocused && frames.isMultiple(of: 2), keyboardGuard: true)
+      case 4:
+        if world.run.outcome == .lost {
+          mark("careless stand against multiple enemies causes real defeat")
+          advance()
+          return .init(keyboardAction: true)
+        } else if stageSeconds > 15 {
+          fail("Overlapping enemies did not punish standing still", world: world)
+        }
+      default:
+        guard stageSeconds > 0.15 else { return .init() }
+        guard world.retries == 1, world.run.enemies.isEmpty,
+          world.run.clearedEncounters.isEmpty, world.run.hero.health == 100,
+          !world.run.suppliesRecovered, !world.run.healingUsed
+        else {
+          fail("Retry did not reset every pursuer and per-life find", world: world)
+          return .init()
+        }
+        completed = 4
+        mark("Retry resets both independent pursuers")
         finish(world)
       }
       return .init()
@@ -919,36 +997,44 @@
         }
         previousHeroPoseRevision = heroPresentation.basePoseRevision
       }
-      for presentation in [heroPresentation, enemyPresentation] where presentation.enabled {
+      for presentation in [heroPresentation] + world.enemyPresentations.map(\.presentation)
+      where presentation.enabled {
         maximumRightGripGap = max(maximumRightGripGap, presentation.rightGripGap)
         maximumLeftGripGap = max(maximumLeftGripGap, presentation.leftGripGap)
       }
-      let action = world.run.enemy?.action
-      let warningVisible =
-        world.root.findEntity(named: "duel.attack-warning")?.isEnabled == true
-        && world.warningTriangleCount > 0
-      if let action, action.phase == .windup {
-        if previousEncounter != world.run.activeEncounter
-          || previousEnemyAction?.kind != action.kind
-          || action.elapsed < (previousEnemyAction?.elapsed ?? .infinity)
-        {
-          windupsObserved += 1
-          currentWindupWarned = false
-        }
-        let kind = action.kind == .thrust ? "thrust" : "sweep"
-        if !world.isPaused, !world.controls.needsNeutralInput, warningVisible {
-          if !currentWindupWarned {
-            windupsWarned += 1
-            currentWindupWarned = true
-          }
-          if seenWarnings.insert(kind).inserted { mark("\(kind) warning visible") }
-        }
-        if action.phaseProgress > 0.2, seenThreats.insert("\(kind) wind-up").inserted {
-          mark("\(kind) wind-up")
+      maximumActiveEnemies = max(maximumActiveEnemies, world.run.enemies.count)
+      attackingEnemyIDs.formUnion(world.simulation.opponentAttackCounts.keys)
+      for opponent in world.run.enemies {
+        if opponent.fighter.location.level == .cellar && opponent.fighter.location.stair == nil {
+          cellarPursuerIDs.insert(opponent.id)
         }
       }
-      previousEnemyAction = action
-      previousEncounter = world.run.activeEncounter
+      let visibleIDs = Set(world.enemyPresentations.filter { $0.presentation.enabled }.map(\.id))
+      previousEnemyActions = previousEnemyActions.filter { visibleIDs.contains($0.key) }
+      warnedEnemies.formIntersection(visibleIDs)
+      for opponent in world.run.enemies where visibleIDs.contains(opponent.id) {
+        let id = opponent.id
+        if let action = opponent.fighter.action, action.phase == .windup {
+          let previous = previousEnemyActions[id]
+          if previous?.phase != .windup || previous?.kind != action.kind
+            || action.elapsed < (previous?.elapsed ?? .infinity)
+          {
+            windupsObserved += 1
+            warnedEnemies.remove(id)
+          }
+          let kind = action.kind == .thrust ? "thrust" : "sweep"
+          if !world.isPaused, !world.controls.needsNeutralInput, world.warningIDs.contains(id) {
+            if warnedEnemies.insert(id).inserted { windupsWarned += 1 }
+            if seenWarnings.insert(kind).inserted { mark("\(kind) warning visible") }
+          }
+          if action.phaseProgress > 0.2, seenThreats.insert("\(kind) wind-up").inserted {
+            mark("\(kind) wind-up")
+          }
+        }
+        previousEnemyActions[id] = opponent.fighter.action
+      }
+      let action = world.run.enemy?.action
+      let warningVisible = world.run.activeEncounter.map { world.warningIDs.contains($0) } ?? false
       if let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene {
         orientation =
           switch scene.effectiveGeometry.interfaceOrientation {
@@ -958,6 +1044,18 @@
           }
       }
       if let folder {
+        for opponent in world.run.enemies {
+          let fighter = opponent.fighter
+          let action = fighter.action
+          append(
+            "\(seconds),\(opponent.id),\(fighter.position.x),\(fighter.position.y),"
+              + "\(fighter.location.elevation(at: fighter.position)),\(fighter.location.level.rawValue),"
+              + "\(fighter.location.stair ?? -1),\(fighter.health),"
+              + "\(action.map { String(describing: $0.kind) } ?? "none"),"
+              + "\(action.map { String(describing: $0.phase) } ?? "none"),\(action?.elapsed ?? 0),"
+              + "\(visibleIDs.contains(opponent.id)),\(world.warningIDs.contains(opponent.id))\n",
+            to: folder.appendingPathComponent("opponents.csv"))
+        }
         let hero = world.run.hero
         let enemy = world.simulation.enemy
         let kind = action.map { String(describing: $0.kind) } ?? "none"
@@ -1032,7 +1130,9 @@
         heldBasePoseFrames: heldBasePoseFrames, changedBasePoseFrames: changedBasePoseFrames,
         maximumRightGripGap: maximumRightGripGap, maximumLeftGripGap: maximumLeftGripGap,
         heroEnabledFrames: heroEnabledFrames,
-        naturalGripGatePassed: maximumRightGripGap <= 0.001 && maximumLeftGripGap <= 0.001)
+        naturalGripGatePassed: maximumRightGripGap <= 0.001 && maximumLeftGripGap <= 0.001,
+        maximumActiveEnemies: maximumActiveEnemies, attackingEnemyIDs: attackingEnemyIDs.sorted(),
+        cellarPursuerIDs: cellarPursuerIDs.sorted())
       if let folder, let summary {
         do {
           try JSONEncoder().encode(summary).write(

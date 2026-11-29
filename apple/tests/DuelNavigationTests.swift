@@ -1,0 +1,220 @@
+import Testing
+import simd
+
+@testable import Lauder
+
+struct DuelNavigationTests {
+  @Test(arguments: DungeonLayout.stairs)
+  func rampsAreContinuouslyTraversableInBothDirections(stair: DungeonLayout.Stair) {
+    let space = DuelSpace.house(shortcutOpen: false)
+    var location = DuelLocation(level: stair.from)
+    var position = stair.start - stair.direction * 0.6
+    for forward in [true, false] {
+      let destination = forward ? stair.to : stair.from
+      let direction = forward ? stair.direction : -stair.direction
+      var previous = location.elevation(at: position)
+      var entered = false
+      for _ in 0..<900 {
+        position = space.move(from: position, location: &location, delta: direction * 2.8 / 120)
+        entered = entered || location.stair != nil
+        let height = location.elevation(at: position)
+        #expect(abs(height - previous) < 0.03)
+        previous = height
+        if location.level == destination && location.stair == nil { break }
+      }
+      #expect(entered && location.level == destination && location.stair == nil)
+      #expect(location.elevation(at: position) == DungeonLayout.level(destination).elevation)
+    }
+  }
+
+  @Test func aRampCanStopReverseAndRejectSidewaysFalls() {
+    let space = DuelSpace.house(shortcutOpen: false)
+    var location = DuelLocation(stair: 0)
+    var point = SIMD2<Float>(0.8, -2)
+    let height = location.elevation(at: point)
+    #expect(space.move(from: point, location: &location, delta: .zero) == point)
+    point = space.move(from: point, location: &location, delta: [0.1, 0])
+    #expect(point == SIMD2<Float>(0.8, -2) && location.elevation(at: point) == height)
+    for _ in 0..<400 {
+      point = space.move(from: point, location: &location, delta: [0, 2.8 / 120])
+      if location.stair == nil { break }
+    }
+    #expect(location.level == .ground && location.stair == nil)
+  }
+
+  @Test(arguments: [false, true])
+  func navigationUsesRealDoorwaysAndBothRampsWithoutTeleporting(shortcutOpen: Bool) throws {
+    let space = DuelSpace.house(shortcutOpen: shortcutOpen)
+    var actor = fighter([2.8, -3])
+    for goal in [fighter([-3.5, -1.5], level: .upper), fighter([-12.5, -4], level: .cellar)] {
+      for _ in 0..<12000 {
+        if actor.location.stair == nil && actor.location.level == goal.location.level,
+          simd_distance(actor.position, goal.position) < 0.05
+        {
+          break
+        }
+        let target = try #require(space.waypoint(from: actor, to: goal))
+        let difference = target - actor.position
+        let before = actor.position
+        let oldHeight = actor.location.elevation(at: before)
+        actor.position = space.move(
+          from: before, location: &actor.location,
+          delta: simd_normalize(difference) * 1.6 / 120)
+        #expect(simd_distance(before, actor.position) < 0.014)
+        #expect(abs(oldHeight - actor.location.elevation(at: actor.position)) < 0.02)
+      }
+      #expect(actor.location.stair == nil && actor.location.level == goal.location.level)
+      #expect(simd_distance(actor.position, goal.position) < 0.05)
+    }
+  }
+
+  @Test(arguments: [Float(-1), Float(1)])
+  func diagonalEntriesCanReachBothFloorsAndReturn(side: Float) {
+    let space = DuelSpace.house(shortcutOpen: false)
+    for stair in DungeonLayout.stairs {
+      var location = DuelLocation(level: stair.from)
+      var point = stair.start - stair.direction * 0.55 - SIMD2(side * 0.2, 0)
+      for forward in [true, false] {
+        let destination = forward ? stair.to : stair.from
+        let direction = simd_normalize((forward ? stair.direction : -stair.direction) + [side, 0])
+        for _ in 0..<1200 {
+          point = space.move(from: point, location: &location, delta: direction * 2.8 / 120)
+          if location.level == destination && location.stair == nil { break }
+        }
+        #expect(location.level == destination && location.stair == nil)
+      }
+    }
+  }
+
+  @Test func aClosedRearDoorRequiresADetourAndInvalidUpperTargetsStayUnreachable() throws {
+    let outside = fighter([-20, -3])
+    let inside = fighter([-17, -3])
+    let open = DuelSpace.house(shortcutOpen: true)
+    let closed = DuelSpace.house(shortcutOpen: false)
+    #expect(open.waypoint(from: outside, to: inside) == inside.position)
+    let detour = try #require(closed.waypoint(from: outside, to: inside))
+    #expect(detour != inside.position)
+    #expect(closed.collision(at: outside.location).canTraverse(from: outside.position, to: detour))
+    #expect(closed.waypoint(from: outside, to: fighter([4, -2], level: .upper)) == nil)
+  }
+
+  @Test func stackedFloorsAndSolidWallsCannotCreateContact() {
+    let space = DuelSpace.house(shortcutOpen: false)
+    let ground = fighter([-3, -2])
+    #expect(!space.canContact(from: ground, to: fighter([-3, -2], level: .upper)))
+    #expect(!space.canContact(from: fighter([1.4, -3]), to: fighter([2.8, -3])))
+    #expect(space.canContact(from: fighter([1.4, 0.75]), to: fighter([2.8, 0.75])))
+    var ramp = fighter([0.8, -0.7])
+    ramp.location.stair = 0
+    #expect(space.canContact(from: ramp, to: fighter([0.8, 0.1])))
+  }
+
+  @Test(arguments: DungeonLayout.stairs)
+  func warningPatchesKeepRampsAndFullEndpointFloorsAtTheirRealHeights(stair: DungeonLayout.Stair) {
+    let space = DuelSpace.house(shortcutOpen: false)
+    let rampLocation = DuelLocation(level: stair.from, stair: stair.id)
+    let surface = space.warningSurface(at: rampLocation)
+    let middle = (stair.start + stair.end) / 2
+    #expect(
+      surface.patches.contains {
+        $0.location == rampLocation && $0.bounds.contains(middle)
+          && $0.elevation(at: middle) == stair.elevation(at: middle)
+      })
+    for (point, level) in [
+      (stair.start - stair.direction * 1.6, stair.from),
+      (stair.end + stair.direction * 0.4, stair.to),
+    ] {
+      #expect(
+        surface.patches.contains {
+          $0.location == DuelLocation(level: level) && $0.bounds.contains(point)
+            && $0.elevation(at: point) == DungeonLayout.level(level).elevation
+        })
+    }
+    // A flat endpoint is not assigned the ramp's clamped Z-based height off to the side.
+    let flat = stair.id == 0 ? SIMD2<Float>(-3, -2) : SIMD2<Float>(-12.5, -4)
+    #expect(
+      surface.patches.contains {
+        $0.location == DuelLocation(level: stair.to) && $0.bounds.contains(flat)
+          && $0.elevation(at: flat) == DungeonLayout.level(stair.to).elevation
+      })
+    #expect(
+      !surface.patches.contains {
+        $0.location.stair == nil && $0.bounds.contains(middle)
+      })
+  }
+
+  @Test(arguments: DungeonLayout.stairs)
+  func warningsCoverFloorRampContactsInBothDirections(stair: DungeonLayout.Stair) throws {
+    let space = DuelSpace.house(shortcutOpen: false)
+    for (endpoint, outward, level, inward) in [
+      (stair.start, -stair.direction, stair.from, stair.direction),
+      (stair.end, stair.direction, stair.to, -stair.direction),
+    ] {
+      let floor = fighter(endpoint + outward * 0.6, level: level)
+      var ramp = fighter(endpoint + inward * 0.6, level: level)
+      ramp.location.stair = stair.id
+      for (actor, target) in [(floor, ramp), (ramp, floor)] {
+        try expectVisibleContact(space: space, actor: actor, target: target)
+      }
+      // The old 0.8m strip/end cap must not hide real contact farther onto a landing.
+      let fartherFloor = fighter(endpoint + outward * 1.6, level: level)
+      // The upper landing ends at its real outer wall before this farther point.
+      if level != .upper {
+        try expectVisibleContact(space: space, actor: ramp, target: fartherFloor)
+      }
+    }
+  }
+
+  @Test func floorWarningsIncludeTheReportedUpperRampContactAndLungeHeightRange() throws {
+    let space = DuelSpace.house(shortcutOpen: false)
+    let floor = fighter([0.8, 0.1])
+    var ramp = fighter([0.8, -1.1])
+    ramp.location.stair = 0
+    #expect(abs(ramp.location.elevation(at: ramp.position) - 0.514286) < 0.00001)
+    try expectVisibleContact(space: space, actor: floor, target: ramp)
+    try expectVisibleContact(space: space, actor: ramp, target: floor)
+    // A floor-origin thrust can climb higher before its active contact is sampled.
+    var endLocation = floor.location
+    let end = space.move(
+      from: floor.position, location: &endLocation, delta: [0, -2], sliding: false)
+    #expect(endLocation.stair == 0 && endLocation.elevation(at: end) > 0.8)
+    let surface = space.warningSurface(at: floor.location)
+    #expect(
+      surface.patches.contains {
+        $0.location.stair == 0 && $0.bounds.contains(end)
+          && $0.elevation(at: end) == endLocation.elevation(at: end)
+      })
+    // Equal-height actors on either side of an actual hole cannot hit through it.
+    #expect(!space.canContact(from: fighter([-1, -2]), to: fighter([1.3, -2])))
+  }
+
+  private func expectVisibleContact(space: DuelSpace, actor: DuelFighter, target: DuelFighter)
+    throws
+  {
+    #expect(space.canContact(from: actor, to: target))
+    let surface = space.warningSurface(at: actor.location)
+    let patch = try #require(
+      surface.patches.first {
+        $0.location.stair == target.location.stair
+          && ($0.location.stair != nil || $0.location.level == target.location.level)
+          && $0.bounds.contains(target.position)
+      })
+    #expect(patch.elevation(at: target.position) == target.location.elevation(at: target.position))
+    let triangle = AttackWarningGeometry.Triangle(
+      a: target.position + [-0.005, -0.005], b: target.position + [0.005, -0.005],
+      c: target.position + [0, 0.005])
+    #expect(triangle.vertices.allSatisfy { patch.bounds.contains($0) })
+    #expect(
+      AttackWarningGeometry.isReachable(
+        triangle, from: actor.position, floors: surface.floors, obstacles: patch.obstacles,
+        radius: DuelArena.radius))
+  }
+
+  private func fighter(_ position: SIMD2<Float>, level: DungeonLayout.Level = .ground)
+    -> DuelFighter
+  {
+    var result = DuelFighter(position: position, yaw: 0, health: 100)
+    result.location = DuelLocation(level: level)
+    return result
+  }
+}

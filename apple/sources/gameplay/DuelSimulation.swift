@@ -108,6 +108,7 @@ struct DuelAction: Equatable, Sendable {
 
 struct DuelFighter: Equatable, Sendable {
   var position: SIMD2<Float>
+  var location = DuelLocation()
   var yaw: Float
   var health: Float
   var stamina: Float = DuelSimulation.maxStamina
@@ -115,6 +116,11 @@ struct DuelFighter: Equatable, Sendable {
   var action: DuelAction?
   var hitFlash: Float = 0
   var stagger: Float = 0
+}
+
+struct DuelOpponent: Equatable, Sendable {
+  let id: Int
+  let fighter: DuelFighter
 }
 
 /// Flat navigation intentionally keeps real 3D presentation separate from terrain complexity.
@@ -160,7 +166,7 @@ struct SentryReturnPath: Sendable {
   }
 }
 
-/// Rules and spatial authority for one duel. No scene objects, device input or feedback playback.
+/// One hero clock and persistent opponents. No scene objects, device input or feedback playback.
 struct DuelSimulation: Sendable {
   static let fixedStep: Float = 1 / 120
   static let heroMaxHealth: Float = 100
@@ -179,37 +185,98 @@ struct DuelSimulation: Sendable {
     var remaining: Float
   }
 
+  private struct Opponent: Sendable {
+    let id: Int
+    var fighter: DuelFighter
+    let home: SIMD2<Float>
+    let leash: Float
+    var enabled = true
+    var cooldown: Float = 1.1
+    var nextAttack: DuelAction.Kind
+    var approachSide: Float = 0
+    var approachTime: Float = 0
+    var returnPath: SentryReturnPath
+    var returning = false
+  }
+
   private(set) var hero: DuelFighter
-  private(set) var enemy: DuelFighter
+  private var enemies: [Opponent] = []
+  private let initialEnemy: DuelFighter
+  private var space: DuelSpace
   private(set) var outcome: DuelOutcome = .fighting
   private(set) var isFocused = false
+  private var focusedID: Int?
+  private var actionTargetID: Int?
+  private var heroHitTargets: Set<Int> = []
   private(set) var elapsed: Float = 0
   private(set) var hitsLanded = 0
   private(set) var hitsTaken = 0
   private(set) var blocks = 0
   private(set) var evasions = 0
   private(set) var guardBreaks = 0
+  private(set) var opponentAttackCounts: [Int: Int] = [:]
   private var events: [DuelEvent] = []
   private var buffered: BufferedAction?
   private var staminaDelay: Float = 0
   private var sprintNeedsRelease = false
   private(set) var isSprinting = false
-  private var enemyCooldown: Float = 1.1
-  private var nextEnemyAttack: DuelAction.Kind = .sweep
-  private var enemyApproachSide: Float = 0
-  private var enemyApproachTime: Float = 0
-  private var collision: PartyMotion
-  private var enemyHome: SIMD2<Float>
-  private var enemyLeash: Float
-  private var enemyReturnPath: SentryReturnPath
-  private var enemyReturning = false
   private let endsOnEnemyDefeat: Bool
-  private(set) var enemyEnabled: Bool
 
-  var canFocusEnemy: Bool {
-    enemyEnabled && enemy.health > 0 && outcome == .fighting
-      && simd_distance(hero.position, enemyHome) <= enemyLeash
-      && hasClearPath(to: enemy.position)
+  var opponents: [DuelOpponent] {
+    enemies.filter { $0.enabled && $0.fighter.health > 0 }
+      .map { DuelOpponent(id: $0.id, fighter: $0.fighter) }
+  }
+  var defeatedOpponentIDs: Set<Int> {
+    Set(enemies.filter { $0.fighter.health == 0 }.map(\.id))
+  }
+  var primaryOpponentID: Int? {
+    guard let index = primaryIndex, enemies[index].enabled, enemies[index].fighter.health > 0 else {
+      return nil
+    }
+    return enemies[index].id
+  }
+  var enemy: DuelFighter {
+    primaryIndex.map { enemies[$0].fighter } ?? enemies.first?.fighter ?? initialEnemy
+  }
+  var enemyEnabled: Bool { enemies.contains { $0.enabled && $0.fighter.health > 0 } }
+  var canFocusEnemy: Bool { nearestFocusIndex != nil }
+
+  private var isHouse: Bool {
+    if case .house = space { return true }
+    return false
+  }
+  private var collision: PartyMotion { space.collision(at: hero.location) }
+  private var primaryIndex: Int? {
+    if isFocused, let id = focusedID,
+      let index = enemies.firstIndex(where: { $0.id == id && $0.enabled && $0.fighter.health > 0 })
+    {
+      return index
+    }
+    if hero.action != nil, let id = actionTargetID,
+      let index = enemies.firstIndex(where: { $0.id == id && $0.enabled && $0.fighter.health > 0 })
+    {
+      return index
+    }
+    return nearestFocusIndex
+      ?? enemies.indices.filter {
+        enemies[$0].enabled && enemies[$0].fighter.health > 0
+      }.min { distance(to: enemies[$0].fighter) < distance(to: enemies[$1].fighter) }
+  }
+  private var nearestFocusIndex: Int? {
+    enemies.indices.filter { focusEligible(enemies[$0]) }.min {
+      distance(to: enemies[$0].fighter) < distance(to: enemies[$1].fighter)
+    }
+  }
+  private func distance(to fighter: DuelFighter) -> Float {
+    let height =
+      fighter.location.elevation(at: fighter.position)
+      - hero.location.elevation(at: hero.position)
+    return simd_length_squared(fighter.position - hero.position) + height * height
+  }
+  private func focusEligible(_ opponent: Opponent) -> Bool {
+    opponent.enabled && opponent.fighter.health > 0 && outcome == .fighting
+      && (isHouse || simd_distance(hero.position, opponent.home) <= opponent.leash)
+      && space.canContact(from: hero, to: opponent.fighter)
   }
 
   func hasClearPath(to point: SIMD2<Float>) -> Bool {
@@ -220,54 +287,67 @@ struct DuelSimulation: Sendable {
     heroPosition: SIMD2<Float> = DuelArena.heroSpawn,
     enemyPosition: SIMD2<Float> = DuelArena.enemySpawn,
     heroYaw: Float = 0,
+    heroLocation: DuelLocation = .init(), enemyLocation: DuelLocation = .init(),
     obstacles: [PartyMotion.Box] = DuelArena.obstacles,
     enemyHome: SIMD2<Float> = DuelArena.enemySpawn,
     enemyLeash: Float = 5.5, enemyEnabled: Bool = true, endsOnEnemyDefeat: Bool = true
   ) {
-    hero = DuelFighter(position: heroPosition, yaw: heroYaw, health: Self.heroMaxHealth)
-    enemy = DuelFighter(position: enemyPosition, yaw: .pi, health: Self.enemyMaxHealth)
-    collision = PartyMotion(radius: DuelArena.radius, obstacles: obstacles)
-    self.enemyHome = enemyHome
-    self.enemyLeash = enemyLeash
-    enemyReturnPath = SentryReturnPath(home: enemyHome)
-    self.enemyEnabled = enemyEnabled
+    hero = DuelFighter(
+      position: heroPosition, location: heroLocation, yaw: heroYaw, health: Self.heroMaxHealth)
+    initialEnemy = DuelFighter(
+      position: enemyPosition, location: enemyLocation, yaw: .pi, health: Self.enemyMaxHealth)
+    space = .flat(obstacles)
     self.endsOnEnemyDefeat = endsOnEnemyDefeat
+    if enemyEnabled {
+      enemies = [
+        Opponent(
+          id: 0, fighter: initialEnemy, home: enemyHome, leash: enemyLeash,
+          nextAttack: .sweep, returnPath: SentryReturnPath(home: enemyHome))
+      ]
+    }
   }
 
   mutating func reset() { self = DuelSimulation() }
 
-  /// A room changes the opponent, never the hero, clock, counters or owed recovery.
+  /// Alerting another guard retains the one hero, every opponent and the existing clock.
   mutating func beginEncounter(
-    at home: SIMD2<Float>, leash: Float, firstAttack: DuelAction.Kind
+    at home: SIMD2<Float>, leash: Float, firstAttack: DuelAction.Kind,
+    id: Int = 0, level: DungeonLayout.Level = .ground
   ) {
-    guard outcome == .fighting, !enemyEnabled else { return }
-    enemy = DuelFighter(
-      position: home, yaw: Movement.yaw(towards: hero.position - home),
-      health: Self.enemyMaxHealth)
-    enemyHome = home
-    enemyLeash = leash
-    enemyReturnPath = SentryReturnPath(home: home)
-    enemyReturning = false
-    nextEnemyAttack = firstAttack
-    enemyCooldown = 1.1
-    enemyApproachSide = 0
-    enemyApproachTime = 0
-    enemyEnabled = true
-    isFocused = false
+    guard outcome == .fighting else { return }
+    if let existing = enemies.firstIndex(where: { $0.id == id }) {
+      guard !isHouse, !enemies[existing].enabled else { return }
+      enemies.remove(at: existing)
+    }
+    if !enemyEnabled {
+      isFocused = false
+      focusedID = nil
+    }
+    var fighter = DuelFighter(
+      position: home, yaw: Movement.yaw(towards: hero.position - home), health: Self.enemyMaxHealth)
+    fighter.location = DuelLocation(level: level)
+    enemies.append(
+      Opponent(
+        id: id, fighter: fighter, home: home, leash: leash, nextAttack: firstAttack,
+        returnPath: SentryReturnPath(home: home)))
+    enemies.sort { $0.id < $1.id }
   }
 
-  mutating func setObstacles(_ obstacles: [PartyMotion.Box]) {
-    collision = PartyMotion(radius: DuelArena.radius, obstacles: obstacles)
-  }
+  mutating func useHouse(shortcutOpen: Bool) { space = .house(shortcutOpen: shortcutOpen) }
+  mutating func setObstacles(_ obstacles: [PartyMotion.Box]) { space = .flat(obstacles) }
 
-  /// The route may release a leashed sentry only after it has returned home and recovered.
-  /// Re-engagement uses beginEncounter's fresh opponent while retaining the same hero/clock.
+  /// Only the flat control fixture resets a leashed opponent. House threats persist for life.
   mutating func endEncounter() {
-    guard outcome == .fighting, enemyEnabled, enemy.action == nil else { return }
-    enemyEnabled = false
-    enemyReturnPath = SentryReturnPath(home: enemyHome)
-    enemyReturning = false
+    guard !isHouse, outcome == .fighting, enemyEnabled,
+      enemies.allSatisfy({ !$0.enabled || $0.fighter.action == nil })
+    else { return }
+    for index in enemies.indices {
+      enemies[index].enabled = false
+      enemies[index].returnPath = SentryReturnPath(home: enemies[index].home)
+      enemies[index].returning = false
+    }
     isFocused = false
+    focusedID = nil
     buffered = nil
   }
 
@@ -317,13 +397,24 @@ struct DuelSimulation: Sendable {
 
   private mutating func tick(_ command: DuelCommand, dt: Float) {
     elapsed += dt
-    if isFocused, !canFocusEnemy { isFocused = false }
+    if isFocused, !enemies.contains(where: { $0.id == focusedID && focusEligible($0) }) {
+      isFocused = false
+      focusedID = nil
+    }
     if command.focusPressed {
-      if canFocusEnemy { isFocused.toggle() }
+      if isFocused {
+        isFocused = false
+        focusedID = nil
+      } else if let index = nearestFocusIndex {
+        isFocused = true
+        focusedID = enemies[index].id
+      }
       buffered = nil
     }
     hero.hitFlash = max(0, hero.hitFlash - dt)
-    enemy.hitFlash = max(0, enemy.hitFlash - dt)
+    for index in enemies.indices {
+      enemies[index].fighter.hitFlash = max(0, enemies[index].fighter.hitFlash - dt)
+    }
     hero.stagger = max(0, hero.stagger - dt)
     staminaDelay = max(0, staminaDelay - dt)
     if var pending = buffered {
@@ -335,7 +426,11 @@ struct DuelSimulation: Sendable {
     // Selecting a facing mode consumes simultaneous future combat, without cancelling an
     // existing committed swing or its owed recovery.
     if !command.focusPressed { chooseHeroAction(command) }
-    chooseEnemyAction(dt: dt)
+    for index in enemies.indices where enemies[index].enabled && enemies[index].fighter.health > 0 {
+      var opponent = enemies[index]
+      chooseEnemyAction(&opponent, dt: dt)
+      enemies[index] = opponent
+    }
     advanceActions(dt: dt)
     resolveContacts()
     finishActions()
@@ -361,8 +456,7 @@ struct DuelSimulation: Sendable {
       ? Self.movementSpeed * 0.4
       : canSprint ? Self.sprintSpeed : Self.movementSpeed
     let before = hero.position
-    hero.position = move(
-      hero.position, delta: direction * speed * dt, avoiding: enemyEnabled ? enemy.position : nil)
+    hero = moved(hero, delta: direction * speed * dt)
     if canSprint, simd_distance_squared(before, hero.position) > 0.00000001 {
       isSprinting = true
       hero.stamina = max(0, hero.stamina - Self.sprintStaminaPerSecond * dt)
@@ -420,98 +514,110 @@ struct DuelSimulation: Sendable {
     hero.stamina -= action.profile.stamina
     staminaDelay = 0.6
     hero.guarding = false
+    actionTargetID = primaryOpponentID
+    heroHitTargets.removeAll(keepingCapacity: true)
     hero.action = action
     if wanted.kind == .slash { hero.yaw = Movement.yaw(towards: acceptedDirection) }
   }
 
-  private mutating func chooseEnemyAction(dt: Float) {
-    guard enemyEnabled, enemy.action == nil else { return }
-    enemyCooldown = max(0, enemyCooldown - dt)
-    let offset = hero.position - enemy.position
+  private mutating func chooseEnemyAction(_ opponent: inout Opponent, dt: Float) {
+    guard opponent.enabled, opponent.fighter.action == nil else { return }
+    opponent.cooldown = max(0, opponent.cooldown - dt)
+    let offset = hero.position - opponent.fighter.position
     let distance = simd_length(offset)
-    guard distance > 0.0001 else { return }
-
-    // Retreating beyond the local engagement range makes room to recover; the enemy returns
-    // home instead of following forever or attacking an unseen opponent at arbitrary range.
-    if enemyReturning, simd_distance(enemy.position, enemyHome) < 0.1 { enemyReturning = false }
-    let leashed = enemyReturning || simd_distance(hero.position, enemyHome) > enemyLeash
-    let facing =
-      leashed
-      ? enemyReturnPath.target(from: enemy.position, collision: collision) - enemy.position : offset
-    if simd_length_squared(facing) > 0.001 {
-      enemy.yaw = Movement.turn(
-        from: enemy.yaw, towards: Movement.yaw(towards: facing), limit: 4 * dt)
+    let connected = space.canContact(from: opponent.fighter, to: hero)
+    if !isHouse, opponent.returning,
+      simd_distance(opponent.fighter.position, opponent.home) < 0.1
+    {
+      opponent.returning = false
     }
-    let attackDistance: Float = nextEnemyAttack == .sweep ? 1.9 : 2.45
+    let leashed =
+      !isHouse
+      && (opponent.returning || simd_distance(hero.position, opponent.home) > opponent.leash)
+    let goal: SIMD2<Float>
+    if leashed {
+      goal = opponent.returnPath.target(
+        from: opponent.fighter.position, collision: space.collision(at: opponent.fighter.location))
+    } else if isHouse {
+      goal = space.waypoint(from: opponent.fighter, to: hero) ?? opponent.fighter.position
+    } else {
+      goal = hero.position
+    }
+    let facing = goal - opponent.fighter.position
+    if simd_length_squared(facing) > 0.001 {
+      opponent.fighter.yaw = Movement.turn(
+        from: opponent.fighter.yaw, towards: Movement.yaw(towards: facing), limit: 4 * dt)
+    }
+    let attackDistance: Float = opponent.nextAttack == .sweep ? 1.9 : 2.45
     var wanted = facing
     var approachReady = false
-    if leashed || distance > attackDistance + 1 {
-      enemyApproachSide = 0
-      enemyApproachTime = 0
+    if leashed || !connected || distance > attackDistance + 1 {
+      opponent.approachSide = 0
+      opponent.approachTime = 0
     } else {
-      // One short lateral attempt makes the committed weapon readable. A latched side
-      // avoids orbiting or alternating goals; blocked sides and moving targets cannot
-      // postpone an otherwise valid attack forever.
-      enemyApproachTime += dt
-      let target = enemyLateralTarget(distance: attackDistance * 0.8)
-      let lateral = abs(simd_dot(enemy.position - hero.position, DuelArena.screenRight))
-      let separated = lateral >= attackDistance * 0.6 && lateral / distance >= 0.85
-      if !separated, enemyApproachTime < 1.25, let target {
-        wanted = target - enemy.position
+      // Each guard owns its short lateral attempt and committed attack independently.
+      opponent.approachTime += dt
+      let target = enemyLateralTarget(&opponent, distance: attackDistance * 0.8)
+      let lateral = abs(simd_dot(opponent.fighter.position - hero.position, DuelArena.screenRight))
+      let separated = lateral >= attackDistance * 0.6 && lateral / max(distance, 0.0001) >= 0.85
+      if !separated, opponent.approachTime < 1.25, let target {
+        wanted = target - opponent.fighter.position
       } else {
         approachReady = true
       }
     }
-    if !leashed, distance <= attackDistance, enemyCooldown == 0,
-      approachReady,
-      simd_dot(Movement.facing(yaw: enemy.yaw), offset / distance) > 0.94
+    if !leashed, connected, distance > 0.0001, distance <= attackDistance,
+      opponent.cooldown == 0, approachReady,
+      simd_dot(Movement.facing(yaw: opponent.fighter.yaw), offset / distance) > 0.94
     {
-      // Facing is committed here, before the visible preparation starts.
-      enemy.action = DuelAction(kind: nextEnemyAttack, direction: offset / distance)
-      enemy.yaw = Movement.yaw(towards: offset)
-      enemyApproachSide = 0
-      enemyApproachTime = 0
+      opponent.fighter.action = DuelAction(kind: opponent.nextAttack, direction: offset / distance)
+      opponent.fighter.yaw = Movement.yaw(towards: offset)
+      opponent.approachSide = 0
+      opponent.approachTime = 0
     } else if simd_length(wanted)
-      > (leashed ? 0.0001 : (!approachReady ? 0.1 : attackDistance * 0.9))
+      > (leashed || !connected ? 0.0001 : (!approachReady ? 0.1 : attackDistance * 0.9))
     {
       let speed: Float = leashed ? 1.2 : 1.6
       let delta = simd_normalize(wanted) * speed * dt
-      moveEnemy(delta: leashed && simd_length(delta) > simd_length(wanted) ? wanted : delta)
+      moveEnemy(
+        &opponent, delta: simd_length(delta) > simd_length(wanted) ? wanted : delta)
     }
   }
 
-  private mutating func enemyLateralTarget(distance: Float) -> SIMD2<Float>? {
+  private mutating func enemyLateralTarget(
+    _ opponent: inout Opponent, distance: Float
+  ) -> SIMD2<Float>? {
     let right = DuelArena.screenRight * distance
-    if enemyApproachSide == 0 {
-      let nearer: Float = simd_dot(enemy.position - hero.position, right) >= 0 ? 1 : -1
+    if opponent.approachSide == 0 {
+      let nearer: Float = simd_dot(opponent.fighter.position - hero.position, right) >= 0 ? 1 : -1
       for side in [nearer, -nearer] {
         let target = enemyLateralSlot(distance: distance, side: side)
-        if canApproach(target) {
-          enemyApproachSide = side
+        if canApproach(opponent, target) {
+          opponent.approachSide = side
           return target
         }
       }
       return nil
     }
-    let target = enemyLateralSlot(distance: distance, side: enemyApproachSide)
-    return canApproach(target) ? target : nil
+    let target = enemyLateralSlot(distance: distance, side: opponent.approachSide)
+    return canApproach(opponent, target) ? target : nil
   }
 
   private func enemyLateralSlot(distance: Float, side: Float) -> SIMD2<Float> {
     let delta = DuelArena.screenRight * distance * side
-    // A full-width slot may fall inside a room wall even when a shorter side position is
-    // clear. Use the same swept footprint as motion rather than rejecting both corner slots.
     return isFocused
       ? collision.resolve(start: hero.position, delta: delta) : hero.position + delta
   }
 
-  private func canApproach(_ target: SIMD2<Float>) -> Bool {
+  private func canApproach(_ opponent: Opponent, _ target: SIMD2<Float>) -> Bool {
     guard simd_distance(hero.position, target) > DuelArena.radius * 2 + PartyMotion.skin,
-      collision.canTraverse(from: enemy.position, to: target)
+      space.collision(at: opponent.fighter.location).canTraverse(
+        from: opponent.fighter.position, to: target)
     else { return false }
-    // A route clear of scenery may still cut through the hero's occupied footprint.
     return simd_distance(
-      move(enemy.position, delta: target - enemy.position, avoiding: hero.position), target) < 0.002
+      moved(opponent.fighter, delta: target - opponent.fighter.position, excluding: opponent.id)
+        .position,
+      target) < 0.002
   }
 
   private mutating func advanceActions(dt: Float) {
@@ -519,9 +625,7 @@ struct DuelSimulation: Sendable {
       if action.kind == .dodge {
         let travelEnd = action.profile.windup + action.profile.active
         let travel = max(0, min(action.elapsed + dt, travelEnd) - min(action.elapsed, travelEnd))
-        hero.position = move(
-          hero.position, delta: action.direction * (1.7 / travelEnd) * travel,
-          avoiding: enemyEnabled ? enemy.position : nil)
+        hero = moved(hero, delta: action.direction * (1.7 / travelEnd) * travel)
       }
       action.previousElapsed = action.elapsed
       action.elapsed += dt
@@ -532,40 +636,49 @@ struct DuelSimulation: Sendable {
       }
       hero.action = action
     }
-    if var action = enemy.action {
-      let travel =
-        action.lungeTravel(at: action.elapsed + dt) - action.lungeTravel(at: action.elapsed)
-      if travel > 0 {
-        moveEnemy(delta: action.direction * travel, sliding: false)
+    for index in enemies.indices where enemies[index].enabled {
+      var opponent = enemies[index]
+      if var action = opponent.fighter.action {
+        let travel =
+          action.lungeTravel(at: action.elapsed + dt) - action.lungeTravel(at: action.elapsed)
+        if travel > 0 { moveEnemy(&opponent, delta: action.direction * travel, sliding: false) }
+        action.previousElapsed = action.elapsed
+        action.elapsed += dt
+        if action.previousElapsed < action.profile.windup, action.elapsed >= action.profile.windup {
+          opponentAttackCounts[opponent.id, default: 0] += 1
+          emit(.swung(.enemy))
+        }
+        opponent.fighter.action = action
       }
-      action.previousElapsed = action.elapsed
-      action.elapsed += dt
-      if action.previousElapsed < action.profile.windup, action.elapsed >= action.profile.windup {
-        emit(.swung(.enemy))
-      }
-      enemy.action = action
+      enemies[index] = opponent
     }
   }
 
   private mutating func resolveContacts() {
-    // Both active contacts are sampled before defeat is applied, so a deliberate trade can
-    // land. If the hero dies in that trade, defeat takes precedence over a victory screen.
-    let heroContact = enemyEnabled && contact(from: hero, to: enemy)
-    let enemyContact = enemyEnabled && contact(from: enemy, to: hero)
-    if heroContact {
+    // Sample every contact before applying any defeat, so simultaneous trades remain real.
+    let living = enemies.indices.filter { enemies[$0].enabled && enemies[$0].fighter.health > 0 }
+    let heroContacts = living.filter {
+      !heroHitTargets.contains(enemies[$0].id)
+        && contact(from: hero, to: enemies[$0].fighter, ignorePreviousHit: true)
+    }
+    let enemyContacts = living.filter { contact(from: enemies[$0].fighter, to: hero) }
+      .map { (index: $0, fighter: enemies[$0].fighter) }
+    for index in heroContacts {
+      heroHitTargets.insert(enemies[index].id)
       hero.action?.contacted = true
-      enemy.health = max(0, enemy.health - (hero.action?.profile.damage ?? 0))
-      enemy.hitFlash = Self.hitFlashDuration
+      enemies[index].fighter.health = max(
+        0, enemies[index].fighter.health - (hero.action?.profile.damage ?? 0))
+      enemies[index].fighter.hitFlash = Self.hitFlashDuration
       hitsLanded += 1
       emit(.hit(.enemy))
     }
-    if enemyContact {
-      enemy.action?.contacted = true
+    for hit in enemyContacts {
+      enemies[hit.index].fighter.action?.contacted = true
       if hero.action?.isInvulnerable == true {
         evasions += 1
         emit(.evaded)
-      } else if blocksEnemy() {
-        let cost = enemy.action?.profile.stamina ?? 0
+      } else if blocksEnemy(hit.fighter) {
+        let cost = hit.fighter.action?.profile.stamina ?? 0
         staminaDelay = 0.65
         if hero.stamina >= cost {
           hero.stamina -= cost
@@ -577,18 +690,25 @@ struct DuelSimulation: Sendable {
           hero.stagger = Self.guardBreakStaggerDuration
           guardBreaks += 1
           emit(.guardBroken)
-          damageHero()
+          damageHero(from: hit.fighter)
         }
       } else {
-        damageHero()
+        damageHero(from: hit.fighter)
+      }
+    }
+    for index in living where enemies[index].fighter.health == 0 {
+      enemies[index].enabled = false
+      enemies[index].fighter.action = nil
+      if focusedID == enemies[index].id {
+        focusedID = nil
+        isFocused = false
       }
     }
     if hero.health == 0 {
       finish(.lost)
-    } else if enemyEnabled, enemy.health == 0 {
-      enemyEnabled = false
+    } else if !enemyEnabled, !living.isEmpty {
       isFocused = false
-      enemy.action = nil
+      focusedID = nil
       buffered = nil
       if endsOnEnemyDefeat { finish(.won) }
     }
@@ -597,22 +717,28 @@ struct DuelSimulation: Sendable {
   private mutating func finish(_ result: DuelOutcome) {
     outcome = result
     isFocused = false
+    focusedID = nil
+    actionTargetID = nil
+    heroHitTargets.removeAll(keepingCapacity: true)
     hero.action = nil
-    enemy.action = nil
+    for index in enemies.indices { enemies[index].fighter.action = nil }
     hero.guarding = false
     buffered = nil
     emit(.finished(result))
   }
 
-  private func contact(from attacker: DuelFighter, to target: DuelFighter) -> Bool {
-    guard let action = attacker.action, action.kind != .dodge, !action.contacted,
+  private func contact(
+    from attacker: DuelFighter, to target: DuelFighter, ignorePreviousHit: Bool = false
+  ) -> Bool {
+    guard let action = attacker.action, action.kind != .dodge,
+      !action.contacted || ignorePreviousHit,
       action.elapsed >= action.profile.windup,
       action.previousElapsed < action.profile.windup + action.profile.active
     else { return false }
     let difference = target.position - attacker.position
     let distance = simd_length(difference)
     guard distance <= action.bladeReach + DuelArena.radius,
-      collision.canTraverse(from: attacker.position, to: target.position)
+      space.canContact(from: attacker, to: target)
     else { return false }
     // Include the target disc's silhouette at the edge of the arc, rather than requiring its
     // centre to be inside a visual sword sweep. Close targets still require correct facing.
@@ -629,38 +755,71 @@ struct DuelSimulation: Sendable {
     return relative + padding >= start && relative - padding <= end
   }
 
-  private func blocksEnemy() -> Bool {
+  private func blocksEnemy(_ attacker: DuelFighter) -> Bool {
     guard hero.guarding else { return false }
-    let threat = enemy.position - hero.position
+    let threat = attacker.position - hero.position
     let distance = simd_length(threat)
     return distance > 0.0001
       && simd_dot(Movement.facing(yaw: hero.yaw), threat / distance) >= cos(.pi * 0.36)
   }
 
-  private mutating func damageHero() {
-    hero.health = max(0, hero.health - (enemy.action?.profile.damage ?? 0))
+  private mutating func damageHero(from attacker: DuelFighter) {
+    hero.health = max(0, hero.health - (attacker.action?.profile.damage ?? 0))
     hero.hitFlash = Self.hitFlashDuration
     hitsTaken += 1
     emit(.hit(.hero))
   }
 
   private mutating func finishActions() {
-    if let action = hero.action, action.elapsed >= action.duration { hero.action = nil }
-    if let action = enemy.action, action.elapsed >= action.duration {
-      nextEnemyAttack = action.kind == .sweep ? .thrust : .sweep
-      enemy.action = nil
-      enemyCooldown = 0.35
+    if let action = hero.action, action.elapsed >= action.duration {
+      hero.action = nil
+      actionTargetID = nil
+      heroHitTargets.removeAll(keepingCapacity: true)
+    }
+    for index in enemies.indices {
+      if let action = enemies[index].fighter.action, action.elapsed >= action.duration {
+        enemies[index].nextAttack = action.kind == .sweep ? .thrust : .sweep
+        enemies[index].fighter.action = nil
+        enemies[index].cooldown = 0.35
+      }
     }
   }
 
-  private func move(
-    _ start: SIMD2<Float>, delta: SIMD2<Float>, avoiding other: SIMD2<Float>?, sliding: Bool = true
+  private func moved(
+    _ fighter: DuelFighter, delta: SIMD2<Float>, excluding id: Int? = nil, sliding: Bool = true
+  ) -> DuelFighter {
+    let start = fighter.position
+    var location = fighter.location
+    let resolved = space.move(from: start, location: &location, delta: delta, sliding: sliding)
+    var candidate = resolved
+    var blockers = enemies.filter {
+      $0.enabled && $0.fighter.health > 0 && $0.id != id
+    }.map(\.fighter)
+    if id != nil { blockers.append(hero) }
+    for other in blockers {
+      let overlapsSurface =
+        space.sameSurface(fighter.location, at: start, other.location, at: other.position)
+        || space.sameSurface(location, at: candidate, other.location, at: other.position)
+      if overlapsSurface {
+        candidate = avoidingBody(from: start, to: candidate, other: other.position)
+      }
+    }
+    if candidate != resolved {
+      // A body may stop travel before a landing. Re-resolve the shortened leg so position
+      // and storey/ramp ownership commit together rather than handing over an unmoved body.
+      location = fighter.location
+      candidate = space.move(
+        from: start, location: &location, delta: candidate - start, sliding: false)
+    }
+    var result = fighter
+    result.position = candidate
+    result.location = location
+    return result
+  }
+
+  private func avoidingBody(
+    from start: SIMD2<Float>, to candidate: SIMD2<Float>, other: SIMD2<Float>
   ) -> SIMD2<Float> {
-    let candidate =
-      sliding
-      ? collision.resolve(start: start, delta: delta)
-      : collision.resolveStraight(start: start, delta: delta)
-    guard let other else { return candidate }
     let displacement = candidate - start
     let offset = start - other
     let radius = DuelArena.radius * 2 + PartyMotion.skin
@@ -676,18 +835,22 @@ struct DuelSimulation: Sendable {
       ? start + displacement * max(0, fraction - 0.001) : candidate
   }
 
-  private mutating func moveEnemy(delta: SIMD2<Float>, sliding: Bool = true) {
-    let start = enemy.position
-    let next = move(start, delta: delta, avoiding: hero.position, sliding: sliding)
-    guard simd_distance_squared(start, next) > 0 else { return }
-    // Both sliding and committed movement guarantee a clear start→end connector. Remember
-    // a turn only when no earlier point can see the new position; never invent a wall chord.
-    // If the bounded trail fills, stop further pursuit and return along its retained route.
-    guard enemyReturnPath.record(from: start, to: next, collision: collision) else {
-      enemyReturning = true
+  private mutating func moveEnemy(
+    _ opponent: inout Opponent, delta: SIMD2<Float>, sliding: Bool = true
+  ) {
+    let next = moved(opponent.fighter, delta: delta, excluding: opponent.id, sliding: sliding)
+    guard simd_distance_squared(opponent.fighter.position, next.position) > 0 else { return }
+    // The flat control keeps its tested return-home behaviour. House pursuit uses the
+    // shared doorway/stair route and never resets a live guard at an old home leash.
+    if !isHouse,
+      !opponent.returnPath.record(
+        from: opponent.fighter.position, to: next.position,
+        collision: space.collision(at: opponent.fighter.location))
+    {
+      opponent.returning = true
       return
     }
-    enemy.position = next
+    opponent.fighter = next
   }
 
   private mutating func emit(_ event: DuelEvent) {

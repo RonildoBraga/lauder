@@ -71,9 +71,22 @@
         #expect(summary.encountersCleared.isEmpty && summary.retries == 0)
         #expect(!summary.healingUsed && summary.enemyHealth == DuelSimulation.enemyMaxHealth)
         #expect(
-          summary.marks.contains { $0.name == "guard returns through doorway and disengages" })
+          summary.marks.contains { $0.name == "same guard pursues through door and around wall" })
+        #expect(summary.maximumActiveEnemies == 1)
+      case "outdoor-pursuit":
+        #expect(summary.outcome == "fighting" && summary.heroHealth > 0 && summary.heroHits == 0)
+        #expect(summary.encountersCleared.isEmpty && summary.retries == 0)
+        #expect(summary.levelsVisited == [0, 1] && summary.maximumElevation > 2.99)
         #expect(
-          summary.marks.contains { $0.name == "re-entry starts fresh guard without healing hero" })
+          summary.marks.contains { $0.name == "same guard walks upstairs and continues pursuit" })
+      case "outdoor-pressure":
+        #expect(summary.maximumActiveEnemies == 2 && summary.attackingEnemyIDs == [0, 1])
+        #expect(summary.cellarPursuerIDs == [0, 1] && summary.retries == 1)
+        #expect(summary.heroHealth == 100 && summary.outcome == "fighting")
+        #expect(
+          summary.marks.contains {
+            $0.name == "careless stand against multiple enemies causes real defeat"
+          })
       default: Issue.record("Unasserted scenario")
       }
     }

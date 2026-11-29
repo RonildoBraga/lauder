@@ -39,7 +39,7 @@ struct DungeonRunTests {
   }
 
   @Test(arguments: [0, 1])
-  func stairsAreSolidDuringAnEncounterRatherThanFreezingAnAttack(stairIndex: Int) throws {
+  func aLiveEncounterDoesNotCloseEitherStair(stairIndex: Int) throws {
     var run = DungeonRun()
     try approachFirstRoom(&run)
     if stairIndex == 1 {
@@ -49,23 +49,16 @@ struct DungeonRunTests {
       try walk(&run, to: [-12.5, 0.4])
     }
     let stair = DungeonLayout.stairs[stairIndex]
-    try walk(&run, to: stair.start - stair.direction * 0.6)
-    let encounter = try #require(run.activeEncounter)
+    try walk(&run, to: stair.start - stair.direction * 0.6, sprinting: true)
+    let id = try #require(run.activeEncounter)
     let health = try #require(run.enemy).health
-    let cleared = run.clearedEncounters
     let elapsed = run.simulation.elapsed
-    for screen: SIMD2<Float> in [[0, 1], [1, 0]] {
-      let direction = Movement.direction(for: screen, cameraOffset: [1, 1, 1])
-      for _ in 0..<30 {
-        run.step(.init(movement: [direction.x, direction.z]), deltaTime: 1 / 120)
-      }
-    }
-    #expect(!run.isOnStairs && run.currentLevel == .ground && run.heroElevation == 0)
-    #expect(run.hero.position.y >= stair.start.y + DuelArena.radius)
-    #expect(run.activeEncounter == encounter && run.enemy?.health == health)
-    #expect(run.clearedEncounters == cleared && run.outcome == .fighting)
-    #expect(run.objective == "Stairs blocked: fight or retreat.")
-    #expect(run.simulation.elapsed > elapsed + 0.49, "blocked stairs cannot freeze combat")
+    try walk(&run, to: stair.end + stair.direction * 0.45, sprinting: true)
+    #expect(!run.isOnStairs && run.currentLevel == stair.to)
+    #expect(run.heroElevation == DungeonLayout.level(stair.to).elevation)
+    #expect(run.enemies.contains { $0.id == id && $0.fighter.health == health })
+    #expect(!run.clearedEncounters.contains(id) && run.outcome == .fighting)
+    #expect(!run.objective.contains("blocked") && run.simulation.elapsed > elapsed)
   }
 
   @Test(arguments: [Float(-1), Float(1)])
@@ -162,53 +155,30 @@ struct DungeonRunTests {
     let elevation = run.heroElevation
     #expect(elevation > 0 && elevation < 3 && run.visibilityLevel == .ground)
     run.interrupt()
-    for _ in 0..<30 {
-      run.step(
-        .init(attackPressed: true, dodgePressed: true, focusPressed: true), deltaTime: 1 / 120)
-    }
+    for _ in 0..<30 { run.step(.neutral, deltaTime: 1 / 120) }
     #expect(run.hero.position == position && run.heroElevation == elevation)
     #expect(run.hero.action == nil && !run.isFocused && run.visitedLevels == [.ground])
     try walk(&run, to: [0.8, 0.1])
     #expect(!run.isOnStairs && run.currentLevel == .ground && run.heroElevation == 0)
   }
 
-  @Test(arguments: [DuelAction.Kind.slash, .dodge])
-  func stairHandoffDiscardsLateRecoveryCombatBuffers(kind: DuelAction.Kind) throws {
+  @Test func aDodgeCanEnterStairsWithoutCancellingItsActionOrRecovery() throws {
     var run = DungeonRun()
     try approachFirstRoom(&run)
     try defeatActiveEnemy(&run)
     advance(&run, seconds: 0.7)
     try walk(&run, to: [0.8, 0.1])
     advance(&run, seconds: 3)
-    try #require(run.hero.stamina == DuelSimulation.maxStamina)
-
-    // Dodge into the blocked stair footprint. Its owed recovery keeps this on the ground;
-    // buffer a sideways action only in the real late-recovery window, never inject state.
+    let elapsed = run.simulation.elapsed
     run.step(.init(movement: [0, -1], dodgePressed: true), deltaTime: DuelSimulation.fixedStep)
-    while let action = run.hero.action, action.duration - action.elapsed > 0.08 {
-      run.step(.neutral, deltaTime: DuelSimulation.fixedStep)
-    }
-    let recovering = try #require(run.hero.action)
-    #expect(recovering.kind == .dodge && recovering.phase == .recovery)
-    run.step(
-      .init(movement: [1, 0], attackPressed: kind == .slash, dodgePressed: kind == .dodge),
-      deltaTime: DuelSimulation.fixedStep)
-    while run.hero.action != nil { run.step(.neutral, deltaTime: DuelSimulation.fixedStep) }
-    #expect(!run.isOnStairs && run.currentLevel == .ground)
-
-    let stamina = run.hero.stamina
-    let x = run.hero.position.x
-    _ = run.takeEvents()
-    run.step(.init(movement: [0, -1]), deltaTime: DuelSimulation.fixedStep)
-    #expect(run.isOnStairs && run.hero.action == nil)
-    #expect(run.hero.stamina == stamina, "a discarded action must not spend stamina")
-    #expect(run.hero.position.x == x, "a buffered sideways dodge cannot leave the ramp")
-    #expect(run.takeEvents().isEmpty, "no delayed swing is presented on stair entry")
-    for _ in 0..<30 {
-      run.step(.init(movement: [0, -1]), deltaTime: DuelSimulation.fixedStep)
-      #expect(run.hero.action == nil && run.hero.position.x == x)
-      #expect(run.hero.stamina >= stamina)
-    }
+    for _ in 0..<20 { run.step(.neutral, deltaTime: DuelSimulation.fixedStep) }
+    #expect(run.isOnStairs && run.heroElevation > 0)
+    #expect(run.hero.action?.kind == .dodge && run.hero.action?.phase == .active)
+    for _ in 0..<15 { run.step(.neutral, deltaTime: DuelSimulation.fixedStep) }
+    #expect(run.hero.action?.phase == .recovery)
+    #expect(run.simulation.elapsed > elapsed && run.hero.stamina < DuelSimulation.maxStamina)
+    advance(&run, seconds: 0.3)
+    #expect(run.hero.action == nil && run.hero.health == 100)
   }
 
   @Test func cellarRecoveryUsesTheOccupiedFloorAndDeathRetryKeepsOnlyTheShortcut() throws {
@@ -251,24 +221,24 @@ struct DungeonRunTests {
     #expect(!run.shortcutOpen && run.visitedLevels == [.ground])
   }
 
-  @Test func retreatReleasesARecoveredSentryWithoutBankingDamageOrClearingTheRoom() throws {
+  @Test func leavingTheRoomKeepsTheSameInjuredPursuerAndDoesNotHealEitherActor() throws {
     var run = DungeonRun()
     try approachFirstRoom(&run)
     try receiveOneHit(&run)
     try landOneCounter(&run)
-    try #require(run.enemy!.health < DuelSimulation.enemyMaxHealth)
+    let enemyHealth = try #require(run.enemy).health
+    let heroHealth = run.hero.health
+    try #require(enemyHealth < DuelSimulation.enemyMaxHealth)
     for point: SIMD2<Float> in [[0.8, 1.2], [3.5, 1.2], [5, 6]] {
       try walk(&run, to: point, sprinting: true)
     }
-    for _ in 0..<1200 where run.activeEncounter != nil {
-      run.step(.neutral, deltaTime: 1 / 120)
-    }
-    try #require(run.activeEncounter == nil)
-    #expect(run.clearedEncounters.isEmpty && !run.isFocused && run.outcome == .fighting)
-    let retainedHealth = run.hero.health
-    try approachFirstRoom(&run)
-    #expect(run.activeEncounter == 0 && run.enemy?.health == DuelSimulation.enemyMaxHealth)
-    #expect(run.hero.health == retainedHealth && run.simulation.hitsTaken > 0)
+    #expect(run.activeEncounter == 0 && run.enemy?.health == enemyHealth)
+    #expect(run.hero.health <= heroHealth && run.clearedEncounters.isEmpty)
+    let start = try #require(run.enemy).position
+    advance(&run, seconds: 1)
+    #expect(run.activeEncounter == 0 && run.enemy?.health == enemyHealth)
+    #expect(simd_distance(try #require(run.enemy).position, start) > 0.5)
+    #expect(run.clearedEncounters.isEmpty && run.outcome == .fighting)
   }
 
   @Test func localEncounterAndFreeExplorationKeepTheSameCollisionAndClockOwner() {

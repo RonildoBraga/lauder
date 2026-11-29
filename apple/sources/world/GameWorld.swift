@@ -231,7 +231,11 @@ final class GameWorld {
       case .combat(.hit(.hero)): observation = "Hit. Watch the pose before the next attack."
       case .combat(.hit(.enemy)):
         observation = "An opening earned."
-      case .encounterStarted: observation = "An enemy guards the room. Keep a retreat route."
+      case .encounterStarted:
+        observation =
+          run.enemies.count > 1
+          ? "More enemies alerted. Keep space and an escape route."
+          : "Enemy alerted. It can follow through rooms and stairs."
       case .encounterCleared: observation = "Passage clear. Explore before moving on."
       case .healed: observation = "Medical reserve used. Health recovered for this attempt."
       case .suppliesRecovered:
@@ -248,6 +252,10 @@ final class GameWorld {
   #if DEBUG
     var heroPresentation: MannequinPresentation { stage.heroPresentation }
     var enemyPresentation: MannequinPresentation { stage.enemyPresentation }
+    var enemyPresentations: [(id: Int, presentation: MannequinPresentation)] {
+      stage.enemyPresentations
+    }
+    var warningIDs: Set<Int> { stage.warningIDs }
     var warningTriangleCount: Int { stage.warningTriangleCount }
     var environmentRoofVisible: Bool { stage.environmentRoofVisible }
     var environmentCutWallCount: Int { stage.environmentCutWallCount }

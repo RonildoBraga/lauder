@@ -118,12 +118,14 @@ final class EnvironmentPresentation {
     let hero: SIMD3<Float> = [run.hero.position.x, run.heroElevation, run.hero.position.y]
     var protected = [hero + [0, 0.15, 0], hero + [0, 0.95, 0], hero + [0, 1.7, 0]]
     var bodies = [hero]
-    if let enemy = run.visibleEnemy {
-      bodies.append([enemy.position.x, run.enemyElevation, enemy.position.y])
+    for opponent in run.visibleEnemies {
+      let enemy = opponent.fighter
+      let elevation = enemy.location.elevation(at: enemy.position)
+      bodies.append([enemy.position.x, elevation, enemy.position.y])
       protected += [
-        [enemy.position.x, run.enemyElevation + 0.15, enemy.position.y],
-        [enemy.position.x, run.enemyElevation + 0.95, enemy.position.y],
-        [enemy.position.x, run.enemyElevation + 1.7, enemy.position.y],
+        [enemy.position.x, elevation + 0.15, enemy.position.y],
+        [enemy.position.x, elevation + 0.95, enemy.position.y],
+        [enemy.position.x, elevation + 1.7, enemy.position.y],
       ]
     }
     apply(cellarContext, hidden: visibility.level != .cellar, deltaTime: deltaTime)
@@ -162,10 +164,13 @@ final class EnvironmentPresentation {
     }
     cutWallCount = 0
     for wall in wallTops {
-      let nearest = simd_clamp(
-        run.hero.position, SIMD2(wall.minimum.x, wall.minimum.z),
-        SIMD2(wall.maximum.x, wall.maximum.z))
-      let nearby = simd_distance(nearest, run.hero.position) < 14
+      let nearby = bodies.contains { body in
+        let position = SIMD2(body.x, body.z)
+        let nearest = simd_clamp(
+          position, SIMD2(wall.minimum.x, wall.minimum.z),
+          SIMD2(wall.maximum.x, wall.maximum.z))
+        return simd_distance(nearest, position) < 14
+      }
       let obstructed =
         nearby
         && EnvironmentVisibility.obstructs(

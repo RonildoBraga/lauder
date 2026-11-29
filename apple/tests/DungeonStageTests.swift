@@ -244,21 +244,28 @@ struct DungeonStageTests {
     let indices = try #require(part.triangleIndices?.elements)
     let positions = part.positions.elements
     #expect(indices.count == stage.warningTriangleCount * 3, "RealityKit may deduplicate vertices")
-    let obstacles = DungeonLayout.obstacles(shortcutOpen: run.shortcutOpen)
+    let surface = DuelSpace.house(shortcutOpen: run.shortcutOpen).warningSurface(at: enemy.location)
     for index in stride(from: 0, to: indices.count, by: 3) {
       let points = (index..<(index + 3)).map { positions[Int(indices[$0])] }
       let rendered = points.map { fill.convert(position: $0, to: stage.root) }
       for (point, actual) in zip(points, rendered) {
-        #expect(simd_distance(actual, point + SIMD3(0, run.enemyElevation + 0.004, 0)) < 0.00001)
+        #expect(simd_distance(actual, point + SIMD3(0, 0.004, 0)) < 0.00001)
       }
       let triangle = AttackWarningGeometry.Triangle(
         a: [rendered[0].x, rendered[0].z], b: [rendered[1].x, rendered[1].z],
         c: [rendered[2].x, rendered[2].z])
       #expect(
-        AttackWarningGeometry.isReachable(
-          triangle, from: enemy.position, floors: DungeonLayout.floors, obstacles: obstacles,
-          radius: DuelArena.radius),
-        "the actual indexed render geometry retains its interior certificate")
+        surface.patches.contains { patch in
+          rendered.allSatisfy { point in
+            let ground = SIMD2<Float>(point.x, point.z)
+            return patch.bounds.contains(ground)
+              && abs(point.y - 0.004 - patch.elevation(at: ground)) < 0.00001
+          }
+            && AttackWarningGeometry.isReachable(
+              triangle, from: enemy.position, floors: surface.floors, obstacles: patch.obstacles,
+              radius: DuelArena.radius)
+        },
+        "the actual indexed geometry retains its physical surface height and interior certificate")
     }
     #expect(warning.position == [0, 0.004, 0])
     #expect(warning.orientation.vector == SIMD4<Float>(0, 0, 0, 1))

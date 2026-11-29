@@ -29,17 +29,19 @@ final class DuelStage {
   var environmentCutWallCount: Int { environment.cutWallCount }
 
   private let hero: Figure
-  private let enemy: Figure
+  private var enemies: [Int: EnemyVisual] = [:]
+  private var primaryEnemyID = 0
   var visualStyle: MannequinStyle { hero.mannequin.style }
   #if DEBUG
     var heroPresentation: MannequinPresentation { Self.presentation(hero) }
-    var enemyPresentation: MannequinPresentation { Self.presentation(enemy) }
+    var enemyPresentation: MannequinPresentation {
+      Self.presentation(enemies[primaryEnemyID]!.figure)
+    }
+    var enemyPresentations: [(id: Int, presentation: MannequinPresentation)] {
+      enemies.keys.sorted().map { ($0, Self.presentation(enemies[$0]!.figure)) }
+    }
   #endif
   private let focusRing = Entity()
-  private let attackWarning = Entity()
-  private let sweepWarning = DuelStage.warning(kind: .sweep)
-  private let thrustWarning = DuelStage.warning(kind: .thrust)
-  private let reachableWarning = Entity()
   private let shortcutDoor = Entity()
   private let suppliesAvailable = Entity()
   private let suppliesRecovered = Entity()
@@ -58,16 +60,53 @@ final class DuelStage {
     let origin: SIMD2<Float>
     let direction: SIMD2<Float>
     let shortcutOpen: Bool
-    let level: DungeonLayout.Level
+    let location: DuelLocation
   }
-  private var warningKey: WarningKey?
-  private var preparedTriangleCount = 0
-  private var warningKind: DuelAction.Kind?
+
+  @MainActor
+  private final class EnemyVisual {
+    let figure: Figure
+    let warning = Entity()
+    let sweep: Entity
+    let thrust: Entity
+    let reachable = Entity()
+    var key: WarningKey?
+    var triangleCount = 0
+    var kind: DuelAction.Kind?
+
+    init(id: Int, style: MannequinStyle) {
+      let suffix = id == 0 ? "" : ".\(id)"
+      figure = DuelStage.figure(
+        name: "enemy\(suffix)", color: UIColor(red: 0.64, green: 0.36, blue: 0.2, alpha: 1),
+        shield: false, style: style)
+      figure.body.isEnabled = false
+      let prefix = "duel.attack-warning\(suffix)"
+      warning.name = prefix
+      warning.isEnabled = false
+      sweep = DuelStage.warning(kind: .sweep, prefix: prefix)
+      thrust = DuelStage.warning(kind: .thrust, prefix: prefix)
+      warning.addChild(sweep)
+      warning.addChild(thrust)
+      reachable.name = "\(prefix).reachable"
+      reachable.isEnabled = false
+      warning.addChild(reachable)
+    }
+  }
+
   private(set) var warningGenerationCount = 0
-  var warningTriangleCount: Int { attackWarning.isEnabled ? preparedTriangleCount : 0 }
+  var warningIDs: Set<Int> {
+    Set(enemies.compactMap { id, visual in visual.warning.isEnabled ? id : nil })
+  }
+  var warningTriangleCount: Int {
+    enemies.values.reduce(0) { $0 + ($1.warning.isEnabled ? $1.triangleCount : 0) }
+  }
   var visibleWarningKinds: [String] {
-    guard attackWarning.isEnabled, let warningKind else { return [] }
-    return [warningKind == .sweep ? "sweep" : "thrust"]
+    enemies.keys.sorted().compactMap {
+      guard let visual = enemies[$0], visual.warning.isEnabled, let kind = visual.kind else {
+        return nil
+      }
+      return kind == .sweep ? "sweep" : "thrust"
+    }
   }
   private var players: [CombatSound: AVAudioPlayer] = [:]
 
@@ -75,21 +114,9 @@ final class DuelStage {
     hero = Self.figure(
       name: "hero", color: UIColor(red: 0.22, green: 0.58, blue: 0.61, alpha: 1),
       shield: true, style: style)
-    enemy = Self.figure(
-      name: "enemy", color: UIColor(red: 0.64, green: 0.36, blue: 0.2, alpha: 1),
-      shield: false, style: style)
     root.name = "duel.stage"
     root.addChild(hero.body)
-    root.addChild(enemy.body)
-    enemy.body.isEnabled = false
-    attackWarning.name = "duel.attack-warning"
-    attackWarning.isEnabled = false
-    attackWarning.addChild(sweepWarning)
-    attackWarning.addChild(thrustWarning)
-    reachableWarning.name = "duel.attack-warning.reachable"
-    reachableWarning.isEnabled = false
-    attackWarning.addChild(reachableWarning)
-    root.addChild(attackWarning)
+    _ = enemyVisual(for: 0)
     focusRing.name = "duel.focus-ring"
     focusRing.isEnabled = false
     let segments = 16
@@ -128,12 +155,28 @@ final class DuelStage {
     }
   }
 
+  private func enemyVisual(for id: Int) -> EnemyVisual {
+    if let visual = enemies[id] { return visual }
+    let visual = EnemyVisual(id: id, style: hero.mannequin.style)
+    enemies[id] = visual
+    root.addChild(visual.figure.body)
+    root.addChild(visual.warning)
+    return visual
+  }
+
   func present(_ simulation: DuelSimulation, deltaTime: Float) {
-    presentFighters(hero: simulation.hero, enemy: simulation.enemy, deltaTime: deltaTime)
-    focusRing.position = [simulation.enemy.position.x, 0, simulation.enemy.position.y]
+    primaryEnemyID = 0
+    presentFighters(
+      hero: simulation.hero, opponents: [.init(id: 0, fighter: simulation.enemy)],
+      deltaTime: deltaTime)
+    let visual = enemyVisual(for: 0)
+    visual.key = nil
+    let fighter = simulation.enemy
+    focusRing.position = [
+      fighter.position.x, fighter.location.elevation(at: fighter.position), fighter.position.y,
+    ]
     focusRing.isEnabled = simulation.isFocused
-    warningKey = nil
-    presentWarning(simulation)
+    presentWarning(fighter, fighting: simulation.outcome == .fighting, visual: visual)
   }
 
   func present(
@@ -146,37 +189,42 @@ final class DuelStage {
         orthographicHeight: WorldCamera.orthographicHeight, elevation: run.heroElevation
       ).projection(aspect: 1)
     environment.present(run, projection: view, deltaTime: deltaTime)
-    presentFighters(
-      hero: run.hero, enemy: run.visibleEnemy, deltaTime: deltaTime,
-      heroElevation: run.heroElevation, enemyElevation: run.enemyElevation)
-    focusRing.isEnabled = run.activeEncounter != nil && run.isFocused
-    if let enemy = run.enemy {
-      focusRing.position = [enemy.position.x, run.enemyElevation, enemy.position.y]
-      presentWarning(run.simulation)
-      if attackWarning.isEnabled, let action = enemy.action {
+    let visible = run.visibleEnemies
+    primaryEnemyID = run.activeEncounter ?? visible.first?.id ?? 0
+    _ = enemyVisual(for: primaryEnemyID)
+    presentFighters(hero: run.hero, opponents: visible, deltaTime: deltaTime)
+    focusRing.isEnabled = false
+    if run.isFocused, let target = visible.first(where: { $0.id == run.activeEncounter }) {
+      let fighter = target.fighter
+      focusRing.position = [
+        fighter.position.x, fighter.location.elevation(at: fighter.position), fighter.position.y,
+      ]
+      focusRing.isEnabled = true
+    }
+    for opponent in visible {
+      let fighter = opponent.fighter
+      let visual = enemyVisual(for: opponent.id)
+      presentWarning(fighter, fighting: run.outcome == .fighting, visual: visual)
+      if visual.warning.isEnabled, let action = fighter.action {
         let key = WarningKey(
-          kind: action.kind, origin: enemy.position, direction: action.direction,
-          shortcutOpen: run.shortcutOpen, level: run.currentLevel)
-        if key != warningKey {
-          warningKey = key
+          kind: action.kind, origin: fighter.position, direction: action.direction,
+          shortcutOpen: run.shortcutOpen, location: fighter.location)
+        if key != visual.key {
+          visual.key = key
           prepareReachableWarning(
-            action: action, origin: enemy.position, shortcutOpen: run.shortcutOpen,
-            level: run.currentLevel)
+            action: action, origin: fighter.position, shortcutOpen: run.shortcutOpen,
+            location: fighter.location, visual: visual)
         }
-        sweepWarning.isEnabled = false
-        thrustWarning.isEnabled = false
-        // Vertices are already certified in world space. Do not re-transform rounded edge
-        // vertices afterwards; this also freezes the cue to the accepted attack, not the hero.
-        attackWarning.position = [0, run.enemyElevation + 0.004, 0]
-        attackWarning.orientation = simd_quatf(ix: 0, iy: 0, iz: 0, r: 1)
-        reachableWarning.isEnabled = preparedTriangleCount > 0
-        if preparedTriangleCount == 0 { hideWarning() }
+        visual.sweep.isEnabled = false
+        visual.thrust.isEnabled = false
+        // Cached vertices are already in world XZ; ramp heights follow the same authored surface.
+        visual.warning.position = [0, 0.004, 0]
+        visual.warning.orientation = simd_quatf(ix: 0, iy: 0, iz: 0, r: 1)
+        visual.reachable.isEnabled = visual.triangleCount > 0
+        if visual.triangleCount == 0 { hideWarning(visual) }
       } else {
-        warningKey = nil
+        visual.key = nil
       }
-    } else {
-      hideWarning()
-      warningKey = nil
     }
     shortcutDoor.isEnabled = !run.shortcutOpen && run.visibilityLevel != .cellar
     let atHealingLevel = run.currentLevel == DungeonLayout.healingLevel
@@ -198,49 +246,99 @@ final class DuelStage {
 
   func resetMotion() {
     hero.mannequin.resetMotion()
-    enemy.mannequin.resetMotion()
-    warningKey = nil
+    for visual in enemies.values {
+      visual.figure.mannequin.resetMotion()
+      visual.key = nil
+      hideWarning(visual)
+    }
     environment.reset()
   }
 
   private func prepareReachableWarning(
-    action: DuelAction, origin: SIMD2<Float>, shortcutOpen: Bool, level: DungeonLayout.Level
+    action: DuelAction, origin: SIMD2<Float>, shortcutOpen: Bool, location: DuelLocation,
+    visual: EnemyVisual
   ) {
-    let triangles = AttackWarningGeometry.reachable(
-      envelope: Self.envelope(kind: action.kind), origin: origin, direction: action.direction,
-      floors: DungeonLayout.level(level).floors,
-      obstacles: DungeonLayout.obstacles(shortcutOpen: shortcutOpen, level: level),
-      radius: DuelArena.radius)
-    reachableWarning.children.removeAll()
-    preparedTriangleCount = triangles.count
+    let space = DuelSpace.house(shortcutOpen: shortcutOpen)
+    let surface = space.warningSurface(at: location)
+    let floors = surface.floors
+    let originElevation = location.elevation(at: origin)
+    var endLocation = location
+    let end = space.move(
+      from: origin, location: &endLocation, delta: action.direction * action.lungeDistance,
+      sliding: false)
+    let endElevation = endLocation.elevation(at: end)
+    let low = min(originElevation, endElevation) - 0.8
+    let high = max(originElevation, endElevation) + 0.8
+    let reach = action.profile.reach + action.lungeDistance + DuelArena.radius
+    var cached: [(location: DuelLocation, triangles: [AttackWarningGeometry.Triangle])] = []
+    var positions: [SIMD3<Float>] = []
+    for patch in surface.patches {
+      // Avoid regenerating a complete envelope for distant or vertically unrelated storeys.
+      let nearest = simd_clamp(origin, patch.bounds.minimum, patch.bounds.maximum)
+      guard simd_distance_squared(origin, nearest) <= reach * reach else { continue }
+      let cornerHeights = [
+        patch.bounds.minimum, patch.bounds.maximum,
+        SIMD2(patch.bounds.minimum.x, patch.bounds.maximum.y),
+        SIMD2(patch.bounds.maximum.x, patch.bounds.minimum.y),
+      ].map { patch.elevation(at: $0) }
+      guard cornerHeights.min()! <= high, cornerHeights.max()! >= low else { continue }
+      let triangles: [AttackWarningGeometry.Triangle]
+      if let entry = cached.first(where: { $0.location == patch.location }) {
+        triangles = entry.triangles
+      } else {
+        triangles = AttackWarningGeometry.reachable(
+          envelope: Self.envelope(kind: action.kind), origin: origin, direction: action.direction,
+          floors: floors, obstacles: patch.obstacles, radius: DuelArena.radius)
+        cached.append((patch.location, triangles))
+      }
+      for triangle in triangles
+      where triangle.vertices.allSatisfy({ patch.bounds.contains($0) }) {
+        let heights = triangle.vertices.map { patch.elevation(at: $0) }
+        // A thrust may climb during its active travel; body obstruction can only shorten it.
+        // Keep triangles intersecting the possible height band, including their interior.
+        guard heights.min()! <= high, heights.max()! >= low else { continue }
+        positions += zip(triangle.vertices, heights).map {
+          SIMD3<Float>($0.0.x, $0.1, $0.0.y)
+        }
+      }
+    }
+    visual.reachable.children.removeAll()
+    visual.triangleCount = positions.count / 3
     warningGenerationCount += 1
-    guard !triangles.isEmpty else { return }
-    let positions = triangles.flatMap { $0.vertices.map { SIMD3<Float>($0.x, 0, $0.y) } }
-    // A brighter fill stops exactly at certified triangle edges. The full-envelope outline
-    // expands across its edge, so it must not be reused at clipped walls or floor boundaries.
-    reachableWarning.addChild(
+    guard !positions.isEmpty else { return }
+    visual.reachable.addChild(
       Self.warningMesh(
-        name: "duel.attack-warning.reachable.fill", positions: positions,
+        name: "\(visual.reachable.name).fill", positions: positions,
         indices: positions.indices.map { UInt32($0) }, opacity: 0.28))
   }
 
-  private func hideWarning() {
-    attackWarning.isEnabled = false
-    sweepWarning.isEnabled = false
-    thrustWarning.isEnabled = false
-    reachableWarning.isEnabled = false
-    warningKind = nil
+  private func hideWarning(_ visual: EnemyVisual) {
+    visual.warning.isEnabled = false
+    visual.sweep.isEnabled = false
+    visual.thrust.isEnabled = false
+    visual.reachable.isEnabled = false
+    visual.kind = nil
   }
 
   private func presentFighters(
-    hero fighter: DuelFighter, enemy visible: DuelFighter?, deltaTime: Float,
-    heroElevation: Float = 0, enemyElevation: Float = 0
+    hero fighter: DuelFighter, opponents: [DuelOpponent], deltaTime: Float
   ) {
-    pose(hero, fighter: fighter, deltaTime: deltaTime, elevation: heroElevation)
-    let appeared = !enemy.body.isEnabled
-    enemy.body.isEnabled = visible != nil
-    if let visible {
-      pose(enemy, fighter: visible, deltaTime: appeared ? 0 : deltaTime, elevation: enemyElevation)
+    pose(
+      hero, fighter: fighter, deltaTime: deltaTime,
+      elevation: fighter.location.elevation(at: fighter.position))
+    let visibleIDs = Set(opponents.map(\.id))
+    for (id, visual) in enemies where !visibleIDs.contains(id) {
+      visual.figure.body.isEnabled = false
+      hideWarning(visual)
+      visual.key = nil
+    }
+    for opponent in opponents {
+      let visual = enemyVisual(for: opponent.id)
+      let appeared = !visual.figure.body.isEnabled
+      visual.figure.body.isEnabled = true
+      pose(
+        visual.figure, fighter: opponent.fighter, deltaTime: appeared ? 0 : deltaTime,
+        elevation: opponent.fighter.location.elevation(at: opponent.fighter.position))
     }
   }
 
@@ -429,32 +527,35 @@ final class DuelStage {
   }
 
   func stopFeedback() {
-    hideWarning()
-    warningKey = nil
+    for visual in enemies.values {
+      hideWarning(visual)
+      visual.key = nil
+    }
     for player in players.values {
       player.stop()
       player.currentTime = 0
     }
   }
 
-  private func presentWarning(_ simulation: DuelSimulation) {
-    hideWarning()
-    guard simulation.outcome == .fighting, simulation.enemy.health > 0,
-      let action = simulation.enemy.action, action.phase == .windup,
+  private func presentWarning(_ fighter: DuelFighter, fighting: Bool, visual: EnemyVisual) {
+    hideWarning(visual)
+    guard fighting, fighter.health > 0,
+      let action = fighter.action, action.phase == .windup,
       action.kind == .sweep || action.kind == .thrust
     else { return }
-    // Wind-up holds the accepted origin and direction. The thrust cue includes its later
-    // forward travel; it never follows a sidestepping hero or moves with the active lunge.
-    attackWarning.position = [simulation.enemy.position.x, 0.004, simulation.enemy.position.y]
-    attackWarning.orientation = simd_quatf(
+    visual.warning.position = [
+      fighter.position.x, fighter.location.elevation(at: fighter.position) + 0.004,
+      fighter.position.y,
+    ]
+    visual.warning.orientation = simd_quatf(
       angle: Movement.yaw(towards: action.direction), axis: [0, 1, 0])
-    sweepWarning.isEnabled = action.kind == .sweep
-    thrustWarning.isEnabled = action.kind == .thrust
-    warningKind = action.kind
-    if warningKey == nil {
-      preparedTriangleCount = Self.envelope(kind: action.kind).indices.count / 3
+    visual.sweep.isEnabled = action.kind == .sweep
+    visual.thrust.isEnabled = action.kind == .thrust
+    visual.kind = action.kind
+    if visual.key == nil {
+      visual.triangleCount = Self.envelope(kind: action.kind).indices.count / 3
     }
-    attackWarning.isEnabled = true
+    visual.warning.isEnabled = true
   }
 
   private static let sweepEnvelope = makeEnvelope(kind: .sweep)
@@ -473,7 +574,7 @@ final class DuelStage {
       segments: kind == .sweep ? 32 : 12)
   }
 
-  private static func warning(kind: DuelAction.Kind) -> Entity {
+  private static func warning(kind: DuelAction.Kind, prefix: String) -> Entity {
     // Contact tests a target disc, not a point. Include the same radius/range and angular
     // padding and committed travel in this full-action envelope. A thrust reaches its outer
     // edge only late in the active lunge; scenery or an occupied body can shorten that travel.
@@ -493,7 +594,7 @@ final class DuelStage {
       outline += [start - side + lift, start + side + lift, end - side + lift, end + side + lift]
       outlineIndices += [base, base + 1, base + 2, base + 1, base + 3, base + 2]
     }
-    let name = "duel.attack-warning.\(kind == .sweep ? "sweep" : "thrust")"
+    let name = "\(prefix).\(kind == .sweep ? "sweep" : "thrust")"
     let entity = Entity()
     entity.name = name
     entity.isEnabled = false

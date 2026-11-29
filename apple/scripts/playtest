@@ -32,7 +32,7 @@ from preflight import check_assets, iphone_simulator, mask  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 BUNDLE = "com.ronildo.lauder"
-SCENARIOS = ["outdoor-journey", "outdoor-defence", "outdoor-recovery", "outdoor-focus", "outdoor-sprint", "outdoor-lunge", "outdoor-shortcut", "outdoor-retreat"]
+SCENARIOS = ["outdoor-journey", "outdoor-defence", "outdoor-recovery", "outdoor-focus", "outdoor-sprint", "outdoor-lunge", "outdoor-shortcut", "outdoor-retreat", "outdoor-pursuit", "outdoor-pressure"]
 CAMERA_PITCHES = ["30.5", "35", "40"]
 CAMERA_PROJECTIONS = ["perspective", "orthographic"]
 VISUAL_STYLES = ["continuous", "stepped", "held"]
