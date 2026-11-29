@@ -656,6 +656,11 @@
 
     private func defenceInput(_ world: GameWorld) -> InputRules.Raw {
       if stage == 0 {
+        // Exercise an ordinary low-stick walk before the existing block/dodge route.
+        // Full-stick travel selects Run, so it cannot validate the Walk capture.
+        if seconds < 1.2 {
+          return .init(stick: 0.45 * stick(towards: [5, 5.2] - world.run.hero.position))
+        }
         if let input = enterFirstRoom(world) { return input }
         completed = 1
         mark("first room entered")
@@ -672,7 +677,7 @@
         mark("directional shield block")
         advance()
       }
-      if world.simulation.evasions > 0 {
+      if world.simulation.evasions > 0, world.run.hero.action == nil {
         completed = 3
         mark("timed dodge contact")
         finish(world)

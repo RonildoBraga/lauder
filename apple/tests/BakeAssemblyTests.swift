@@ -20,10 +20,12 @@
       stage.resetMotion()
       var fighter = DuelFighter(
         position: [1.2, -1.3], yaw: frame.yawDegrees * .pi / 180, health: 100)
-      if frame.clip == "slash" {
+      if frame.clip == "slash" || frame.clip == "dodge" {
         fighter.action = try action(frame)
-      } else if frame.clip == "run" {
-        let clip = try #require(MannequinLibrary.shared.clips["run"])
+      } else if frame.clip == "guard" {
+        fighter.guarding = true
+      } else if frame.clip == "run" || frame.clip == "walk" {
+        let clip = try #require(MannequinLibrary.shared.clips[frame.clip])
         // One complete cycle selects the looping sample zero without a zero-distance idle.
         let time = frame.poseTime == 0 ? clip.duration : frame.poseTime
         let distance = time * clip.nominalSpeed
@@ -31,14 +33,21 @@
         var before = fighter
         before.position -= forward * distance
         stage.presentHeroSnapshot(before, deltaTime: 0)
-        stage.presentHeroSnapshot(fighter, deltaTime: distance / DuelSimulation.movementSpeed)
+        let speed = frame.clip == "walk" ? clip.nominalSpeed : DuelSimulation.movementSpeed
+        stage.presentHeroSnapshot(fighter, deltaTime: distance / speed)
         return
       }
       stage.presentHeroSnapshot(fighter, deltaTime: 0)
     }
 
     private func action(_ frame: BakeReference.Frame) throws -> DuelAction {
-      var value = DuelAction(kind: .slash, direction: [0, -1])
+      let kind: DuelAction.Kind
+      switch frame.clip {
+      case "slash": kind = .slash
+      case "dodge": kind = .dodge
+      default: throw Mismatch(reason: "unknown action")
+      }
+      var value = DuelAction(kind: kind, direction: [0, -1])
       let p = value.profile
       let progress = try #require(frame.phaseProgress)
       switch try #require(frame.phase) {
@@ -52,11 +61,45 @@
 
     @Test func everyBakedSampleMatchesActualStageLandmarksProxiesAndEquipment() throws {
       let data = try reference()
-      #expect(data.frames.count == 208)
+      #expect(data.frames.count == 416)
       let stage = DuelStage(style: .continuous)
       for frame in data.frames {
         try show(frame, on: stage)
         try verify(stage, frame: frame, assembly: data.assembly)
+      }
+    }
+
+    @Test func guardShieldAndCapturedDepthGeometryCannotDrift() throws {
+      let data = try reference()
+      let frame = try #require(data.frames.first { $0.clip == "guard" && $0.yawDegrees == 0 })
+      let stage = DuelStage(style: .continuous)
+      try show(frame, on: stage)
+      try verify(stage, frame: frame, assembly: data.assembly)
+      let shield = try #require(stage.root.findEntity(named: "hero.shield"))
+      let original = shield.transform
+      shield.position.x += 0.03
+      #expect(throws: Mismatch.self) {
+        try verify(stage, frame: frame, assembly: data.assembly)
+      }
+      shield.transform = original
+      try verify(stage, frame: frame, assembly: data.assembly)
+
+      let url = try #require(Bundle.main.url(forResource: "mannequin-atlas", withExtension: "json"))
+      var json = try #require(
+        JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+      var frames = try #require(json["frames"] as? [[String: Any]])
+      let index = try #require(frames.firstIndex { $0["id"] as? String == frame.id })
+      var boxes = try #require(frames[index]["boxes"] as? [[String: Any]])
+      let shieldIndex = try #require(boxes.firstIndex { $0["name"] as? String == "shield" })
+      var position = try #require(boxes[shieldIndex]["position"] as? [Double])
+      position[1] += 0.04
+      boxes[shieldIndex]["position"] = position
+      frames[index]["boxes"] = boxes
+      json["frames"] = frames
+      let altered = try JSONDecoder().decode(
+        BakeReference.self, from: JSONSerialization.data(withJSONObject: json))
+      #expect(throws: Mismatch.self) {
+        try verify(stage, frame: altered.frames[index], assembly: altered.assembly)
       }
     }
 
@@ -198,7 +241,8 @@
         "rightGrip": weapon.convert(position: [0, 0, e.gripOffset], to: stage.root),
         "hilt": weapon.position(relativeTo: stage.root),
         "bladeTip": weapon.convert(position: [0, 0, -e.bladeSize[2]], to: stage.root),
-        "shieldGrip": try entity("hero.socket.hand.L").position(relativeTo: stage.root),
+        "shieldGrip": try entity("hero.shield").convert(
+          position: [0, 0, e.gripOffset], to: stage.root),
       ]
       try check(Set(markers.keys) == Set(frame.landmarks.keys), "landmark coverage")
       for (name, point) in markers {
@@ -213,14 +257,23 @@
       try check(
         min(timeError, clip.loop ? abs(timeError - clip.duration) : timeError) < 0.00001,
         "pose time")
-      let turn = simd_quatf(
-        angle: try frame.clip == "slash" ? action(frame).bladeAngle : 0,
-        axis: [0, 1, 0])
+      let angle: Float
+      if frame.clip == "slash" || frame.clip == "dodge" {
+        angle = try action(frame).bladeAngle
+      } else {
+        angle = 0
+      }
+      let turn = simd_quatf(angle: angle, axis: [0, 1, 0])
       let hilt = SIMD3<Float>(0, e.weaponHeight, 0) + turn.act([0, 0, -e.hiltDistance])
       let target = hilt + turn.act([0, 0, e.gripOffset])
       var world = library.world(library.sample(frame.clip, time: frame.poseTime))
+      if frame.clip == "guard" { library.brace(&world) }
       library.ground(&world)
       _ = library.fitArm(side: "R", target: target, world: &world)
+      let fixedShield = SIMD3<Float>(e.shieldHoldPosition)
+      if frame.clip == "guard" {
+        _ = library.fitArm(side: "L", target: fixedShield + [0, 0, e.gripOffset], world: &world)
+      }
       let yaw = simd_quatf(angle: frame.yawDegrees * .pi / 180, axis: [0, 1, 0])
       let localBones = library.local(world)
       for (index, bone) in library.bones.enumerated() {
@@ -326,9 +379,46 @@
       try part(
         "hero.shield",
         local: .init(
-          position: left.position + left.rotation.act([0, 0, -e.gripOffset]),
-          rotation: left.rotation),
+          position:
+            frame.clip == "guard"
+            ? fixedShield : left.position + left.rotation.act([0, 0, -e.gripOffset]),
+          rotation: frame.clip == "guard" ? identity : left.rotation),
         size: e.shieldSize, colour: "shield")
+
+      let capturedNames = Set(frame.boxes.map(\.name))
+      let expectedBoxNames = Set(
+        library.proxies.map(\.name) + ["blade", "crossguard", "grip", "shield"])
+      try check(
+        frame.boxes.count == 21 && capturedNames == expectedBoxNames,
+        "captured depth model coverage")
+      let proxyNames = Set(library.proxies.map(\.name))
+      for box in frame.boxes {
+        try check(
+          box.position.count == 3 && box.rotation.count == 4 && box.size.count == 3
+            && box.colour.count == 3, "captured depth model shape")
+        let node = try entity(
+          proxyNames.contains(box.name) ? "hero.proxy.\(box.name)" : "hero.\(box.name)")
+        let capturedRotation = SIMD4<Float>(box.rotation)
+        try check(
+          simd_distance(node.position(relativeTo: stage.root) - ground, SIMD3(box.position))
+            < 0.0003
+            && abs(simd_length(capturedRotation) - 1) < 0.00001
+            && abs(simd_dot(node.orientation(relativeTo: stage.root).vector, capturedRotation))
+              > 0.99999,
+          "captured depth transform \(box.name)")
+        let model = try #require(node.components[ModelComponent.self])
+        let material = try #require(model.materials.first as? SimpleMaterial)
+        var r: CGFloat = 0
+        var g: CGFloat = 0
+        var b: CGFloat = 0
+        var a: CGFloat = 0
+        try check(
+          simd_distance(model.mesh.bounds.extents, SIMD3(box.size)) < 0.00001
+            && material.color.tint.getRed(&r, green: &g, blue: &b, alpha: &a)
+            && simd_distance(SIMD3(Float(r), Float(g), Float(b)), SIMD3(box.colour)) < 0.00001
+            && a == 1,
+          "captured depth size/colour \(box.name)")
+      }
     }
   }
 #endif

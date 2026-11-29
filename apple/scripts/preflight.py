@@ -15,6 +15,7 @@ ASSETS = (
     "apple/sources/content/sprites/mannequin-atlas.json",
     "apple/sources/content/sprites/mannequin-atlas-0.png",
     "apple/sources/content/sprites/mannequin-atlas-1.png",
+    "apple/sources/content/sprites/mannequin-atlas-2.png",
     "apple/sources/content/sounds/strike-block.wav",
     "apple/sources/content/sounds/strike-body.wav",
     "apple/sources/content/sounds/sword-swing.wav",

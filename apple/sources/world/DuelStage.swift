@@ -35,6 +35,7 @@ final class DuelStage {
   var spriteUnsupported: [String] { spritePilot?.unsupported ?? [] }
   #if DEBUG
     private var spriteCaptureVisibility: [(Entity, Bool)]?
+    private var spriteReferenceMaterials: [(ModelEntity, [any Material])] = []
     var spritePresentation: SpritePresentation? { spritePilot?.presentation }
   #endif
 
@@ -103,8 +104,11 @@ final class DuelStage {
       spritePilot.overrideFrame = frame
       var sampled = fighter
       let elevation = fighter.location.elevation(at: fighter.position)
-      if frame.clip == "slash" {
-        var action = DuelAction(kind: .slash, direction: Movement.facing(yaw: fighter.yaw))
+      sampled.guarding = frame.clip == "guard"
+      if frame.clip == "slash" || frame.clip == "dodge" {
+        var action = DuelAction(
+          kind: frame.clip == "dodge" ? .dodge : .slash,
+          direction: Movement.facing(yaw: fighter.yaw))
         let progress = frame.phaseProgress!
         let p = action.profile
         switch frame.phase! {
@@ -114,8 +118,8 @@ final class DuelStage {
         }
         sampled.action = action
         pose(hero, fighter: sampled, deltaTime: 0, elevation: elevation)
-      } else if frame.clip == "run" {
-        let clip = MannequinLibrary.shared.clips["run"]!
+      } else if frame.clip == "run" || frame.clip == "walk" {
+        let clip = MannequinLibrary.shared.clips[frame.clip]!
         let seconds = frame.poseTime == 0 ? clip.duration : frame.poseTime
         var before = sampled
         before.position -= Movement.facing(yaw: sampled.yaw) * clip.nominalSpeed * seconds
@@ -145,15 +149,38 @@ final class DuelStage {
     }
 
     func presentSpriteFixtureContext(_ fighter: DuelFighter, projection: CameraProjection) {
+      // Match normal gameplay's storey policy; the old calibration restored ground bars
+      // over the cellar even though the live game hides them.
+      for frame in doorwayFrames { frame.isEnabled = fighter.location.level != .cellar }
       environment.presentCalibration(
         fighter: fighter, projection: projection,
-        points: spritePilot?.visualPoints(relativeTo: root) ?? [])
+        // Both depth arms must use the same selected-pose cutaway bounds, including
+        // the reference pass where only the real source assembly is visible.
+        points: spritePilot?.visualPoints(relativeTo: root, includingHidden: true) ?? [])
     }
 
     func showSpriteFixtureReference(_ visible: Bool) {
       hero.drawnFacing.isEnabled = visible
       hero.weapon.isEnabled = visible
       hero.shield.isEnabled = visible
+    }
+
+    func setSpriteFixtureReferenceWhite(_ enabled: Bool) {
+      if spriteReferenceMaterials.isEmpty {
+        func collect(_ node: Entity) {
+          if let model = node as? ModelEntity, let component = model.model {
+            spriteReferenceMaterials.append((model, component.materials))
+          }
+          for child in node.children { collect(child) }
+        }
+        for entity in [hero.drawnFacing, hero.weapon, hero.shield] { collect(entity) }
+      }
+      var white = UnlitMaterial(color: .white, applyPostProcessToneMap: false)
+      white.readsDepth = true
+      white.writesDepth = true
+      for (entity, original) in spriteReferenceMaterials {
+        entity.model?.materials = enabled ? [white] : original
+      }
     }
   #endif
   private var enemies: [Int: EnemyVisual] = [:]

@@ -170,7 +170,7 @@ def capture(device, mark, number, scenario, folder):
     return path if result.returncode == 0 else None
 
 
-def collect_sprite_trace(source, destination, summary):
+def collect_sprite_trace(source, destination, summary, *, atlas_path=None):
     """A requested candidate must record real loaded resources and visible card bindings."""
     if not source.is_file():
         raise SystemExit("Requested sprite pilot produced no sprite trace.")
@@ -178,15 +178,44 @@ def collect_sprite_trace(source, destination, summary):
     records = [json.loads(line) for line in source.read_text().splitlines() if line.strip()]
     headers = [r for r in records if r.get("record") == "resources"]
     frames = [r for r in records if r.get("record") == "frame"]
+    atlas = json.loads(Path(atlas_path or ROOT / "apple/sources/content/sprites/mannequin-atlas.json").read_text())
+    pages = atlas["pages"]
     if summary.get("renderer") != "sprite-pilot" or summary.get("gripMeasurement") != "hidden-3D-reference-only":
         raise SystemExit("Requested sprite pilot ran the wrong renderer or grip measurement.")
-    if len(headers) != 1 or headers[0].get("uniqueTextureResources") != 2 or len(headers[0].get("textures", [])) != 2:
+    if len(headers) != 1 or headers[0].get("renderer") != "sprite-pilot" \
+            or headers[0].get("uniqueTextureResources") != len(pages) \
+            or len(headers[0].get("textures", [])) != len(pages):
         raise SystemExit("Sprite trace is missing its actual shared-resource header.")
+    textures = headers[0]["textures"]
+    for texture, page in zip(textures, pages):
+        expected = {"file": page["file"], "sha256": page["sha256"], "width": page["size"][0],
+                    "height": page["size"][1], "depth": 1, "arrayLength": 1,
+                    "mipmapLevelCount": 1, "logicalTexelBytes": page["size"][0] * page["size"][1] * 4}
+        if any(texture.get(key) != value for key, value in expected.items()):
+            raise SystemExit("Sprite trace loaded texture hashes, dimensions or allocation differ from the atlas.")
+    if sum(t["logicalTexelBytes"] for t in textures) != atlas["rgba8BaseBytes"]:
+        raise SystemExit("Sprite trace logical texture budget differs from the atlas.")
     if not frames or len(frames) != summary.get("frames") or any(
             r.get("enabled") is not True or r.get("calibration") is not False
             or not isinstance(r.get("frame"), str) or not r["frame"]
             or r["frame"] != r.get("boundFrame") for r in frames):
         raise SystemExit("Sprite route has missing, stale or calibration-only card bindings.")
+    canonical = {frame["id"]: frame for frame in atlas["frames"]}
+    digests = {}
+    for frame in frames:
+        actual = canonical.get(frame["frame"])
+        if actual is None or frame.get("geometryMode") != "depth-mesh" \
+                or frame.get("meshFrame") != actual["id"] \
+                or frame.get("meshVertexCount") != len(actual["boxes"]) * 24 \
+                or frame.get("meshTriangleCount") != len(actual["boxes"]) * 12:
+            raise SystemExit("Sprite route has missing, stale or flat-control depth mesh bindings.")
+        page = pages[actual["page"]]
+        if frame.get("page") != actual["page"] or frame.get("pageHash") != page["sha256"]:
+            raise SystemExit("Sprite route has a stale or wrong texture page binding.")
+        digest = frame.get("meshSHA256")
+        if not isinstance(digest, str) or not re.fullmatch("[0-9a-f]{64}", digest) \
+                or digest != digests.setdefault(actual["id"], digest):
+            raise SystemExit("Sprite route has a missing or unstable actual depth mesh digest.")
 
 
 def play(device, scenario, folder, timeout, camera_pitch=None, camera_projection=None, visual_style=None,

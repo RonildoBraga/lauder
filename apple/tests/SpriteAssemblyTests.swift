@@ -84,23 +84,29 @@
       guard let ground = reference["ground"] else { throw Mismatch(reason: "missing actual root") }
       let e = assembly.equipment
       var action: DuelAction?
-      if frame.clip == "slash" {
-        var slash = DuelAction(kind: .slash, direction: [0, -1])
-        let p = slash.profile
+      if frame.clip == "slash" || frame.clip == "dodge" {
+        var value = DuelAction(
+          kind: frame.clip == "slash" ? .slash : .dodge, direction: [0, -1])
+        let p = value.profile
         let progress = frame.phaseProgress!
         switch frame.phase! {
-        case "windup": slash.elapsed = progress * p.windup
-        case "active": slash.elapsed = p.windup + progress * p.active
-        default: slash.elapsed = p.windup + p.active + progress * p.recovery
+        case "windup": value.elapsed = progress * p.windup
+        case "active": value.elapsed = p.windup + progress * p.active
+        default: value.elapsed = p.windup + p.active + progress * p.recovery
         }
-        action = slash
+        action = value
       }
       let turn = simd_quatf(angle: action?.bladeAngle ?? 0, axis: [0, 1, 0])
       let hilt = SIMD3<Float>(0, e.weaponHeight, 0) + turn.act([0, 0, -e.hiltDistance])
       let rightGrip = hilt + turn.act([0, 0, e.gripOffset])
       var world = library.world(library.sample(frame.clip, time: frame.poseTime))
+      if frame.clip == "guard" { library.brace(&world) }
       library.ground(&world)
       _ = library.fitArm(side: "R", target: rightGrip, world: &world)
+      let fixedShield = SIMD3<Float>(e.shieldHoldPosition)
+      if frame.clip == "guard" {
+        _ = library.fitArm(side: "L", target: fixedShield + [0, 0, e.gripOffset], world: &world)
+      }
       let yaw = simd_quatf(angle: frame.yawDegrees * .pi / 180, axis: [0, 1, 0])
 
       func part(_ name: String, local: MannequinJointPose, size: [Float], colour: String) throws {
@@ -168,8 +174,11 @@
       try part(
         "hero.shield",
         local: .init(
-          position: left.position + left.rotation.act([0, 0, -e.gripOffset]),
-          rotation: left.rotation), size: e.shieldSize, colour: "shield")
+          position:
+            frame.clip == "guard"
+            ? fixedShield : left.position + left.rotation.act([0, 0, -e.gripOffset]),
+          rotation: frame.clip == "guard" ? identity : left.rotation),
+        size: e.shieldSize, colour: "shield")
     }
   }
 #endif

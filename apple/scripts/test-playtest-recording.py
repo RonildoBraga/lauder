@@ -4,6 +4,7 @@
 import importlib.machinery
 import importlib.util
 import json
+import copy
 from pathlib import Path
 import subprocess
 import sys
@@ -16,6 +17,9 @@ sys.dont_write_bytecode = True
 loader = importlib.machinery.SourceFileLoader("playtest", str(Path(__file__).with_name("playtest")))
 playtest = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
 loader.exec_module(playtest)
+probe_loader = importlib.machinery.SourceFileLoader("sprite_probe", str(Path(__file__).with_name("sprite-probe")))
+probe = importlib.util.module_from_spec(importlib.util.spec_from_loader(probe_loader.name, probe_loader))
+probe_loader.exec_module(probe)
 POPEN = subprocess.Popen
 
 
@@ -87,32 +91,100 @@ class RecordingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="lauder-sprite-collection-") as temporary:
             source, destination = (Path(temporary) / name for name in ("input.jsonl", "kept.jsonl"))
             summary = {"renderer": "sprite-pilot", "gripMeasurement": "hidden-3D-reference-only", "frames": 1}
-            header = {"record": "resources", "uniqueTextureResources": 2, "textures": [{}, {}]}
+            atlas, header = self.sprite_resources(Path(temporary))
             frame = {"record": "frame", "enabled": True, "calibration": False,
-                     "frame": "idle.d0.s0", "boundFrame": "idle.d0.s0"}
+                     "frame": "idle.d0.s0", "boundFrame": "idle.d0.s0",
+                     "geometryMode": "depth-mesh", "meshFrame": "idle.d0.s0",
+                     "meshVertexCount": 504, "meshTriangleCount": 252, "meshSHA256": "f" * 64,
+                     "page": 2, "pageHash": "c" * 64}
             with self.assertRaisesRegex(SystemExit, "no sprite trace"):
-                playtest.collect_sprite_trace(source, destination, summary)
+                playtest.collect_sprite_trace(source, destination, summary, atlas_path=atlas)
             def save(records):
                 source.write_text("\n".join(json.dumps(r) for r in records) + "\n")
             save([header, frame])
-            playtest.collect_sprite_trace(source, destination, summary)
+            playtest.collect_sprite_trace(source, destination, summary, atlas_path=atlas)
             self.assertEqual(source.read_bytes(), destination.read_bytes())
             with self.assertRaisesRegex(SystemExit, "wrong renderer"):
-                playtest.collect_sprite_trace(source, destination, {"renderer": "3d"})
+                playtest.collect_sprite_trace(source, destination, {"renderer": "3d"}, atlas_path=atlas)
             for changed in ({"enabled": False}, {"boundFrame": "run.d0.s0"}, {"calibration": True},
                             {"frame": None, "boundFrame": None}, {"frame": "", "boundFrame": ""}):
                 save([header, {**frame, **changed}])
                 with self.assertRaisesRegex(SystemExit, "card bindings"):
-                    playtest.collect_sprite_trace(source, destination, summary)
+                    playtest.collect_sprite_trace(source, destination, summary, atlas_path=atlas)
             save([header, {"record": "frame", "enabled": True}])
             with self.assertRaisesRegex(SystemExit, "card bindings"):
-                playtest.collect_sprite_trace(source, destination, summary)
+                playtest.collect_sprite_trace(source, destination, summary, atlas_path=atlas)
             save([header, frame])
             with self.assertRaisesRegex(SystemExit, "card bindings"):
-                playtest.collect_sprite_trace(source, destination, {**summary, "frames": 2})
+                playtest.collect_sprite_trace(source, destination, {**summary, "frames": 2}, atlas_path=atlas)
             save([header])
             with self.assertRaisesRegex(SystemExit, "card bindings"):
-                playtest.collect_sprite_trace(source, destination, summary)
+                playtest.collect_sprite_trace(source, destination, summary, atlas_path=atlas)
+
+            for changed in ({"geometryMode": "flat-card-control"}, {"meshFrame": "run.d0.s0"},
+                            {"meshVertexCount": 4}, {"meshTriangleCount": 2},
+                            {"frame": "unknown", "boundFrame": "unknown"}):
+                save([header, {**frame, **changed}])
+                with self.assertRaisesRegex(SystemExit, "depth mesh bindings"):
+                    playtest.collect_sprite_trace(source, destination, summary, atlas_path=atlas)
+            for changed in ({"page": 0}, {"pageHash": "a" * 64}):
+                save([header, {**frame, **changed}])
+                with self.assertRaisesRegex(SystemExit, "texture page binding"):
+                    playtest.collect_sprite_trace(source, destination, summary, atlas_path=atlas)
+            for changed in ({"meshSHA256": None}, {"meshSHA256": "invalid"}):
+                save([header, {**frame, **changed}])
+                with self.assertRaisesRegex(SystemExit, "mesh digest"):
+                    playtest.collect_sprite_trace(source, destination, summary, atlas_path=atlas)
+            save([header, frame, {**frame, "meshSHA256": "a" * 64}])
+            with self.assertRaisesRegex(SystemExit, "mesh digest"):
+                playtest.collect_sprite_trace(source, destination, {**summary, "frames": 2}, atlas_path=atlas)
+
+    def sprite_resources(self, folder):
+        pages = [{"file": f"mannequin-atlas-{i}.png", "size": [128, 64 + i * 4],
+                  "sha256": character * 64} for i, character in enumerate("abc")]
+        textures = [{"file": page["file"], "sha256": page["sha256"], "width": page["size"][0],
+                     "height": page["size"][1], "depth": 1, "arrayLength": 1, "mipmapLevelCount": 1,
+                     "logicalTexelBytes": page["size"][0] * page["size"][1] * 4} for page in pages]
+        atlas = folder / "atlas.json"
+        atlas.write_text(json.dumps({"version": 2, "pages": pages,
+            "rgba8BaseBytes": sum(t["logicalTexelBytes"] for t in textures),
+            "frames": [{"id": "idle.d0.s0", "page": 2, "boxes": [{}] * 21}]}))
+        return atlas, {"record": "resources", "renderer": "sprite-pilot",
+                       "uniqueTextureResources": len(pages), "textures": textures}
+
+    def test_sprite_resource_header_tracks_atlas_page_count_hashes_dimensions_and_bytes(self):
+        with tempfile.TemporaryDirectory(prefix="lauder-sprite-resources-") as temporary:
+            folder = Path(temporary)
+            atlas, header = self.sprite_resources(folder)
+            summary = {"renderer": "sprite-pilot", "gripMeasurement": "hidden-3D-reference-only", "frames": 0}
+            source, destination = folder / "trace.jsonl", folder / "kept.jsonl"
+            # No frames are intentionally supplied: the resource contract must pass before
+            # the later route gate rejects the absent gameplay evidence.
+            source.write_text(json.dumps(header) + "\n")
+            with self.assertRaisesRegex(SystemExit, "card bindings"):
+                playtest.collect_sprite_trace(source, destination, summary, atlas_path=atlas)
+            mutations = [("file", "wrong.png"), ("sha256", "0" * 64), ("width", 129),
+                         ("height", 70), ("logicalTexelBytes", 0), ("mipmapLevelCount", 2)]
+            for key, value in mutations:
+                changed = copy.deepcopy(header)
+                changed["textures"][2][key] = value
+                source.write_text(json.dumps(changed) + "\n")
+                with self.assertRaisesRegex(SystemExit, "loaded texture"):
+                    playtest.collect_sprite_trace(source, destination, summary, atlas_path=atlas)
+            for key, value in [("uniqueTextureResources", 2), ("textures", header["textures"][:2])]:
+                source.write_text(json.dumps({**header, key: value}) + "\n")
+                with self.assertRaisesRegex(SystemExit, "resource header"):
+                    playtest.collect_sprite_trace(source, destination, summary, atlas_path=atlas)
+
+    def test_probe_capture_journal_appends_without_rewriting_earlier_evidence(self):
+        with tempfile.TemporaryDirectory(prefix="lauder-probe-journal-") as temporary:
+            path = Path(temporary) / "capture-index.jsonl"
+            first, second = {"epoch": 0, "mesh": [1, 2, 3]}, {"epoch": 1, "mesh": [4, 5, 6]}
+            probe.append_capture(path, first)
+            prefix = path.read_bytes()
+            probe.append_capture(path, second)
+            self.assertTrue(path.read_bytes().startswith(prefix))
+            self.assertEqual([json.loads(line) for line in path.read_text().splitlines()], [first, second])
 
     def setUp(self):
         self.children = []

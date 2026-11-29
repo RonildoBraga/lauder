@@ -22,9 +22,9 @@
       simulation.step(DuelCommand(dodgePressed: true), deltaTime: DuelSimulation.fixedStep)
       #expect(simulation.hero.action?.kind == .dodge)
       stage.present(simulation, deltaTime: DuelSimulation.fixedStep)
-      #expect(stage.spriteEnabled && stage.spriteUnsupported == ["dodge"])
+      #expect(stage.spriteEnabled && stage.spriteUnsupported.isEmpty)
       #expect(stage.spritePresentation?.requestedClip == "dodge")
-      #expect(stage.spritePresentation?.boundFrame.hasPrefix("idle.") == true)
+      #expect(stage.spritePresentation?.boundFrame.hasPrefix("dodge.") == true)
       #expect(stage.spritePresentation?.enabledCardEntities == 1)
       #expect(stage.root.findEntity(named: "hero.drawn-facing")?.isEnabled == false)
     }
@@ -41,8 +41,9 @@
     @Test func loadedPagesAreSharedAndHaveActualUncompressedNoMipFacts() async throws {
       let a = try await SpritePilot.shared()
       let b = try await SpritePilot.shared()
-      #expect(a === b && a.textures.count == 2)
-      #expect(Set(a.textures.map(ObjectIdentifier.init)).count == 2)
+      #expect(a === b && a.textures.count == a.atlas.pages.count)
+      #expect(Set(a.textures.map(ObjectIdentifier.init)).count == a.atlas.pages.count)
+      #expect(a.meshes.count == 416 && Set(a.meshes.values.map(ObjectIdentifier.init)).count == 416)
       #expect(
         a.facts.allSatisfy { $0.mipmapLevelCount == 1 && $0.depth == 1 && $0.arrayLength == 1 })
       #expect(a.facts.compactMap(\.logicalTexelBytes).reduce(0, +) == a.atlas.rgba8BaseBytes)
@@ -83,7 +84,7 @@
       #expect(coloured.color.texture?.swizzle.green == .green)
       #expect(coloured.color.texture?.swizzle.blue == .blue)
       #expect(pilot.presentation?.whiteSilhouette == false)
-      #expect(pilot.presentation?.uniqueTextureResources == 2)
+      #expect(pilot.presentation?.uniqueTextureResources == pilot.resources.atlas.pages.count)
       #expect(pilot.presentation?.cachedCardEntities == 2)
       #expect(pilot.presentation?.enabledCardEntities == 1)
       #expect(Set(pilot.root.children.map(ObjectIdentifier.init)) == cachedEntities)
@@ -116,7 +117,7 @@
       }
     }
 
-    @Test func cellPivotStaysAtTheActualGroundAcrossEveryCanvasAndStorey() async throws {
+    @Test func capturedDepthSurfacesKeepTheActualGroundAcrossEveryCanvasAndStorey() async throws {
       let stage = DuelStage(style: .continuous)
       try await stage.enableSpritePilot()
       let pilot = stage.spritePilot!
@@ -127,11 +128,20 @@
             position: position, location: DuelLocation(level: level),
             yaw: frame.yawDegrees * .pi / 180, health: 100)
           stage.presentSpriteFixture(fighter, frame: frame)
-          let actual = pilot.pixelWorld(frame.pivot, frame: frame, relativeTo: stage.root)
+          let actual = pilot.root.convert(position: .zero, to: stage.root)
           let expected = SIMD3<Float>(position.x, DungeonLayout.level(level).elevation, position.y)
           #expect(simd_distance(actual, expected) < 0.00001)
-          let normal = pilot.card.orientation(relativeTo: stage.root).act([0, 0, 1])
-          #expect(simd_distance(normal, SIMD3<Float>(sqrt(0.5), 0, sqrt(0.5))) < 0.00001)
+          #expect(pilot.card.position == .zero && pilot.card.scale == SIMD3<Float>(repeating: 1))
+          let forward = pilot.card.orientation(relativeTo: stage.root).act([0, 0, 1])
+          #expect(simd_distance(forward, SIMD3<Float>(0, 0, 1)) < 0.00001)
+          let report = pilot.meshReport(relativeTo: stage.root)
+          #expect(report.positions.count == 504 && report.indices.count == 756)
+          for index in report.positions.indices {
+            let local = report.positions[index]
+            let world = report.worldPositions[index]
+            let point = SIMD3<Float>(local[0], local[1], local[2]) + expected
+            #expect(simd_distance(point, SIMD3<Float>(world[0], world[1], world[2])) < 0.00001)
+          }
         }
       }
     }
@@ -162,15 +172,30 @@
       stage.presentSpriteFixture(fighter, frame: frame)
       #expect(pilot.presentation?.frame == frame.id)
       #expect(pilot.presentation?.boundFrame == "idle.d2.s0")
+      pilot.fault = .none
+      stage.presentSpriteFixture(fighter, frame: frame)
+      let normal = pilot.meshReport(relativeTo: stage.root)
+      #expect(pilot.presentation?.meshFrame == frame.id)
       pilot.fault = .flipped
       stage.presentSpriteFixture(fighter, frame: frame)
-      #expect(pilot.presentation!.uvDeterminant > 0)
-      #expect(pilot.presentation!.uvCorners[0][1] < pilot.presentation!.uvCorners[2][1])
+      let reflected = pilot.meshReport(relativeTo: stage.root)
+      #expect(reflected.positions == normal.positions && reflected.indices == normal.indices)
+      #expect(reflected.sha256 != normal.sha256)
+      for index in normal.rawUVs.indices {
+        #expect(abs(normal.rawUVs[index][0] - reflected.rawUVs[index][0]) < 0.00001)
+        #expect(abs(normal.rawUVs[index][1] + reflected.rawUVs[index][1] - 1) < 0.00001)
+      }
+      #expect(pilot.presentation?.meshSHA256 == reflected.sha256)
+      pilot.fault = .flat
+      stage.presentSpriteFixture(fighter, frame: frame)
+      #expect(pilot.presentation?.geometryMode == "flat-card-control")
+      #expect(pilot.presentation?.meshFrame == "flat-control")
+      #expect(pilot.meshReport(relativeTo: stage.root).positions.count == 4)
       pilot.fault = .stale
       stage.presentSpriteFixture(fighter, frame: frame)
-      #expect(pilot.presentation!.uvDeterminant < 0)
-      #expect(pilot.card.model!.mesh === pilot.resources.mesh)
+      #expect(pilot.card.model!.mesh === pilot.resources.meshes["idle.d2.s0"])
       #expect(pilot.presentation?.boundFrame == "idle.d2.s0")
+      #expect(pilot.presentation?.meshFrame == "idle.d2.s0")
       pilot.fault = .missing
       stage.presentSpriteFixture(fighter, frame: frame)
       #expect(pilot.presentation?.enabled == false && !pilot.card.isEnabledInHierarchy)
