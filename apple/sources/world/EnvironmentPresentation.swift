@@ -205,11 +205,13 @@ final class EnvironmentPresentation {
       let silhouette = projectedBounds(
         minimum: body + [-0.4, 0, -0.4], maximum: body + [0.4, 2, 0.4], projection: projection)
     else { return true }
-    let margin: Float = 0.003
-    return contour.maximum.x >= silhouette.minimum.x - margin
-      && contour.minimum.x <= silhouette.maximum.x + margin
-      && contour.maximum.y >= silhouette.minimum.y - margin
-      && contour.minimum.y <= silhouette.maximum.y + margin
+    // The world uses aspect 1 for visibility; viewport readbacks use the real aspect.
+    // Scale horizontal padding with it so both protect the same world-space margin.
+    let margin = SIMD2<Float>(0.003 / projection.aspect, 0.003)
+    return contour.maximum.x >= silhouette.minimum.x - margin.x
+      && contour.minimum.x <= silhouette.maximum.x + margin.x
+      && contour.maximum.y >= silhouette.minimum.y - margin.y
+      && contour.minimum.y <= silhouette.maximum.y + margin.y
   }
 
   private static func projectedBounds(
