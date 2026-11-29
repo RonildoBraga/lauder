@@ -115,10 +115,11 @@
       let lights = stage.root.children.filter {
         $0.components[DirectionalLightComponent.self] != nil
       }
-      #expect(lights.count == 2 && lights.allSatisfy(\.isEnabled))
+      #expect(lights.count == 2)
+      for light in lights { #expect(light.isEnabled) }
       stage.setSpriteFixtureVisibility(environmentVisible: false, cardVisible: false)
       stage.showSpriteFixtureReference(true)
-      #expect(lights.allSatisfy(\.isEnabled))
+      for light in lights { #expect(light.isEnabled) }
       #expect(stage.root.findEntity(named: "hero.drawn-facing")?.isEnabled == true)
       #expect(stage.root.findEntity(named: "hero.weapon")?.isEnabled == true)
     }

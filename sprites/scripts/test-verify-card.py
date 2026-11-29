@@ -89,6 +89,34 @@ class RasterTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 host.validate_ready({**ready, key: value}, 4)
 
+    def test_monolithic_and_split_debug_code_are_bound_and_release_resources_do_not_count(self):
+        with tempfile.TemporaryDirectory(prefix="lauder-probe-code-") as temporary:
+            root = Path(temporary)
+            monolithic = root / "monolithic.app"
+            monolithic.mkdir()
+            (monolithic / "Lauder").write_bytes(b"debug-code LauderSpriteProbe")
+            hashes, found = host.debug_code(monolithic, "Lauder")
+            self.assertEqual(found, ["Lauder"])
+            self.assertEqual(set(hashes), {"Lauder"})
+            split = root / "split.app"
+            split.mkdir()
+            (split / "Lauder").write_bytes(b"launcher-stub")
+            (split / "Lauder.debug.dylib").write_bytes(b"debug-code LauderSpriteProbe")
+            hashes, found = host.debug_code(split, "Lauder")
+            self.assertEqual(found, ["Lauder.debug.dylib"])
+            self.assertEqual(set(hashes), {"Lauder", "Lauder.debug.dylib"})
+            host.installed_code_matches(split, hashes)
+            (split / "Lauder.debug.dylib").write_bytes(b"different-debug-code LauderSpriteProbe")
+            with self.assertRaisesRegex(ValueError, "Installed app code differs"):
+                host.installed_code_matches(split, hashes)
+            release = root / "release.app"
+            release.mkdir()
+            (release / "Lauder").write_bytes(b"release-code-without-probe")
+            (release / "resource.json").write_bytes(b"LauderSpriteProbe")
+            (release / "unrelated.dylib").write_bytes(b"LauderSpriteProbe")
+            with self.assertRaisesRegex(ValueError, "does not contain the Debug"):
+                host.debug_code(release, "Lauder")
+
     def test_actual_viewport_must_fit_screenshot_and_keep_fixed_camera(self):
         ready = {"camera": {"viewportRectPoints": [4, 6, 100, 50], "displayScale": 2,
                             "viewportAspect": 2, "orthographicHeight": 14.998108857}}

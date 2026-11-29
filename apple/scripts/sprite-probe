@@ -36,6 +36,29 @@ def sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+def debug_code(app, executable_name):
+    """Xcode may keep Debug code in the adjacent dylib behind a small launcher stub."""
+    app = Path(app)
+    executable = app / executable_name
+    candidates = [executable, app / (executable_name + ".debug.dylib")]
+    probe_payloads = [p.name for p in candidates if p.is_file()
+                      and b"LauderSpriteProbe" in p.read_bytes()]
+    if not executable.is_file() or not probe_payloads:
+        raise ValueError("The supplied app does not contain the Debug sprite probe code")
+    payloads = [executable, *sorted(app.glob("*.dylib"))]
+    if any(p.is_symlink() or not p.is_file() for p in payloads):
+        raise ValueError("Code payloads must be ordinary app files")
+    return {p.name: sha(p) for p in payloads}, probe_payloads
+
+
+def installed_code_matches(app, expected):
+    actual = {p.name: sha(p) for p in [Path(app) / name for name in expected] if p.is_file()}
+    dylibs = {p.name for p in Path(app).glob("*.dylib")}
+    if actual != expected or dylibs != {name for name in expected if name.endswith(".dylib")}:
+        raise ValueError("Installed app code differs from supplied executable/dylib payloads")
+    return actual
+
+
 def atomic(path, value):
     temporary = path.with_name(path.name + ".tmp")
     with temporary.open("x") as output:
@@ -103,8 +126,10 @@ def main():
     if info.get("CFBundleIdentifier") != BUNDLE or info.get("CFBundleSupportedPlatforms") != ["iPhoneSimulator"]:
         parser.error("Expected the Lauder Simulator app")
     executable = app / info["CFBundleExecutable"]
-    if b"LauderSpriteProbe" not in executable.read_bytes():
-        parser.error("The supplied app does not contain the Debug sprite probe")
+    try:
+        code_payloads, probe_payloads = debug_code(app, info["CFBundleExecutable"])
+    except ValueError as error:
+        parser.error(str(error))
     devices = json.loads(command(["xcrun", "simctl", "list", "devices", "available", "--json"]))
     selected = [d for group in devices["devices"].values() for d in group if d["udid"] == args.device]
     if len(selected) != 1 or selected[0]["state"] != "Booted" or not selected[0]["name"].startswith("iPhone"):
@@ -135,6 +160,7 @@ def main():
             "createdAt": now(), "probeName": args.name, "sourceCommit": source, "sourceTree": tree,
             "sourceStatus": status, "cleanCheckout": not status,
             "appExecutableSHA256": sha(executable), "inputs": inputs,
+            "appCodeSHA256": code_payloads, "probePayloads": probe_payloads,
             "scope": "paused calibration, not gameplay, residency or phone evidence"})
         helper = output / "ProbePixels"
         command(["xcrun", "swiftc", "-swift-version", "6", "-parse-as-library", "-O",
@@ -146,8 +172,10 @@ def main():
         if probe.exists():
             raise ValueError("Probe folder already exists; choose a fresh name")
         installed = Path(command(["xcrun", "simctl", "get_app_container", args.device, BUNDLE, "app"]))
-        if sha(installed / info["CFBundleExecutable"]) != sha(executable):
-            raise ValueError("Installed executable differs from supplied app")
+        installed_payloads = installed_code_matches(installed, code_payloads)
+        atomic(output / "installation.json", {"at": now(), "bundleIdentifier": BUNDLE,
+            "suppliedCodeSHA256": code_payloads, "installedCodeSHA256": installed_payloads,
+            "probePayloads": probe_payloads, "allCodeBytesMatch": True})
         command(["xcrun", "simctl", "launch", "--terminate-running-process", args.device, BUNDLE,
                  "-LauderSpritePilot", "YES", "-LauderSpriteProbe", args.name])
         launched = True
