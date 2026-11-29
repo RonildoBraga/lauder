@@ -11,6 +11,7 @@ struct MannequinStyleTests {
       for offset: Float in [-0.49, 0, 0.49] {
         let yaw = centre + offset * sector
         #expect(MannequinStyle.continuous.drawnYaw(for: yaw) == yaw)
+        #expect(MannequinStyle.held.drawnYaw(for: yaw) == yaw)
         #expect(angleGap(MannequinStyle.stepped.drawnYaw(for: yaw), centre) < 0.00001)
       }
       let boundary = centre + sector / 2

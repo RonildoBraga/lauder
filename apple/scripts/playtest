@@ -35,7 +35,7 @@ BUNDLE = "com.ronildo.lauder"
 SCENARIOS = ["outdoor-journey", "outdoor-defence", "outdoor-recovery", "outdoor-focus", "outdoor-sprint", "outdoor-lunge", "outdoor-shortcut"]
 CAMERA_PITCHES = ["30.5", "35", "40"]
 CAMERA_PROJECTIONS = ["perspective", "orthographic"]
-VISUAL_STYLES = ["continuous", "stepped"]
+VISUAL_STYLES = ["continuous", "stepped", "held"]
 
 
 def say(message):
@@ -249,7 +249,7 @@ def main():
     parser.add_argument("--camera-projection", choices=CAMERA_PROJECTIONS,
                         help="Debug-only matched-scale projection comparison")
     parser.add_argument("--visual-style", choices=VISUAL_STYLES,
-                        help="Debug-only P0 mannequin comparison at the fixed 35-degree camera")
+                        help="P0 comparison: continuous, stepped+snapped, or held travel with smooth facing/actions")
     options = parser.parse_args()
     if options.list:
         print("\n".join(SCENARIOS))

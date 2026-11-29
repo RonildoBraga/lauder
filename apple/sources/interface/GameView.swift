@@ -205,6 +205,14 @@ struct GameView: View {
       Text("Lauder \(AppVersion.current)")
         .font(.caption2)
         .foregroundStyle(.secondary)
+      Text(
+        world.visualStyle == .held
+          ? "Motion preview: stepped travel, smooth actions"
+          : (world.visualStyle == .continuous
+            ? "Motion preview: continuous" : "Motion preview: eight headings")
+      )
+      .font(.caption2)
+      .foregroundStyle(.secondary)
     }
     .padding(18)
     .frostedPanel(cornerRadius: 14)

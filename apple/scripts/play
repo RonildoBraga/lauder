@@ -45,7 +45,7 @@ def main():
     parser.add_argument("--camera-projection", choices=tools.CAMERA_PROJECTIONS,
                         help="Debug-only matched-scale projection comparison")
     parser.add_argument("--visual-style", choices=tools.VISUAL_STYLES,
-                        help="Debug-only P0 mannequin comparison at the fixed 35-degree camera")
+                        help="P0 comparison: continuous, stepped+snapped, or held travel with smooth facing/actions")
     options = parser.parse_args()
     arguments = tools.presentation_arguments(options.camera_pitch, options.camera_projection,
                                              options.visual_style)

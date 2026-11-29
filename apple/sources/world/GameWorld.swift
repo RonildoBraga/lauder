@@ -33,6 +33,7 @@ final class GameWorld {
 
   var isActive: Bool { applicationActive && presented }
   var isPaused: Bool { session.mode == .paused }
+  var visualStyle: MannequinStyle { stage.visualStyle }
 
   init(style: MannequinStyle = .current) {
     stage = DuelStage(style: style)

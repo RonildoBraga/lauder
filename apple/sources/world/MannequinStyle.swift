@@ -2,15 +2,18 @@ import Foundation
 
 /// A launch-time visual comparison; gameplay facing and all rule clocks remain continuous.
 enum MannequinStyle: String, Codable, CaseIterable, Sendable {
-  case continuous, stepped
+  case continuous, stepped, held
 
   static let current: Self = {
     #if DEBUG
-      if UserDefaults.standard.string(forKey: "LauderVisualStyle") == "stepped" {
-        return .stepped
+      if let name = UserDefaults.standard.string(forKey: "LauderVisualStyle"),
+        let requested = Self(rawValue: name)
+      {
+        return requested
       }
     #endif
-    return .continuous
+    // This preview holds idle/travel poses while keeping facing and contact actions continuous.
+    return .held
   }()
 
   static let poseInterval: Float = 1 / 12

@@ -31,6 +31,7 @@ final class DuelStage {
 
   private let hero: Figure
   private let enemy: Figure
+  var visualStyle: MannequinStyle { hero.mannequin.style }
   #if DEBUG
     var heroPresentation: MannequinPresentation { Self.presentation(hero) }
     var enemyPresentation: MannequinPresentation { Self.presentation(enemy) }
@@ -551,8 +552,8 @@ final class DuelStage {
       figure.shield.isEnabled && fighter.guarding
       ? figure.shield.position + figure.shield.orientation.act([0, 0, 0.08]) : nil
     func drawnTarget(_ position: SIMD3<Float>) -> SIMD3<Float> {
-      figure.mannequin.style == .continuous
-        ? position : figure.drawnFacing.convert(position: position, from: figure.body)
+      figure.mannequin.style == .stepped
+        ? figure.drawnFacing.convert(position: position, from: figure.body) : position
     }
     figure.mannequin.pose(
       fighter: fighter, deltaTime: deltaTime,

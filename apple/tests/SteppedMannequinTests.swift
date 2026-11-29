@@ -44,8 +44,10 @@ struct SteppedMannequinTests {
     #expect(mannequin.basePoseRevision == revision + 2, "same-phase authored-time rewind refreshes")
   }
 
-  @Test func phaseGuardReactionAndDeathRefreshImmediatelyEvenInsideOneBucket() throws {
-    let mannequin = Mannequin(name: "events", color: .gray, style: .stepped)
+  @Test(arguments: [MannequinStyle.stepped, .held])
+  func phaseGuardReactionAndDeathRefreshImmediatelyEvenInsideOneBucket(style: MannequinStyle) throws
+  {
+    let mannequin = Mannequin(name: "events", color: .gray, style: style)
     var fighter = fighter()
     var action = DuelAction(kind: .slash, direction: [0, -1])
     fighter.action = action
@@ -84,8 +86,9 @@ struct SteppedMannequinTests {
     #expect(mannequin.root.orientation.vector != simd_quatf().vector)
   }
 
-  @Test func travelAccumulatesEveryFrameWhilePoseIsHeldAndBlockedTravelStops() {
-    let mannequin = Mannequin(name: "travel", color: .gray, style: .stepped)
+  @Test(arguments: [MannequinStyle.stepped, .held])
+  func travelAccumulatesEveryFrameWhilePoseIsHeldAndBlockedTravelStops(style: MannequinStyle) {
+    let mannequin = Mannequin(name: "travel", color: .gray, style: style)
     var fighter = fighter()
     mannequin.pose(fighter: fighter, deltaTime: 0)
     let speed: Float = 2.8
@@ -114,8 +117,11 @@ struct SteppedMannequinTests {
     #expect(mannequin.selectedClip == "idle", "wall-blocked movement does not animate footsteps")
   }
 
-  @Test func pauseHoldsTheActualJointsAndResetDiscardsTheSampleAndTravelHistory() throws {
-    let mannequin = Mannequin(name: "reset", color: .gray, style: .stepped)
+  @Test(arguments: [MannequinStyle.stepped, .held])
+  func pauseHoldsTheActualJointsAndResetDiscardsTheSampleAndTravelHistory(style: MannequinStyle)
+    throws
+  {
+    let mannequin = Mannequin(name: "reset", color: .gray, style: style)
     var fighter = fighter()
     mannequin.pose(fighter: fighter, deltaTime: 0)
     fighter.position.y -= 0.03
@@ -161,12 +167,15 @@ struct SteppedMannequinTests {
   }
 
   /// Natural reach is deliberately measured, never repaired by stretching or moving the weapon.
-  @Test(arguments: [DuelAction.Kind.slash, .sweep, .thrust])
-  func sectorEdgeGripsReportTheTrueReachGapDuringLiveActions(kind: DuelAction.Kind) throws {
+  @Test(
+    arguments: [DuelAction.Kind.slash, .sweep, .thrust], [MannequinStyle.stepped, .held])
+  func sectorEdgeGripsReportTheTrueReachGapDuringLiveActions(
+    kind: DuelAction.Kind, style: MannequinStyle
+  ) throws {
     let body = Entity()
     let wrapper = Entity()
     body.addChild(wrapper)
-    let mannequin = Mannequin(name: "edges", color: .gray, style: .stepped)
+    let mannequin = Mannequin(name: "edges", color: .gray, style: style)
     wrapper.addChild(mannequin.root)
     var fighter = fighter()
     for sector in 0..<8 {
@@ -174,7 +183,7 @@ struct SteppedMannequinTests {
         fighter.yaw = Float(sector) * .pi / 4 + .pi / 8 + epsilon
         body.orientation = simd_quatf(angle: fighter.yaw, axis: [0, 1, 0])
         wrapper.orientation = simd_quatf(
-          angle: MannequinStyle.stepped.drawnYaw(for: fighter.yaw) - fighter.yaw, axis: [0, 1, 0])
+          angle: style.drawnYaw(for: fighter.yaw) - fighter.yaw, axis: [0, 1, 0])
         for step in 0...60 {
           var action = DuelAction(kind: kind, direction: [0, -1])
           action.elapsed = action.duration * Float(step) / 60
@@ -194,15 +203,16 @@ struct SteppedMannequinTests {
     }
   }
 
-  @Test func sectorEdgeGuardGripsReportTheTrueReachGap() {
-    let mannequin = Mannequin(name: "guard-edge", color: .gray, style: .stepped)
+  @Test(arguments: [MannequinStyle.stepped, .held])
+  func sectorEdgeGuardGripsReportTheTrueReachGap(style: MannequinStyle) {
+    let mannequin = Mannequin(name: "guard-edge", color: .gray, style: style)
     var fighter = fighter()
     fighter.guarding = true
     for sector in 0..<8 {
       for epsilon: Float in [-0.0001, 0.0001] {
         fighter.yaw = Float(sector) * .pi / 4 + .pi / 8 + epsilon
         let inverse = simd_quatf(
-          angle: fighter.yaw - MannequinStyle.stepped.drawnYaw(for: fighter.yaw), axis: [0, 1, 0])
+          angle: fighter.yaw - style.drawnYaw(for: fighter.yaw), axis: [0, 1, 0])
         let target = inverse.act(SIMD3<Float>(-0.18, 1.05, -0.44))
         mannequin.pose(
           fighter: fighter, deltaTime: 1 / 120,

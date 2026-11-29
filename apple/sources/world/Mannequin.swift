@@ -146,7 +146,13 @@ final class Mannequin {
       clip: selectedClip, phase: fighter.action?.phase, guarding: fighter.guarding,
       recoiling: fighter.hitFlash > 0, staggered: fighter.stagger > 0, alive: fighter.health > 0)
     let bucket = Int(floor(idleTime / MannequinStyle.poseInterval))
-    if style == .continuous || baseKey != key || baseBucket != bucket || time < sampledPoseTime
+    // The pose-only preview holds idle and travel motion. Contact poses stay current so the
+    // shoulders can reach continuously aimed equipment without stretching natural bones.
+    let liveContact =
+      style == .held
+      && (fighter.action != nil || fighter.guarding || fighter.hitFlash > 0 || fighter.stagger > 0)
+    if style == .continuous || liveContact || baseKey != key || baseBucket != bucket
+      || time < sampledPoseTime
       || renewedReaction
     {
       var local = library.sample(selectedClip, time: time)
