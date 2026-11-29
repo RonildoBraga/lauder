@@ -51,8 +51,12 @@ def camera_arguments(pitch, projection=None):
             + (["-LauderCameraProjection", projection] if projection else []))
 
 
-def presentation_arguments(pitch=None, projection=None, style=None):
+def presentation_arguments(pitch=None, projection=None, style=None, sprite_pilot=False):
     """P0 uses the agreed camera in both arms; historical camera studies stay available."""
+    if sprite_pilot:
+        if pitch not in (None, "35") or projection not in (None, "orthographic") or style:
+            raise SystemExit("The sprite pilot requires 35 degrees, orthographic projection and no P0 style override.")
+        return camera_arguments("35", "orthographic") + ["-LauderSpritePilot", "YES"]
     if style:
         if pitch not in (None, "35") or projection not in (None, "orthographic"):
             raise SystemExit("The P0 visual comparison requires 35 degrees and orthographic projection.")
@@ -166,8 +170,28 @@ def capture(device, mark, number, scenario, folder):
     return path if result.returncode == 0 else None
 
 
-def play(device, scenario, folder, timeout, camera_pitch=None, camera_projection=None, visual_style=None):
-    arguments = presentation_arguments(camera_pitch, camera_projection, visual_style)
+def collect_sprite_trace(source, destination, summary):
+    """A requested candidate must record real loaded resources and visible card bindings."""
+    if not source.is_file():
+        raise SystemExit("Requested sprite pilot produced no sprite trace.")
+    shutil.copy(source, destination)
+    records = [json.loads(line) for line in source.read_text().splitlines() if line.strip()]
+    headers = [r for r in records if r.get("record") == "resources"]
+    frames = [r for r in records if r.get("record") == "frame"]
+    if summary.get("renderer") != "sprite-pilot" or summary.get("gripMeasurement") != "hidden-3D-reference-only":
+        raise SystemExit("Requested sprite pilot ran the wrong renderer or grip measurement.")
+    if len(headers) != 1 or headers[0].get("uniqueTextureResources") != 2 or len(headers[0].get("textures", [])) != 2:
+        raise SystemExit("Sprite trace is missing its actual shared-resource header.")
+    if not frames or len(frames) != summary.get("frames") or any(
+            r.get("enabled") is not True or r.get("calibration") is not False
+            or not isinstance(r.get("frame"), str) or not r["frame"]
+            or r["frame"] != r.get("boundFrame") for r in frames):
+        raise SystemExit("Sprite route has missing, stale or calibration-only card bindings.")
+
+
+def play(device, scenario, folder, timeout, camera_pitch=None, camera_projection=None, visual_style=None,
+         sprite_pilot=False):
+    arguments = presentation_arguments(camera_pitch, camera_projection, visual_style, sprite_pilot)
     run(["xcrun", "simctl", "terminate", device, BUNDLE])
     results = documents(device) / scenario
     shutil.rmtree(results, ignore_errors=True)
@@ -212,6 +236,9 @@ def play(device, scenario, folder, timeout, camera_pitch=None, camera_projection
     shutil.copy(summary_file, folder / f"{scenario}-summary.json")
     shutil.copy(results / "trace.csv", folder / f"{scenario}-trace.csv")
     shutil.copy(results / "opponents.csv", folder / f"{scenario}-opponents.csv")
+    if sprite_pilot:
+        collect_sprite_trace(results / "sprite-trace.jsonl",
+                             folder / f"{scenario}-sprite-trace.jsonl", summary)
     return summary, images
 
 
@@ -231,10 +258,11 @@ def report(summary, images):
     say(f"    camera pitch {summary['cameraPitch']} degrees; offset {summary['cameraOffset']}")
     say(f"    projection {summary['cameraProjection']}; wind-up indicators {summary['warningsShown']}")
     say(f"    visible wind-ups {summary['windupsWarned']}/{summary['windupsObserved']}")
-    say(f"    actual style {summary['visualStyle']}; base poses held/changed "
+    say(f"    renderer {summary.get('renderer', '3d')}; actual style {summary['visualStyle']}; base poses held/changed "
         f"{summary['heldBasePoseFrames']}/{summary['changedBasePoseFrames']}; "
         f"natural-grip gate {'PASS' if summary['naturalGripGatePassed'] else 'FAIL'} "
-        f"(right {summary['maximumRightGripGap']:.4f} m, left {summary['maximumLeftGripGap']:.4f} m)")
+        f"({summary.get('gripMeasurement', 'actual-3D')}; right {summary['maximumRightGripGap']:.4f} m, "
+        f"left {summary['maximumLeftGripGap']:.4f} m)")
     for image in images:
         say(f"    still: {image.relative_to(ROOT) if image.is_relative_to(ROOT) else image}")
 
@@ -251,6 +279,8 @@ def main():
                         help="Debug-only matched-scale projection comparison")
     parser.add_argument("--visual-style", choices=VISUAL_STYLES,
                         help="P0 comparison: continuous, stepped+snapped, or held travel with smooth facing/actions")
+    parser.add_argument("--sprite-pilot", action="store_true",
+                        help="P2 Debug-only sprite candidate; keep the fixed camera and collect its actual trace")
     options = parser.parse_args()
     if options.list:
         print("\n".join(SCENARIOS))
@@ -259,7 +289,8 @@ def main():
     if unknown:
         raise SystemExit(f"Unknown scenario: {', '.join(unknown)}. Try --list.")
 
-    presentation_arguments(options.camera_pitch, options.camera_projection, options.visual_style)
+    presentation_arguments(options.camera_pitch, options.camera_projection, options.visual_style,
+                           options.sprite_pilot)
 
     check_assets()
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -274,7 +305,7 @@ def main():
     passed = True
     for scenario in options.scenarios:
         summary, images = play(device, scenario, folder, options.timeout, options.camera_pitch,
-                               options.camera_projection, options.visual_style)
+                               options.camera_projection, options.visual_style, options.sprite_pilot)
         report(summary, images)
         passed = passed and summary["passed"]
     shown = folder.relative_to(ROOT) if folder.is_relative_to(ROOT) else folder

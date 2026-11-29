@@ -31,6 +31,16 @@ class RecordingTests(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, "requires 35 degrees"):
                 playtest.presentation_arguments(pitch, projection, "stepped")
 
+    def test_sprite_candidate_is_explicit_and_camera_bound(self):
+        self.assertEqual(playtest.presentation_arguments(sprite_pilot=True), [
+            "-LauderCameraPitch", "35", "-LauderCameraProjection", "orthographic",
+            "-LauderSpritePilot", "YES"])
+        self.assertEqual(playtest.presentation_arguments(), [])
+        for pitch, projection, style in (("40", None, None), (None, "perspective", None),
+                                          (None, None, "continuous")):
+            with self.assertRaisesRegex(SystemExit, "sprite pilot requires"):
+                playtest.presentation_arguments(pitch, projection, style, sprite_pilot=True)
+
     def test_completed_play_collects_summary_and_both_traces(self):
         scenario = "outdoor-pressure"
         expected_summary = {"scenario": scenario, "passed": True}
@@ -72,6 +82,37 @@ class RecordingTests(unittest.TestCase):
             stop.assert_called_once_with(start.return_value)
             self.assertEqual([call.args[0][2] for call in run.call_args_list],
                              ["terminate", "launch", "terminate"])
+
+    def test_sprite_collection_rejects_missing_stale_and_control_evidence(self):
+        with tempfile.TemporaryDirectory(prefix="lauder-sprite-collection-") as temporary:
+            source, destination = (Path(temporary) / name for name in ("input.jsonl", "kept.jsonl"))
+            summary = {"renderer": "sprite-pilot", "gripMeasurement": "hidden-3D-reference-only", "frames": 1}
+            header = {"record": "resources", "uniqueTextureResources": 2, "textures": [{}, {}]}
+            frame = {"record": "frame", "enabled": True, "calibration": False,
+                     "frame": "idle.d0.s0", "boundFrame": "idle.d0.s0"}
+            with self.assertRaisesRegex(SystemExit, "no sprite trace"):
+                playtest.collect_sprite_trace(source, destination, summary)
+            def save(records):
+                source.write_text("\n".join(json.dumps(r) for r in records) + "\n")
+            save([header, frame])
+            playtest.collect_sprite_trace(source, destination, summary)
+            self.assertEqual(source.read_bytes(), destination.read_bytes())
+            with self.assertRaisesRegex(SystemExit, "wrong renderer"):
+                playtest.collect_sprite_trace(source, destination, {"renderer": "3d"})
+            for changed in ({"enabled": False}, {"boundFrame": "run.d0.s0"}, {"calibration": True},
+                            {"frame": None, "boundFrame": None}, {"frame": "", "boundFrame": ""}):
+                save([header, {**frame, **changed}])
+                with self.assertRaisesRegex(SystemExit, "card bindings"):
+                    playtest.collect_sprite_trace(source, destination, summary)
+            save([header, {"record": "frame", "enabled": True}])
+            with self.assertRaisesRegex(SystemExit, "card bindings"):
+                playtest.collect_sprite_trace(source, destination, summary)
+            save([header, frame])
+            with self.assertRaisesRegex(SystemExit, "card bindings"):
+                playtest.collect_sprite_trace(source, destination, {**summary, "frames": 2})
+            save([header])
+            with self.assertRaisesRegex(SystemExit, "card bindings"):
+                playtest.collect_sprite_trace(source, destination, summary)
 
     def setUp(self):
         self.children = []
