@@ -66,6 +66,14 @@
         #expect(summary.blocks >= 1 && summary.retries == 0)
         #expect(summary.marks.contains { $0.name == "sidestep avoids committed lunge" })
         #expect(summary.marks.contains { $0.name == "manual counter punishes recovery" })
+      case "outdoor-retreat":
+        #expect(summary.outcome == "fighting" && summary.heroHealth > 0 && summary.heroHits == 0)
+        #expect(summary.encountersCleared.isEmpty && summary.retries == 0)
+        #expect(!summary.healingUsed && summary.enemyHealth == DuelSimulation.enemyMaxHealth)
+        #expect(
+          summary.marks.contains { $0.name == "guard returns through doorway and disengages" })
+        #expect(
+          summary.marks.contains { $0.name == "re-entry starts fresh guard without healing hero" })
       default: Issue.record("Unasserted scenario")
       }
     }

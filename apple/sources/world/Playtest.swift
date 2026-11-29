@@ -6,7 +6,9 @@
   /// Native command routes through the actual dungeon; never inject damage, poses or progress.
   @MainActor
   final class PlaytestRunner {
-    enum Route: Sendable { case journey, defence, recovery, focus, sprint, lunge, shortcut }
+    enum Route: Sendable {
+      case journey, defence, recovery, focus, sprint, lunge, shortcut, retreat
+    }
     private nonisolated static let journey = Route.journey
     private nonisolated static let defence = Route.defence
     private nonisolated static let recovery = Route.recovery
@@ -14,6 +16,7 @@
     private nonisolated static let sprint = Route.sprint
     private nonisolated static let lunge = Route.lunge
     private nonisolated static let shortcut = Route.shortcut
+    private nonisolated static let retreat = Route.retreat
     nonisolated static let scenarios: [(String, Route)] = [
       ("outdoor-journey", journey),
       ("outdoor-defence", defence),
@@ -22,6 +25,7 @@
       ("outdoor-sprint", sprint),
       ("outdoor-lunge", lunge),
       ("outdoor-shortcut", shortcut),
+      ("outdoor-retreat", retreat),
     ]
     nonisolated static var scenarioNames: [String] { scenarios.map(\.0) }
 
@@ -150,6 +154,7 @@
       case .sprint: 5
       case .lunge: 4
       case .shortcut: 8
+      case .retreat: 5
       }
     }
 
@@ -191,11 +196,120 @@
       case .sprint: return sprintInput(world)
       case .lunge: return lungeInput(world)
       case .shortcut: return shortcutInput(world)
+      case .retreat: return retreatInput(world)
       }
     }
 
     private func stick(towards direction: SIMD2<Float>) -> SIMD2<Float> {
       Movement.stick(towards: direction, cameraOffset: WorldCamera.offset)
+    }
+
+    /// Draw a real committed thrust through the entrance, then retreat around its solid wall.
+    private func retreatInput(_ world: GameWorld) -> InputRules.Raw {
+      let enemy = world.run.enemy
+      switch stage {
+      case 0:
+        if let input = walk(world, through: [[5, 0.75], [1.5, 0.75]]) {
+          return input
+        }
+        guard world.run.activeEncounter == 0 else {
+          fail("The doorway route did not activate the workshop guard", world: world)
+          return .init()
+        }
+        completed = 1
+        mark("live guard lured to east entrance")
+        advance()
+      case 1:
+        if !world.run.isFocused {
+          return .init(controllerFocus: frames.isMultiple(of: 2), keyboardGuard: true)
+        }
+        if var input = walk(world, through: [[2.7, 0.75]]) {
+          input.keyboardGuard = true
+          return input
+        }
+        advance()
+      case 2:
+        if let enemy, enemy.action?.kind == .thrust, enemy.action?.phase == .windup {
+          lungeOrigin = enemy.position
+          mark("committed thrust drawn through doorway")
+          advance()
+        } else if stageSeconds > 12 {
+          fail("The entrance guard did not commit a thrust", world: world)
+        } else {
+          return .init(
+            controllerFocus: !world.run.isFocused && frames.isMultiple(of: 2),
+            keyboardGuard: true)
+        }
+      case 3:
+        if let input = walk(world, through: [[4.2, -1.2]]) { return input }
+        advance()
+      case 4:
+        if enemy?.action?.kind == .thrust, enemy?.action?.phase == .recovery {
+          advance()
+        } else if stageSeconds > 4 {
+          fail("The committed doorway thrust never reached recovery", world: world)
+        }
+      case 5:
+        if let input = walk(world, through: [[3, -3.4]]) { return input }
+        advance()
+      case 6:
+        if let enemy, enemy.position.y < -0.9 {
+          guard enemy.position.x > 2.3 + DuelArena.radius,
+            simd_distance(enemy.position, lungeOrigin) > 1
+          else {
+            fail("The guard never actually travelled outside the wall", world: world)
+            return .init()
+          }
+          completed = 2
+          mark("guard outside and south of entrance")
+          advance()
+        } else if stageSeconds > 12 {
+          fail("The guard did not follow around the exterior corner", world: world)
+        } else {
+          return .init(
+            controllerFocus: !world.run.isFocused && frames.isMultiple(of: 2),
+            keyboardGuard: true)
+        }
+      case 7:
+        if var input = walk(world, through: [[8, -3]]) {
+          input.keyboardSprint = true
+          return input
+        }
+        lungeHealth = world.run.hero.health
+        completed = 3
+        mark("hero retreats beyond local leash")
+        advance()
+      case 8:
+        if world.run.activeEncounter == nil {
+          guard world.run.clearedEncounters.isEmpty, world.simulation.hitsLanded == 0,
+            simd_distance(world.simulation.enemy.position, DungeonLayout.encounters[0].home) < 0.15,
+            world.run.hero.health <= lungeHealth, !world.run.healingUsed
+          else {
+            fail(
+              "Retreat cleared the guard, healed the hero or skipped its real return", world: world)
+            return .init()
+          }
+          lungeHealth = world.run.hero.health
+          completed = 4
+          mark("guard returns through doorway and disengages")
+          advance()
+        } else if stageSeconds > 20 {
+          fail("The leashed guard remained stuck outside the wall", world: world)
+        }
+      default:
+        if let input = walk(world, through: [[3.2, -3], [3.2, 1.2], [0, 1.2]]) { return input }
+        guard world.run.activeEncounter == 0,
+          world.run.enemy?.health == DuelSimulation.enemyMaxHealth,
+          world.run.hero.health == lungeHealth, world.run.clearedEncounters.isEmpty
+        else {
+          fail("Re-entry did not create a fresh guard while preserving hero health", world: world)
+          return .init()
+        }
+        completed = 5
+        mark("re-entry starts fresh guard without healing hero")
+        finish(world)
+      }
+      return .init()
     }
 
     private func walk(_ world: GameWorld, through path: [SIMD2<Float>]) -> InputRules.Raw? {

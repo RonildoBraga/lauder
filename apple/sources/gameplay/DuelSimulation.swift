@@ -136,6 +136,30 @@ enum DuelArena {
   ]
 }
 
+/// A small, scenery-clear route made only from the sentry's own resolved travel.
+struct SentryReturnPath: Sendable {
+  static let capacity = 64
+  private(set) var points: [SIMD2<Float>]
+
+  init(home: SIMD2<Float>) { points = [home] }
+
+  mutating func record(
+    from start: SIMD2<Float>, to end: SIMD2<Float>, collision: PartyMotion
+  ) -> Bool {
+    if let visible = points.firstIndex(where: { collision.canTraverse(from: $0, to: end) }) {
+      points.removeSubrange((visible + 1)..<points.count)
+      return true
+    }
+    guard points.count < Self.capacity else { return false }
+    points.append(start)
+    return true
+  }
+
+  func target(from position: SIMD2<Float>, collision: PartyMotion) -> SIMD2<Float> {
+    points.first { collision.canTraverse(from: position, to: $0) } ?? position
+  }
+}
+
 /// Rules and spatial authority for one duel. No scene objects, device input or feedback playback.
 struct DuelSimulation: Sendable {
   static let fixedStep: Float = 1 / 120
@@ -177,6 +201,8 @@ struct DuelSimulation: Sendable {
   private var collision: PartyMotion
   private var enemyHome: SIMD2<Float>
   private var enemyLeash: Float
+  private var enemyReturnPath: SentryReturnPath
+  private var enemyReturning = false
   private let endsOnEnemyDefeat: Bool
   private(set) var enemyEnabled: Bool
 
@@ -203,6 +229,7 @@ struct DuelSimulation: Sendable {
     collision = PartyMotion(radius: DuelArena.radius, obstacles: obstacles)
     self.enemyHome = enemyHome
     self.enemyLeash = enemyLeash
+    enemyReturnPath = SentryReturnPath(home: enemyHome)
     self.enemyEnabled = enemyEnabled
     self.endsOnEnemyDefeat = endsOnEnemyDefeat
   }
@@ -219,6 +246,8 @@ struct DuelSimulation: Sendable {
       health: Self.enemyMaxHealth)
     enemyHome = home
     enemyLeash = leash
+    enemyReturnPath = SentryReturnPath(home: home)
+    enemyReturning = false
     nextEnemyAttack = firstAttack
     enemyCooldown = 1.1
     enemyApproachSide = 0
@@ -236,6 +265,8 @@ struct DuelSimulation: Sendable {
   mutating func endEncounter() {
     guard outcome == .fighting, enemyEnabled, enemy.action == nil else { return }
     enemyEnabled = false
+    enemyReturnPath = SentryReturnPath(home: enemyHome)
+    enemyReturning = false
     isFocused = false
     buffered = nil
   }
@@ -402,8 +433,11 @@ struct DuelSimulation: Sendable {
 
     // Retreating beyond the local engagement range makes room to recover; the enemy returns
     // home instead of following forever or attacking an unseen opponent at arbitrary range.
-    let leashed = simd_distance(hero.position, enemyHome) > enemyLeash
-    let facing = leashed ? enemyHome - enemy.position : offset
+    if enemyReturning, simd_distance(enemy.position, enemyHome) < 0.1 { enemyReturning = false }
+    let leashed = enemyReturning || simd_distance(hero.position, enemyHome) > enemyLeash
+    let facing =
+      leashed
+      ? enemyReturnPath.target(from: enemy.position, collision: collision) - enemy.position : offset
     if simd_length_squared(facing) > 0.001 {
       enemy.yaw = Movement.turn(
         from: enemy.yaw, towards: Movement.yaw(towards: facing), limit: 4 * dt)
@@ -437,10 +471,12 @@ struct DuelSimulation: Sendable {
       enemy.yaw = Movement.yaw(towards: offset)
       enemyApproachSide = 0
       enemyApproachTime = 0
-    } else if simd_length(wanted) > (leashed || !approachReady ? 0.1 : attackDistance * 0.9) {
+    } else if simd_length(wanted)
+      > (leashed ? 0.0001 : (!approachReady ? 0.1 : attackDistance * 0.9))
+    {
       let speed: Float = leashed ? 1.2 : 1.6
-      enemy.position = move(
-        enemy.position, delta: simd_normalize(wanted) * speed * dt, avoiding: hero.position)
+      let delta = simd_normalize(wanted) * speed * dt
+      moveEnemy(delta: leashed && simd_length(delta) > simd_length(wanted) ? wanted : delta)
     }
   }
 
@@ -500,8 +536,7 @@ struct DuelSimulation: Sendable {
       let travel =
         action.lungeTravel(at: action.elapsed + dt) - action.lungeTravel(at: action.elapsed)
       if travel > 0 {
-        enemy.position = move(
-          enemy.position, delta: action.direction * travel, avoiding: hero.position, sliding: false)
+        moveEnemy(delta: action.direction * travel, sliding: false)
       }
       action.previousElapsed = action.elapsed
       action.elapsed += dt
@@ -639,6 +674,20 @@ struct DuelSimulation: Sendable {
     let fraction = (-b - sqrt(discriminant)) / a
     return fraction >= 0 && fraction <= 1
       ? start + displacement * max(0, fraction - 0.001) : candidate
+  }
+
+  private mutating func moveEnemy(delta: SIMD2<Float>, sliding: Bool = true) {
+    let start = enemy.position
+    let next = move(start, delta: delta, avoiding: hero.position, sliding: sliding)
+    guard simd_distance_squared(start, next) > 0 else { return }
+    // Both sliding and committed movement guarantee a clear start→end connector. Remember
+    // a turn only when no earlier point can see the new position; never invent a wall chord.
+    // If the bounded trail fills, stop further pursuit and return along its retained route.
+    guard enemyReturnPath.record(from: start, to: next, collision: collision) else {
+      enemyReturning = true
+      return
+    }
+    enemy.position = next
   }
 
   private mutating func emit(_ event: DuelEvent) {
