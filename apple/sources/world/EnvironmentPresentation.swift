@@ -118,7 +118,9 @@ final class EnvironmentPresentation {
     visibility.update(position: run.hero.position, level: run.visibilityLevel)
     let hero: SIMD3<Float> = [run.hero.position.x, run.heroElevation, run.hero.position.y]
     var protected = [hero + [0, 0.15, 0], hero + [0, 0.95, 0], hero + [0, 1.7, 0]]
+    var bodies = [hero]
     if let enemy = run.visibleEnemy {
+      bodies.append([enemy.position.x, run.enemyElevation, enemy.position.y])
       protected += [
         [enemy.position.x, run.enemyElevation + 0.15, enemy.position.y],
         [enemy.position.x, run.enemyElevation + 0.95, enemy.position.y],
@@ -127,9 +129,15 @@ final class EnvironmentPresentation {
     }
     apply(cellarContext, hidden: visibility.level != .cellar, deltaTime: deltaTime)
     for strip in contextStrips {
-      let blocked = EnvironmentVisibility.obstructs(
-        minimum: strip.minimum, maximum: strip.maximum, points: protected, projection: projection)
-      apply(strip.entity, hidden: blocked, deltaTime: deltaTime, delayRestore: true)
+      let blocked = bodies.contains { body in
+        Self.contextOverlapsBody(
+          minimum: strip.minimum, maximum: strip.maximum, body: body, projection: projection)
+      }
+      // A thin overhead contour can pass between sparse point rays. Protect the whole projected
+      // body, and remove a newly overlapping strip immediately rather than fading across a face.
+      apply(
+        strip.entity, hidden: blocked, deltaTime: deltaTime, delayRestore: true,
+        immediateHide: true)
     }
     let roofObstructs = roofBounds.contains {
       EnvironmentVisibility.obstructs(
@@ -170,12 +178,14 @@ final class EnvironmentPresentation {
   }
 
   private func apply(
-    _ entity: Entity, hidden: Bool, deltaTime: Float, delayRestore: Bool = false
+    _ entity: Entity, hidden: Bool, deltaTime: Float, delayRestore: Bool = false,
+    immediateHide: Bool = false
   ) {
     let key = ObjectIdentifier(entity)
     var state = appearances[key] ?? Appearance()
     state.update(
-      hidden: hidden, deltaTime: deltaTime, immediate: !presented, delayRestore: delayRestore)
+      hidden: hidden, deltaTime: deltaTime, immediate: !presented || (hidden && immediateHide),
+      delayRestore: delayRestore)
     appearances[key] = state
     entity.isEnabled = state.opacity > 0
     if state.opacity > 0 && state.opacity < 1 {
@@ -183,6 +193,40 @@ final class EnvironmentPresentation {
     } else {
       entity.components.remove(OpacityComponent.self)
     }
+  }
+
+  /// Conservative screen rectangles include the silhouette between the old feet/torso/head rays.
+  /// False positives merely hide an optional contour; invalid projections also fail closed.
+  static func contextOverlapsBody(
+    minimum: SIMD3<Float>, maximum: SIMD3<Float>, body: SIMD3<Float>,
+    projection: CameraProjection
+  ) -> Bool {
+    guard let contour = projectedBounds(minimum: minimum, maximum: maximum, projection: projection),
+      let silhouette = projectedBounds(
+        minimum: body + [-0.4, 0, -0.4], maximum: body + [0.4, 2, 0.4], projection: projection)
+    else { return true }
+    let margin: Float = 0.003
+    return contour.maximum.x >= silhouette.minimum.x - margin
+      && contour.minimum.x <= silhouette.maximum.x + margin
+      && contour.maximum.y >= silhouette.minimum.y - margin
+      && contour.minimum.y <= silhouette.maximum.y + margin
+  }
+
+  private static func projectedBounds(
+    minimum: SIMD3<Float>, maximum: SIMD3<Float>, projection: CameraProjection
+  ) -> (minimum: SIMD2<Float>, maximum: SIMD2<Float>)? {
+    var low = SIMD2<Float>(repeating: .infinity)
+    var high = SIMD2<Float>(repeating: -.infinity)
+    for x in [minimum.x, maximum.x] {
+      for y in [minimum.y, maximum.y] {
+        for z in [minimum.z, maximum.z] {
+          guard let point = projection.screen(ofWorld: [x, y, z]) else { return nil }
+          low = simd_min(low, point)
+          high = simd_max(high, point)
+        }
+      }
+    }
+    return (low, high)
   }
 
   private func addRoof(over patch: PartyMotion.Box) {
