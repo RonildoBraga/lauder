@@ -1,6 +1,6 @@
 # ADR 0027 — one-room baked texture comparison
 
-**Date:** 30 November 2026. **Status:** assigned experiment; implementation and visual evaluation in progress. Not a decision to replace the live-lit environment.
+**Date:** 30 November 2026. **Status:** assigned experiment; implementation and bounded Simulator comparison verified, review requested. Not a decision to replace the live-lit environment.
 **Tracking:** [issue #306](https://github.com/RonildoBraga/lauder/issues/306).
 
 ## Context and scope
@@ -15,7 +15,7 @@ Only surfaces within the workshop's existing wall boundary are selected. The bou
 
 Generate fixed-density, padded face textures in a separate headless Blender process. Use the sprite recipe's key/fill directions, energies and colour settings, with deterministic modest surface detail. The generated scratch scene is saved and reloaded before rendering; the running Blender document and existing mannequin sources are untouched. The recipe, actual geometry snapshot and pixel-producing tools supply provenance. Portable validation requires no Blender; native tests compare the checked snapshot against the current constructed environment.
 
-Use one shared opaque `UnlitMaterial` texture without additional live relighting or post-process tone mapping. Original outside pieces keep their original live-lit material. Every existing roof, wall, stair and floor group retains its visibility/fade owner. Do not bake shadows or AO from neighbouring, removable boxes: they would remain painted on the floor when their occluder disappears. This pilot therefore evaluates directional shading and surface texture, **not** a complete room lightmap with soft contact shadows. Shared lights do not prove colour parity between Blender, RealityKit and the hero's material colours.
+Use one shared opaque `UnlitMaterial` texture without additional live relighting or post-process tone mapping. Original outside pieces keep their original live-lit material. Continuous shell walls bake only their room-facing side: their exterior faces and caps retain live lighting across the entire wall, avoiding a sharp material boundary outside the pilot room. Baked/live face subsets are disjoint and retain only the original exterior planes. Every existing roof, wall, stair and floor group retains its visibility/fade owner. Do not bake shadows or AO from neighbouring, removable boxes: they would remain painted on the floor when their occluder disappears. This pilot therefore evaluates directional shading and surface texture, **not** a complete room lightmap with soft contact shadows. Shared lights do not prove colour parity between Blender, RealityKit and the hero's material colours; orthogonal face cameras also retain a small view-dependent Principled highlight difference from the hero capture.
 
 The candidate is enabled only by the Debug `LauderHouseTextures` argument. The default and Release environment stay live-lit. The existing sprite path and camera remain unchanged; this is a rendering comparison, not a gameplay assignment or release.
 
@@ -28,7 +28,7 @@ The candidate is enabled only by the Debug `LauderHouseTextures` argument. The d
 | Textured exterior surfaces from actual render boxes | Selected: preserves depth and ownership; adds bounded UV/resource tooling and some visual triangles. |
 | Keep today's live-lit boxes | Retained as the matching control and fallback decision if quality/cost does not justify expansion. |
 
-One atlas is bounded to **8 MiB logical RGBA**, maximum 2048 per dimension, with four-pixel extruded gutters and no mips. This budget is additional to the hero's unchanged 32 MiB cap. Report actual loaded format, dimensions and mip count. PNG size and logical texel bytes do not establish GPU allocation/residency, phone rendering savings or a sustained frame-rate result.
+One atlas is bounded to **8 MiB logical RGBA**, maximum 2048 per dimension, with four-pixel extruded gutters and no mips. Density is 40 texels/metre with a four-pixel minimum for thin faces. Analytic faces extend two texels outside the capture frame to avoid TAA coverage at box edges; physical sample positions remain fixed and no content resampling or alpha repair is used. This budget is additional to the hero's unchanged 32 MiB cap. Report actual loaded format, dimensions and mip count. PNG size and logical texel bytes do not establish GPU allocation/residency, phone rendering savings or a sustained frame-rate result.
 
 ## Verification and next gate
 
