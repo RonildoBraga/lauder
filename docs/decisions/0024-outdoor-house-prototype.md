@@ -1,6 +1,6 @@
 # ADR 0024 — outdoor exploration, sprint and layered house
 
-**Date:** 29 November 2026. **Status:** implemented in [PR #265](https://github.com/RonildoBraga/lauder/pull/265); source CI, local check, five recorded routes and Claude review pass; focused readability follow-up [#267](https://github.com/RonildoBraga/lauder/pull/267) passes local checks and recordings, with [captures ready for recheck](../reviews/outdoor-readability/README.md) in [#266](https://github.com/RonildoBraga/lauder/issues/266). **Tracking:** [issue #263](https://github.com/RonildoBraga/lauder/issues/263).
+**Date:** 29 November 2026. **Status:** implemented in [PR #265](https://github.com/RonildoBraga/lauder/pull/265); source CI, local check, five recorded routes and Claude review pass; focused readability follow-up [#267](https://github.com/RonildoBraga/lauder/pull/267) passes local checks and recordings, with [captures ready for recheck](../reviews/outdoor-readability/README.md) in [#266](https://github.com/RonildoBraga/lauder/issues/266). **Delivery:** [internal TestFlight 0.1.0 (50)](../prototype-plan.md#internal-testflight-build-50--available). **Tracking:** [issue #263](https://github.com/RonildoBraga/lauder/issues/263).
 
 ## Authority and scope
 
@@ -8,7 +8,7 @@ After the build 49 dungeon preview, the maintainer requested running, outdoor ex
 
 Build one small greybox area and one house, rather than a streamed open world. Keep the single hero, basic mannequin, deliberate combat, Swift/RealityKit and the selected 35° pitch/45° yaw orthographic camera. The house has a ground floor, upper room and cellar connected by authored stairs. Two routes, a useful recovery find and a return shortcut supply reasons to explore. No external character mesh, art production, companion system, engine migration, inventory or progression tree is assigned.
 
-This assignment supersedes the previous plan to wait for more build 49 feedback before selecting another gameplay change. It does not authorise merging the unmerged preview stack or uploading another build. TestFlight 0.1.0 (49) remains the delivered version.
+This assignment superseded the previous plan to wait for more build 49 feedback before selecting another gameplay change. The initial implementation assignment did not authorise merging the preview stack or uploading another build. The maintainer later explicitly requested TestFlight delivery; the [build 50 record](../prototype-plan.md#internal-testflight-build-50--available) verifies that internal preview. Main/the stack remain unmerged.
 
 ## Ownership
 
