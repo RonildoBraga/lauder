@@ -4,7 +4,7 @@ An open-source Apple game exploring deliberate close combat in a fully 3D world.
 
 ## Current prototype
 
-**Pre-merge review:** [PR #288](https://github.com/RonildoBraga/lauder/pull/288) / [issue #286](https://github.com/RonildoBraga/lauder/issues/286) track the reported stair blockage, a separate diagonal-entry correction and verified dead-code cleanup. A live encounter currently blocks stairs; this is an existing combat boundary, not a new sprite defect. [Rendering and sprite-folder proposal](docs/sprite-asset-pipeline.md) explains why every world element is still 3D. Claude subsequently identified the shield/recoil quaternion defect in [#287](https://github.com/RonildoBraga/lauder/issues/287); its focused correction is being prepared separately. PRs #284/#285 remain unmerged.
+**Pre-merge review:** [PR #288](https://github.com/RonildoBraga/lauder/pull/288) / [issue #286](https://github.com/RonildoBraga/lauder/issues/286) address stair entry, clear combat-block guidance and verified dead declarations. A live encounter still blocks stairs under the existing flat-combat boundary. [PR #289](https://github.com/RonildoBraga/lauder/pull/289) addresses [Claude's quaternion finding #287](https://github.com/RonildoBraga/lauder/issues/287): full native checks and all 14 fresh rendered routes pass, now including the strict grip diagnostic. [Results](docs/reviews/quaternion-identity.md) preserve the old measurements separately. [Rendering and sprite-folder proposal](docs/sprite-asset-pipeline.md) explains current all-3D rendering. The [approved historical-asset retirement](docs/legacy-cleanup-review.md) removes obsolete assets/tools while preserving current animation inputs and checkpoints. The stack remains unmerged; no later TestFlight build is claimed.
 
 **TestFlight 0.1.0 (53) — stepped-travel preview delivered:** open **TestFlight → Lauder → Update**. Idle/locomotion use held poses while facing, attacks, Guard, Dodge and reactions stay smooth. The full check, exact-source CI and all 14 Simulator routes pass; contact matches the continuous control. [Comparison and delivery proof](docs/reviews/p0-continuous-facing/README.md) record the actual Release label, signing/audits, completed Apple processing, exact notes and unchanged tester access. Source is `6fa555b`; main/the stack remain unmerged. Physical comfort, performance and visual preference await feedback. Build 52 remains the earlier control.
 
@@ -28,7 +28,7 @@ An open-source Apple game exploring deliberate close combat in a fully 3D world.
 
 The maintainer approved the first Eitr-inspired gameplay experiment on 28 November 2026. [Issue #236](https://github.com/RonildoBraga/lauder/issues/236) tracks implementation and validation: one hero, sword, directional shield, dodge and stamina against one enemy with a sweep and thrust. The scene uses plain geometry; the hero has no settled story identity.
 
-The earlier duel is implemented in [PR #237](https://github.com/RonildoBraga/lauder/pull/237), with the complete local check and all three rendered Simulator routes passing on the recorded source. It replaces the active bridge/squad/shooting loop. The old project remains available through the [bridge checkpoints](docs/milestones/bridge-prototype.md), including the separate unmerged two-leader pilot. Authored Blender sources, exported reference models, concept art and attribution are preserved. No old model is packaged in the duel.
+The earlier duel is implemented in [PR #237](https://github.com/RonildoBraga/lauder/pull/237), with the complete local check and all three rendered Simulator routes passing on the recorded source. It replaces the active bridge/squad/shooting loop. The old project remains available through the [bridge checkpoints](docs/milestones/bridge-prototype.md), including the separate unmerged two-leader pilot. Historical Blender sources, reference models, concepts and attribution remain recoverable at the [recorded checkpoint](docs/legacy-cleanup-review.md), following their approved removal from the current tree. No old model is packaged in the duel.
 
 The camera and enemy-focus follow-up is in [PR #239](https://github.com/RonildoBraga/lauder/pull/239), tracked by [issue #238](https://github.com/RonildoBraga/lauder/issues/238) and stacked on PR #237. It adds a diagonal camera and a focus toggle for retreating while facing the opponent. The maintainer selected a **35° downward pitch** after the three-angle comparison. The full check and eight recorded Simulator runs pass on earlier source 83b79e7; decision record 16a202e retains that selection and review triage. The [prototype plan](docs/prototype-plan.md#camera-and-enemy-focus-follow-up--in-progress) preserves those results separately from current work.
 
@@ -74,12 +74,8 @@ Simulator keyboard/pointer iteration is the everyday path. Live controller forwa
       scripts/        Simulator, verification and TestFlight tools
     blender/
       animations/     Basic body armature, mannequin poses and reproducible export
-      assets/         Preserved model authoring sources
-      levels/         Preserved bridge authoring source
-      reference-exports/  Historical exports outside the app bundle
-      extensions/     Validated export tooling
+      scripts/        Active source-privacy helper and its tests
     docs/             Current contracts, research and historical records
-    art/              Preserved concept art and provenance
     scripts/check     Shared full verification command
 
 Keep one app/module and one hosted Swift Testing target. [Architecture](docs/architecture.md) describes the boundaries: input intents → fixed combat rules → resolved presentation. No custom ECS, extra engine or generic combat framework is introduced.
@@ -87,7 +83,7 @@ Keep one app/module and one hosted Swift Testing target. [Architecture](docs/arc
 ## Design and history
 
 - [Sprite production proposal](docs/sprite-asset-pipeline.md): actual rendering today and future asset ownership, without starting a sprite implementation.
-- [Legacy cleanup inventory](docs/legacy-cleanup-review.md): shipping code versus preserved authored assets and deletion prerequisites.
+- [Legacy cleanup record](docs/legacy-cleanup-review.md): approved removals, retained animation inputs and historical asset recovery.
 - [Prototype plan](docs/prototype-plan.md): active scope, checks and next gates.
 - [Gameplay walkthrough](docs/gameplay-script.md): the dungeon route from the player's perspective.
 - [Touch controls](docs/touch-controls.md): capture, source selection and interruption rules.
@@ -98,4 +94,4 @@ Keep one app/module and one hosted Swift Testing target. [Architecture](docs/arc
 
 ## Licence
 
-MIT for the project. Preserve the separate provenance and licences of contributed assets; see [art](art/README.md) and [Blender](blender/assets/README.md).
+MIT for the project. Preserve the separate provenance and licences of contributed assets, including when recovering historical files; see [art](https://github.com/RonildoBraga/lauder/blob/0b596ad9a1cf46007bbfec9379f62a29fff637de/art/README.md) and [Blender](https://github.com/RonildoBraga/lauder/blob/0b596ad9a1cf46007bbfec9379f62a29fff637de/blender/assets/README.md).

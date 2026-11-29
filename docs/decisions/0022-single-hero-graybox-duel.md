@@ -2,6 +2,8 @@
 
 **Date:** 28 November 2026. **Status:** assigned implementation experiment; human gameplay acceptance pending.
 
+**Later scope change:** the maintainer's [approved historical-asset cleanup](../legacy-cleanup-review.md) retires the listed bridge assets and editor/export tooling from the current tree. This record remains historical; current mannequin animation sources and their exporter remain active.
+
 ## Context and authority
 
 The maintainer found the bridge unsatisfying, requested Eitr research and a reuse audit, then approved the recommendations: **“Proceed with your recommendations but don’t forget to open a git issue and track its progress”** (chat, 28 November 2026; no public permalink). [Issue #236](https://github.com/RonildoBraga/lauder/issues/236) tracks the first increment; [#234](https://github.com/RonildoBraga/lauder/issues/234) retains the research decision history.

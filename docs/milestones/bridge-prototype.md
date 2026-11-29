@@ -12,6 +12,8 @@ The maintainer asked to keep this repository and mark the old project so it rema
 
 Main and the pilot diverge. Neither tag is the combined tree of both branches. Both tags preserve authored source, story/design documents, art provenance, Blender sources and runtime resources tracked at their respective commits. The tags are named references, not access-controlled immutable backups; do not move them when new work lands.
 
+The later [approved cleanup](../legacy-cleanup-review.md) removes the exact historical art/model/editor set from the current tree and records immutable checkpoint `0b596ad9a1cf46007bbfec9379f62a29fff637de` for those files. It does not move either milestone tag, rewrite history or remove required LFS objects.
+
 ## Verification and limits
 
 - The original main worktree was clean when its source was captured. No application source or asset was edited by this preservation task.

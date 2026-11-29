@@ -25,6 +25,7 @@ def verify():
     for filename,key in [('original-party.blend','sourceSHA256'),('mannequin.blend','blendSHA256')]:
         assert hashlib.sha256((HERE/filename).read_bytes()).hexdigest()==manifest[key],filename+' hash drift'
     assert hashlib.sha256(datafile.read_bytes()).hexdigest()==manifest['jsonSHA256'],'JSON hash drift'
+    assert set(manifest['tools'])=={'build.py','export.py','../../scripts/privacy.py'},'generator coverage drift'
     for name,expected in manifest['tools'].items():
         assert hashlib.sha256((HERE/name).read_bytes()).hexdigest()==expected,name+' generator hash drift'
     data=json.loads(datafile.read_text());assert data['version']==1 and data['fps']==30

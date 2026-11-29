@@ -8,8 +8,7 @@ import re
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[2]
-#: The only runtime payloads used by the primitive duel. Historical bridge/model exports
-#: remain outside the app resource tree in blender/reference-exports.
+#: The only runtime payloads used by the primitive duel.
 ASSETS = (
     "apple/sources/content/mannequin.json",
     "apple/sources/content/sounds/strike-block.wav",

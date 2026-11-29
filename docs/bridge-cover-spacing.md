@@ -13,7 +13,7 @@ The question is whether useful separate shelter and less crowded companion desti
 
 ## Two simple shelters
 
-The bridge's [Blender source](../blender/levels/brooklyn-bridge.blend) remains authoritative. Its generated [layout](../blender/reference-exports/BrooklynBridgeLayout.swift) and scene must come from the normal export workflow.
+The bridge's [Blender source](https://github.com/RonildoBraga/lauder/blob/0b596ad9a1cf46007bbfec9379f62a29fff637de/blender/levels/brooklyn-bridge.blend) remains authoritative. Its generated [layout](https://github.com/RonildoBraga/lauder/blob/0b596ad9a1cf46007bbfec9379f62a29fff637de/blender/reference-exports/BrooklynBridgeLayout.swift) and scene must come from the normal export workflow.
 
 | Gameplay box | Size across / up / along | Purpose |
 |---|---|---|

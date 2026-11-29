@@ -201,8 +201,8 @@ scene['mannequin_proxies']=json.dumps(proxies,sort_keys=True,separators=(',',':'
 scene['mannequin_clip_specs']=json.dumps({n:{k:v for k,v in c.items() if k!='frames'} for n,c in clips.items()},sort_keys=True,separators=(',',':'))
 scene['mannequin_grip_audit']=json.dumps(max_grip,sort_keys=True)
 scene['mannequin_source_grounding_adjustment']=max_ground
-sys.path.insert(0,str(ROOT/'blender/extensions'))
-from lauder_levels.common import forget_local_paths
+sys.path.insert(0,str(ROOT/'blender/scripts'))
+from privacy import forget_local_paths
 forget_local_paths(str(HERE/'mannequin.blend'))
 bpy.ops.wm.save_as_mainfile(filepath=str(HERE/'mannequin.blend'),relative_remap=False,compress=True)
 import runpy

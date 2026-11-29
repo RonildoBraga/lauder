@@ -2,7 +2,6 @@
 """Mutation checks for declarations that several project tools consume."""
 
 from pathlib import Path
-import json
 import shutil
 import sys
 import tempfile
@@ -22,18 +21,16 @@ class ContractTests(unittest.TestCase):
         for name in (
             "apple/scripts/playtest", "apple/scripts/preflight.py", "apple/scripts/make-sounds.py",
             "apple/sources/world/Playtest.swift", "apple/sources/world/DuelStage.swift",
-            "blender/extensions/lauder_levels/common.py", "blender/level-exports.json",
         ):
             target = self.root / name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(contracts.ROOT / name, target)
-        for folder in ("apple/sources", "blender/reference-exports"):
-            for source in (contracts.ROOT / folder).rglob("*"):
-                if source.is_file() and (source.suffix in (".usdz", ".wav")
-                        or (source.suffix == ".json" and source.is_relative_to(contracts.ROOT / "apple/sources/content"))):
-                    target = self.root / source.relative_to(contracts.ROOT)
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    target.touch()  # These tests check declarations; preflight checks payloads.
+        for source in (contracts.ROOT / "apple/sources").rglob("*"):
+            if source.is_file() and (source.suffix in (".usdz", ".wav")
+                    or (source.suffix == ".json" and source.is_relative_to(contracts.ROOT / "apple/sources/content"))):
+                target = self.root / source.relative_to(contracts.ROOT)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.touch()  # These tests check declarations; preflight checks payloads.
 
     def change(self, path, before, after):
         file = self.root / path
@@ -69,25 +66,6 @@ class ContractTests(unittest.TestCase):
                     'case strikeBody = "different-body"')
         self.refuses("CombatSound raw names")
 
-    def test_missing_model_export_registration_is_rejected(self):
-        self.change("blender/extensions/lauder_levels/common.py",
-                    'SPAWNED = ("crawler", "hostile", "laura", "miki", "scout-drone", "spider-bot-heavy", "tom")',
-                    'SPAWNED = ("hostile", "laura", "miki")')
-        self.refuses("Blender SPAWNED models")
-        self.refuses("Export manifest record names")
-
-    def test_reference_exports_cannot_write_back_into_the_active_app(self):
-        self.change("blender/extensions/lauder_levels/common.py",
-                    'SPAWNED_SCENES = "blender/reference-exports/models"',
-                    'SPAWNED_SCENES = "apple/sources/content/models"')
-        self.refuses("Preserved Blender exports")
-
-    def test_reference_export_path_traversal_is_rejected(self):
-        self.change("blender/extensions/lauder_levels/common.py",
-                    'SPAWNED_SCENES = "blender/reference-exports/models"',
-                    'SPAWNED_SCENES = "blender/reference-exports/../../apple/sources/content/models"')
-        self.refuses("Preserved Blender exports")
-
     def test_unregistered_runtime_model_outside_content_is_rejected(self):
         (self.root / "apple/sources/world/retired.usdz").touch()
         self.refuses("Preflight assets")
@@ -99,30 +77,6 @@ class ContractTests(unittest.TestCase):
     def test_missing_animation_payload_is_rejected(self):
         (self.root / "apple/sources/content/mannequin.json").unlink()
         self.refuses("Preflight assets")
-
-    def test_missing_reference_model_is_rejected(self):
-        (self.root / "blender/reference-exports/models/miki.usdz").unlink()
-        self.refuses("Blender SPAWNED models")
-        self.refuses("Blender USDZ outputs")
-
-    def test_export_manifest_output_paths_must_match_the_exporter(self):
-        self.change("blender/level-exports.json", "models/miki.usdz", "models/old-miki.usdz")
-        self.refuses("Export manifest output paths")
-
-    def test_model_acknowledgement_declaration_must_match_the_export_manifest(self):
-        self.change("blender/extensions/lauder_levels/common.py",
-                    "blender/reference-exports/acknowledgements.txt",
-                    "blender/reference-exports/other-acknowledgements.txt")
-        self.refuses("Export manifest output paths")
-
-    def test_model_acknowledgement_cannot_be_omitted_from_the_export_manifest(self):
-        path = self.root / "blender/level-exports.json"
-        records = json.loads(path.read_text())
-        acknowledgements = contracts.literal(
-            self.root, "blender/extensions/lauder_levels/common.py", "MODEL_ACKNOWLEDGEMENTS")
-        del records["models/spider-bot-heavy"]["wrote"][acknowledgements["spider-bot-heavy"]]
-        path.write_text(json.dumps(records))
-        self.refuses("Export manifest output paths")
 
     def test_changed_swift_declaration_shape_fails_closed(self):
         self.change("apple/sources/world/Playtest.swift", "static let scenarios:",

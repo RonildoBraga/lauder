@@ -2,6 +2,8 @@
 
 **Date:** 29 November 2026. **Status:** implemented in [PR #255](https://github.com/RonildoBraga/lauder/pull/255); Simulator checks pass, external review and human acceptance pending.
 
+**Later scope change:** the maintainer's [approved historical-asset cleanup](../legacy-cleanup-review.md) retires the listed bridge assets and editor/export tooling from the current tree. This record remains historical; current mannequin animation sources and their exporter remain active.
+
 ## Context and authority
 
 After testing the duel, the maintainer said it did not feel Soulslike and lacked Eitr's dungeon/corridor journey. They selected the earlier Blender skeleton while setting the external character mesh aside, then clarified: **“We don’t need the detailed hand, we just need a basic limb skeleton armature for the animation.”** They subsequently assigned **“Proceed”** to the combined animated-mannequin/dungeon recommendation (project chat; no public permalink). [Issue #243](https://github.com/RonildoBraga/lauder/issues/243) owns progress; [#241](https://github.com/RonildoBraga/lauder/issues/241) retains the feedback and source audit.

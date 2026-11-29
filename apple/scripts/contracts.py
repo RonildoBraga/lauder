@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""Check the small declarations shared by Swift, Python and the asset exporter.
+"""Check the active declarations shared by Swift and Python.
 
 This reads source declarations only; it does not import app code, execute scripts or need
 Blender/Xcode. Asset payloads and export fingerprints have their own existing checks.
 """
 
 import ast
-import json
 from pathlib import Path
 import re
 import sys
@@ -92,39 +91,6 @@ def problems(root=ROOT):
     same("Generated sounds versus WAV resources", [ast.literal_eval(key) for key in sounds.keys],
          wavs)
 
-    common = "blender/extensions/lauder_levels/common.py"
-    spawned = literal(root, common, "SPAWNED")
-    model_folder = literal(root, common, "SPAWNED_SCENES")
-    models = [path.stem for path in (root / model_folder).glob("*.usdz")]
-    same("Blender SPAWNED models versus reference models", spawned, models)
-
-    levels = assignment(root, common, "LEVELS")
-    if not isinstance(levels, ast.Dict):
-        raise ValueError(f"{common}: expected LEVELS dictionary; update its contract reader.")
-    level_keys = [ast.literal_eval(key) for key in levels.keys]
-    level_outputs = []
-    for level in levels.values:
-        if not isinstance(level, ast.Call):
-            raise ValueError(f"{common}: expected LevelFile entries; update its contract reader.")
-        outputs = {kw.arg: ast.literal_eval(kw.value) for kw in level.keywords
-                   if kw.arg in ("scene", "layout")}
-        if set(outputs) != {"scene", "layout"}:
-            raise ValueError(f"{common}: each LevelFile needs scene and layout output paths.")
-        level_outputs.extend(outputs.values())
-    metadata = literal(root, common, "MODEL_METADATA")
-    acknowledgements = literal(root, common, "MODEL_ACKNOWLEDGEMENTS")
-    exports = (level_outputs + [f"{model_folder}/{name}.usdz" for name in spawned]
-               + list(metadata.values()) + list(acknowledgements.values()))
-    records = json.loads((root / "blender/level-exports.json").read_text())
-    same("Export manifest record names", list(records), level_keys + [f"models/{n}" for n in spawned])
-    recorded = [path for record in records.values() for path in record.get("wrote", {})]
-    same("Export manifest output paths", recorded, exports)
-    reference = root / "blender/reference-exports"
-    same("Blender USDZ outputs versus reference resources",
-         [path for path in exports if path.endswith(".usdz")],
-         [str(path.relative_to(root)) for path in reference.rglob("*.usdz")])
-    if any(not (root / path).resolve().is_relative_to(reference.resolve()) for path in exports):
-        failures.append("Preserved Blender exports must stay outside active app sources.")
     return failures
 
 
@@ -138,7 +104,7 @@ def main():
         print("Source contracts drifted; update the related declarations together:", file=sys.stderr)
         print("\n".join(f"- {failure}" for failure in failures), file=sys.stderr)
         return 1
-    print("Duel scenarios, active resources, sounds and preserved Blender export declarations agree.")
+    print("Duel scenarios, active resources and sound declarations agree.")
     return 0
 
 

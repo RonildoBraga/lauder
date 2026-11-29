@@ -16,6 +16,20 @@ The complete `./scripts/check` passes on that application/test source, including
 
 New regressions inspect actual shield/socket conversions during ordinary guarded travel in continuous and held modes at three body yaws; the intended back-face grip and actual hand stay within 1 mm. The warning test checks transformed indexed render vertices through the real entity hierarchy. Recoil tests independently measure the 40% angular fraction on real authored samples and preserve unrelated joints; reset/Dodge/death tests check real unit transforms and the expected tip direction.
 
-Fresh continuous/held rendered routes are underway; completed results will be added below. A passing earlier route does not prove these transforms or contact were correct. Keep the existing strict 1 mm diagnostic and source-bound before measurements; do not relabel old build53 results as passes.
+All **14 fresh rendered routes pass** on the same application/test source, with the actual mode recorded in each summary:
+
+| Route | Assertions per mode | Continuous seconds | Held seconds |
+| --- | ---: | ---: | ---: |
+| Direct cellar journey | 8/8 | 85.8 | 85.6 |
+| Directional defence | 3/3 | 10.0 | 10.0 |
+| Interruption/recovery | 4/4 | 2.7 | 2.7 |
+| Focus | 5/5 | 26.4 | 25.5 |
+| Sprint | 5/5 | 6.8 | 6.8 |
+| Committed lunge | 4/4 | 10.5 | 10.5 |
+| Upstairs shortcut / Retry / cellar | 8/8 | 76.8 | 76.9 |
+
+Every summary has an empty failure list and passes the **unchanged strict 1 mm natural-grip diagnostic**. The maximum reported left/shield gap is **0 m in every run**, versus 55.737283 mm before this correction. The maximum right-hand gap across both modes is **3.5144318e−8 m**. The journey visits ground/cellar and the shortcut visits all three levels. Route durations are observed simulation times, not matched-frame or phone-performance comparisons.
+
+Private videos, traces, summaries and check logs remain source-bound outside Git. A passing earlier route did not prove these transforms or contact were correct; historical build53 records remain unchanged. [PR #289](https://github.com/RonildoBraga/lauder/pull/289) addresses the finding and requests Claude's recheck; this later result record accompanies the separately approved asset retirement.
 
 The frozen build53 source, archive, symbols and previous captures remain intact. This correction changes no gameplay rules, camera, input, authored Blender poses or assets. Simulator and SDK checks do not establish physical phone performance or controls; no merge, upload or new phone test is claimed.

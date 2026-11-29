@@ -34,7 +34,9 @@ Normal CI needs Python's standard library, not Blender:
 python3 -I -B blender/animations/mannequin/verify.py
 ```
 
-It checks the original/derivative source and generated JSON hashes, `build.py`/`export.py` hashes, hierarchy, finite normalized samples, ordered phase markers, loop boundaries, joint continuity and foot bounds at exported samples. [manifest.json](manifest.json) binds the checked inputs and output. A missing LFS payload fails the hashes instead of silently accepting a pointer.
+It checks the original/derivative source and generated JSON hashes, exact `build.py`/`export.py`/[shared privacy helper](../../scripts/privacy.py) hash coverage, hierarchy, finite normalized samples, ordered phase markers, loop boundaries, joint continuity and foot bounds at exported samples. [manifest.json](manifest.json) binds the checked inputs and output. A missing LFS payload fails the hashes instead of silently accepting a pointer.
+
+During the [approved bridge retirement](../../../docs/legacy-cleanup-review.md), the builder's privacy helper moved out of the old extension. Both an actual export of the saved Actions and a full recipe rebuild were run in isolated headless Blender copies; each reproduced byte-identical runtime JSON. The committed original/derivative Blender files and JSON stayed unchanged. Only the actual saved-Action export's tool/dependency fingerprints were adopted in the receipt; the scratch rebuild's different binary file was not substituted for the saved source. The open artist scene was not saved or changed.
 
 With Blender installed, intentionally regenerate the derivative source and JSON:
 

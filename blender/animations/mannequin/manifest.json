@@ -33,8 +33,9 @@
   ],
   "sourceSHA256": "7abc47d922621f1685522083afee445927f3625f86b2c19eb7077f437703a4b8",
   "tools": {
-    "build.py": "b77e03da76a3231cd5aad2eb7c820a817c8f1c35aa4e5b033248454099dc3cc3",
-    "export.py": "a315551078c6c88c4a7cc615c3b67ac25957c1af5dcf48d71dcc363d2b15b53f"
+    "../../scripts/privacy.py": "34c4adff4f98d17d4f544c680d9a5687d3cdd04af99bad061bc3c03d3bc586d5",
+    "build.py": "5e92638260f15223926e6fa32f31d88b3e96ae1686f1a1799364f095d84e4502",
+    "export.py": "32e593ca82df2b9677e2b15abc0d401895048458ac22af97216a735cb1e94ce8"
   },
   "version": 1
 }

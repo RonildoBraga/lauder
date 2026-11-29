@@ -14,7 +14,7 @@
 
 There are **no sprite sheets, sprite cards or sprite animation player in the active game**. The current [held style](../apple/sources/world/MannequinStyle.swift) refreshes idle/travel base poses at 12 Hz while preserving continuous facing, live grip fitting and contact-action/reaction samples. It changes how a 3D mannequin moves, not how its pixels are produced. It is neither eight-direction sprite playback nor a lower-frequency gameplay simulation. [The comparison record](reviews/p0-continuous-facing/README.md) reports its actual results and limits.
 
-The world retains the fixed orthographic 35° downward pitch / 45° yaw camera. Historical character/robot/bridge exports remain outside the application source tree; preserving an authored asset does not mean the app loads it. The app's current external content payloads are the mannequin JSON and three combat WAVs. App-icon images are interface packaging, not game sprite sheets.
+The world retains the fixed orthographic 35° downward pitch / 45° yaw camera. Historical character/robot/bridge exports are recoverable at the [cleanup checkpoint](legacy-cleanup-review.md), after their approved removal from the current tree; they are not app dependencies. The app's current external content payloads are the mannequin JSON and three combat WAVs. App-icon images are interface packaging, not game sprite sheets.
 
 ## Proposed folder ownership
 

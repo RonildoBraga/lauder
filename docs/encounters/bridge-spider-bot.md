@@ -16,7 +16,7 @@ Internal beat and marker IDs retain `stranger` for continuity with the opening's
 
 ## Movement and source boundary
 
-The accepted [C model](../../blender/assets/spider-bot-heavy/README.md) has four assemblies sharing six leg-component meshes, matching mirrored rest geometry and independent joints. The runtime USDZ preserves those named joints. Generated `RobotModelGeometry.swift` supplies their authored measurements, gun mounts/muzzles and body/navigation sizes from the same fingerprinted Blender source.
+The accepted [C model](https://github.com/RonildoBraga/lauder/blob/0b596ad9a1cf46007bbfec9379f62a29fff637de/blender/assets/spider-bot-heavy/README.md) has four assemblies sharing six leg-component meshes, matching mirrored rest geometry and independent joints. The runtime USDZ preserves those named joints. Generated `RobotModelGeometry.swift` supplies their authored measurements, gun mounts/muzzles and body/navigation sizes from the same fingerprinted Blender source.
 
 Swift combat owns position, facing, sight, attack timing and actual rays. A focused presenter poses the loaded parts from actual movement and turns, with a four-beat crawl and planted-foot step turns. It does not play the authoring reel's fixed travel or editorial resets. Runtime movement starts at **0.55 m/s**, with **0.8 rad/s** body turning, matching the heavy gait better than the earlier 1.6 m/s proposal. No new animation framework or geometry authored in Swift is needed.
 

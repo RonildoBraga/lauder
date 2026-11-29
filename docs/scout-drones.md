@@ -59,7 +59,7 @@ The dive doesn't follow its target, so a step aside in the 0.35 s before the fir
 ## Look and sound
 
 These are simple shapes, as [AGENTS.md](../AGENTS.md) asks.
-- **Model:** the [scout-drone model](../blender/assets/scout-drone/README.md) is a small dark body on four arms, with two-bladed rotors and the guard's red eye. It is exported like the other hostile models.
+- **Model:** the [scout-drone model](https://github.com/RonildoBraga/lauder/blob/0b596ad9a1cf46007bbfec9379f62a29fff637de/blender/assets/scout-drone/README.md) is a small dark body on four arms, with two-bladed rotors and the guard's red eye. It is exported like the other hostile models.
 - **Motion:** the game spins the rotors and tilts a drone into its dive. A shadow on the snow tightens as the drone comes down, which shows its height from the camera.
 - **Sound:** the warning reuses the guard's warning sound, and the rounds reuse the guard's rifle sound. The drones have no sounds of their own yet.
 

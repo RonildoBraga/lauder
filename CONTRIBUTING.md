@@ -44,9 +44,9 @@ Select stable Xcode 27.2 and install an iOS 27 or later iPhone simulator runtime
 ./scripts/check
 ```
 
-The script first checks that the required Git LFS assets, the preserved USDZ files, combat sounds and mannequin pose resource, exist and are downloaded payloads rather than Git LFS pointers. Missing assets produce `git lfs install` and `git lfs pull` recovery instructions before any Apple tools run; Git LFS itself is not required when the payloads are already present.
+The script first checks that the required Git LFS assets, the combat sounds and mannequin pose resource, exist and are downloaded payloads rather than Git LFS pointers. Missing assets produce `git lfs install` and `git lfs pull` recovery instructions before any Apple tools run; Git LFS itself is not required when the payloads are already present.
 
-It checks that the scenario and asset declarations shared by Swift, Python and Blender agree, with mutation tests that detect drift. It verifies the simple body rig and mannequin export fingerprints without requiring Blender. It then runs offline release-contract tests without credentials and recording-lifecycle tests without Simulator, runs the Blender extension's tests, confirms that the [combat sounds](#sounds) and the [app icon](#app-icon) match their generators, runs the selected toolchain's `swift format` with the committed `apple/.swift-format`, builds the shared `Lauder` scheme and runs the hosted Swift Testing target. It prefers an already booted eligible iPhone simulator, otherwise chooses an installed one deterministically. Successful runs remove their own temporary build products, logs and result bundle. Failed runs retain their generated output outside Git and print the directory path for inspection.
+It checks that scenario, active resource and sound declarations shared by Swift and Python agree, with mutation tests that detect drift. It verifies the simple body rig and mannequin export fingerprints without requiring Blender. It then runs offline release-contract tests without credentials and recording-lifecycle tests without Simulator, checks the retained Blender privacy helper, confirms that the [combat sounds](#sounds) and the [app icon](#app-icon) match their generators, runs the selected toolchain's `swift format` with the committed `apple/.swift-format`, builds the shared `Lauder` scheme and runs the hosted Swift Testing target. It prefers an already booted eligible iPhone simulator, otherwise chooses an installed one deterministically. Successful runs remove their own temporary build products, logs and result bundle. Failed runs retain their generated output outside Git and print the directory path for inspection.
 
 The [Check workflow](.github/workflows/check.yml) runs the same command for pull requests and pushes to `main`, with a manual trigger available. It selects Xcode 27.2 on GitHub's [`xcode-27` runner](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md), downloads LFS payloads and requires no signing credentials. A configured workflow is not a successful run; inspect its result for the current commit. Runner/toolchain failures fail the check and must be investigated rather than reported as a passing app test.
 
@@ -110,80 +110,15 @@ On the phone, controllers and touch share one input path, whose controls the [in
 
 Use Simulator for everyday checks and intermediate PRs; the [prototype plan](docs/prototype-plan.md) sets the phone checkpoints. Before declaring each milestone complete, use the baseline iPhone 13 Pro Max to verify its affected controls, movement/collision, camera, Pause/Resume, input release, interruptions and disconnect/reconnect. Measure frame pacing for performance claims. Xbox controllers share the input path but have not been tested on hardware. Simulator timing is not phone evidence. The foreground game stays awake, including Pause, and normal idle locking resumes on leaving it. Record results and remaining gaps in the milestone's pull request.
 
-## Editing a level in Blender
+## World and animation authoring
 
-The current dungeon creates its terrain and rigid mannequin proxies in Swift; checked Blender body poses animate those proxies. No world sprites are rendered yet; the [sprite production proposal](docs/sprite-asset-pipeline.md) describes future ownership without assigning a new pipeline. The tools below preserve historical bridge authoring and write to [blender/reference-exports](blender/reference-exports/README.md), outside the app bundle. **Play** launches the current dungeon; use a [bridge checkpoint](docs/milestones/bridge-prototype.md) in a separate worktree to play the historical level. No Blender or new artwork is needed to iterate on dungeon rules. See [the mannequin source](blender/animations/mannequin/README.md) when changing body poses.
+The current outdoor/house geometry is maintained in [DungeonLayout.swift](apple/sources/gameplay/DungeonLayout.swift), shared by collision, stairs and presentation. Change that one layout rather than creating a second Blender copy. The active [architecture](docs/architecture.md) owns the boundaries; no Blender installation is needed to iterate on gameplay rules.
 
-Each level is a Blender file in the repository, the level's source ([ADR 0002](docs/decisions/0002-blender-source-of-truth.md)): for the Brooklyn Bridge, `blender/levels/brooklyn-bridge.blend`, stored with Git LFS. Saving it in Blender exports two historical reference files:
+Blender remains the source of the mannequin's saved rig and Actions in [blender/animations/mannequin](blender/animations/mannequin/README.md). Follow that README to rebuild or export poses intentionally, preserve source/export hashes, and validate the committed JSON. Use a separate headless process without saving or changing the open artist scene. The retained `blender/scripts/privacy.py` helper removes local paths from deliberate generated sources; it is not a bridge editor.
 
-- `blender/reference-exports/BrooklynBridge.usdz`, the historical bridge scene;
-- `blender/reference-exports/BrooklynBridgeLayout.swift`, the historical layout, lights and camera.
+No world sprites are rendered yet. The [sprite production proposal](docs/sprite-asset-pipeline.md) describes future ownership and paused experiment gates without assigning a new exporter or renderer.
 
-Never edit those two by hand; change the level in Blender instead.
-
-1. Install the Lauder extension once, in Blender 5.3 or later:
-   - In **Preferences › Get Extensions**, open the **Repositories** menu, choose **+ › Add Local Repository**, and pick this repository's `blender/extensions` folder.
-   - In **Preferences › Add-ons**, enable **Lauder levels**.
-
-   A **Lauder** tab appears in the 3D Viewport's sidebar (press N). The extension runs from the repository, so after a pull or a branch switch it is up to date once Blender restarts.
-2. Check the **Repository** folder, which defaults to the repository the extension came from, and press **Open Level**. The level file's collections decide where each object goes:
-   - **Visual**: everything the player sees, exported to the scene file. Each box's look is a block parented to its gameplay box, and the decoration, such as the towers' tops, the route poles, the baked tower shadows and the snow plain, stands on its own. Reshape or replace any of it.
-   - **Gameplay**: the ground, the boxes that block movement and sight, the trigger and fight areas, and the named markers, drawn as outlines. Each has a role, which the Lauder tab shows for the selected object; a new mesh counts as a box and a new empty as a marker.
-   - **Lights**: the suns, point lights and spot lights. **Camera**: the game camera and its target.
-   - **Preview**: the party's models at their start markers, which the game places itself. It is never exported, and the level's exports are not made from the models only it shows.
-3. Move, resize, duplicate or delete what you need. Moving a gameplay box moves the look parented to it. Gameplay objects follow the game's rules:
-   - turn boxes only in quarter turns about the vertical;
-   - keep boxes on the deck;
-   - give each a name of its own, and keep the names that `BrooklynBridge.swift` uses.
-4. To see the game's view, look through the camera (Numpad 0) and drag **camera-target** to where the leader would stand. The frame is the baseline iPhone's screen. Moving **game-camera** changes the game's camera offset, and its **Field of View**, in the camera's properties, changes the game's. Keep its **Sensor Fit** at Vertical.
-5. To change the lighting, turn the suns in **Lights** and change their **Color**, **Strength** and **Shadow** in the light's properties, or add point and spot lights there. A point or spot light needs its **Custom Distance** on, which sets how far it reaches, in Blender's preview as in the game, and a point light needs its **Shadow** off, since the game draws no shadows from point lights. Set a light's colour with **Color**, not **Temperature**, and keep **Normalize** on: the game reads neither, though it follows **Exposure**. Keep to the visual direction's budget: at most four lights, one casting shadows. Press **Game Look** to see the scene lit by its own lights, close to the game, and press it again for Solid shading. It asks you to hide any light that is not in **Lights** first.
-6. To change how something looks, edit its material's Principled BSDF. **Base Color**, **Roughness** and **Metallic** reach the game, and image textures reach it on those and on **Normal**, through a **Normal Map** node, **Emission Color** and **Alpha**. Export refuses what the [contract between Blender and the game](docs/decisions/0002-blender-source-of-truth.md#decision) rules out, such as another shader, so bake a procedural look into an image first.
-
-   To darken where parts meet, select them in Visual and press **Bake Occlusion**. Blender bakes ambient occlusion, within 1.5 m, into an image of each part's colour in `blender/levels/baked/<level>`, and the part shows a copy of its material with that image as **Base Color**; the game's lights and shadows still light it. Press it again after moving things, which bakes every part already baked. **Clear Occlusion** gives the selected parts their material back. A part to bake needs one material, with nodes feeding only its **Base Color**, and no UV map of its own named `baked`. Split a long part first, since its image is at most 1,024 pixels on a side. The bridge bakes nothing yet.
-
-   The towers cast no live shadow in the game, since a tower fades to a ghost while it hides the party and its shadow must stay. Their shadows are parts of Visual, `tower-shadow-brooklyn` and `tower-shadow-manhattan`, in the palette's shadow material, and each names the parts whose shadow it is, separated by commas, in its `lauder_shadow_of` property, under **Object Properties › Custom Properties**. After turning the sun that casts the shadow, or moving or resizing a tower, press **Bake Shadows**: it lays every such shadow again where that sun throws its parts. `./scripts/check` fails while a tower's shadow lies anywhere else.
-7. Press ⌘S. Saving checks the game's rules: if one fails, it explains what to fix, and only the Blender file is saved. Otherwise it exports, in a Blender of its own in the background, in about two seconds, and the Lauder tab says when it is done. **Export** does the same for a file you have not changed, for example after a pull.
-8. Press **Play** to refresh the reference exports and launch the current app through `./apple/scripts/play`. This launches the dungeon; the preserved bridge is not its active scene. Use the bridge checkpoint for the old playable level.
-9. Run `./scripts/check`. Export fingerprint and authoring contract tests must still match the preserved sources and outputs.
-
-To change a level without Blender's interface, for example with a script in a background Blender, export it afterwards, giving the path of your Blender:
-
-```bash
-/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 --python blender/scripts/export-level.py
-```
-
-`blender/level-exports.json` records the fingerprints of the level's Blender file, of the models and textures it uses, and of its two exports, and of each [model the game creates](#models) and its scene file. `./scripts/check` fails while they no longer match, including after an edit by hand. Blender's z axis is up, so a game point (x, y, z) sits at (x, -z, y), with the Manhattan end towards +y. `./scripts/check` runs the Blender extension's tests, which need no Blender.
-
-## Models
-
-A model is a Blender file of its own, `blender/assets/<model>/<model>.blend`, stored with Git LFS ([ADR 0002](docs/decisions/0002-blender-source-of-truth.md)). Beside it are a `README.md`, which says where the model comes from and under which licence, and any textures it uses. One collection, named after the model, holds it, at its real size in metres and standing on the ground at its origin. Levels link the model, so a change to it reaches every level that uses it. The models so far are the stand-ins that the game creates itself, for the party and the hostiles. The [models' README](blender/assets/README.md) sets out the rest of what a model's file needs.
-
-- **Place a model in a level:** with the level open, select the gameplay box the model belongs to, press **Add Model** in the Lauder tab, and choose the model. It stands on the box's base, turned along the box's longer side, in Visual and parented to the box, so that it moves with the box. Without a box selected, it stands at the 3D cursor. The game blocks movement and sight with the box, not the model, so give the box the model's size.
-- **Change a model:** select it in the level and press **Open Model**, or open its file. Change it and save: each level whose export used it exports again. **Open Level** goes back. A level cannot change a linked model; a variant, such as one in another colour, is a model of its own.
-- **Check a model:** press **Check Model** with the model open, or run the intake check, giving the path of your Blender:
-
-  ```bash
-  /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 --python blender/scripts/check-model.py -- miki
-  ```
-
-  It lists what must change before a level can use the model, such as a material the game cannot show, a texture outside the model's folder, or a README without the model's source and licence. Then it notes what is worth a look, such as the model's size.
-- **Bring in a model from a file:** run `add-model.py` with the file and a name for the model, in lowercase letters, digits and hyphens:
-
-  ```bash
-  /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 --python blender/scripts/add-model.py -- taxi.glb taxi
-  ```
-
-  It takes Blender files, and the glTF, FBX, OBJ and USD files that Blender imports. It makes the model's folder: the model's Blender file, holding what the file shows, without its lights and cameras; a copy of every texture it uses; and a `README.md`. From a Blender file it takes what the first scene shows, and each instance of a collection becomes copies of its parts. Fill in the README's **Source** and **Licence** lines before committing, as [Assets and attribution](#assets-and-attribution) asks, then open the model in Blender to look at it.
-
-The preserved bridge registry contains miki, tom, laura, spider-bot-heavy, scout-drone, crawler and hostile. The extension's SPAWNED list remains authoritative for these authoring references. Saving a registered model exports blender/reference-exports/models/<model>.usdz; the active dungeon neither packages nor loads it. Play refreshes reference exports before launching the current dungeon; export-model.py can refresh one model directly:
-
-```bash
-/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 --python blender/scripts/export-model.py -- miki
-```
-
-In the historical bridge checkpoint, spawned models also needed a registered name and runtime loader. Its C guard used generated joint/muzzle measurements in `RobotModelGeometry.swift`, recorded in `MODEL_METADATA`. Those runtime files are absent from the current melee prototype. The preserved exporter still records named transforms; it is not a registration path for current enemies or mannequin poses.
-
-A model follows the same rules as the rest of a level's look, and Export refuses a level whose models break them. Its materials use a Principled BSDF with image textures, each named after the model so that no two share a name. Its textures are PNG or JPEG files in its own folder, never packed into the Blender file; the [visual direction](docs/visual-direction.md) allows no new ones for now. After changing a texture outside Blender, press **Export** in the level, or run `export-level.py`. `./scripts/check` fails while a model lacks a README naming its source and licence, while a level's exports no longer match its models, or while a model the game creates no longer matches its scene file.
+The approved [cleanup record](docs/legacy-cleanup-review.md) retires the bridge editor, model registry, reference exports and historical art from the current tree. To study or run the old bridge, use its [checkpoint](docs/milestones/bridge-prototype.md) in a separate worktree with that revision's instructions and required LFS objects. Do not reinstall the retired extension into the current workflow.
 
 ## TestFlight builds
 
@@ -276,13 +211,13 @@ Original contributions are submitted under the project's [MIT licence](LICENSE).
 
 Submit original material or material you are entitled to contribute. For third-party art, audio, fonts or models, include the source, licence and required attribution. Do not assume that a downloadable or AI-generated asset is automatically suitable for redistribution.
 
-Group each asset's editable source, deliberate delivery export and a short provenance note together in the repository; use LFS for the applicable binaries. The note records the creator/source URL, licence and attribution, file sizes, and how the export was produced. A [model](#models) keeps its Blender file, textures and `README.md` in its own folder in `blender/assets`; each level's scene file is its export. Keep generated build products and caches out of source control.
+Group each asset's editable source, deliberate delivery export and a short provenance note together in the repository; use LFS for the applicable binaries. The note records the creator/source URL, licence and attribution, file sizes, and how the export was produced. The active [mannequin authoring folder](blender/animations/mannequin/README.md) keeps its saved sources, scripts, provenance manifest and review outputs together; the checked pose JSON is its runtime delivery. Keep generated build products and caches out of source control.
 
-The active dungeon uses Swift primitives. The preserved bridge authoring path makes levels/models in Blender and exports USDZ references outside the app bundle. See the [engine decision](docs/decisions/0001-engine.md), historical [ADR 0002](docs/decisions/0002-blender-source-of-truth.md) and current [dungeon decision](docs/decisions/0023-basic-rig-dungeon-prototype.md).
+The active outdoor/house prototype uses Swift primitives with checked Blender mannequin poses. The bridge editor and its reference assets are historical checkpoint material under the [approved cleanup](docs/legacy-cleanup-review.md). See the [engine decision](docs/decisions/0001-engine.md), historical [ADR 0002](docs/decisions/0002-blender-source-of-truth.md) and current [dungeon decision](docs/decisions/0023-basic-rig-dungeon-prototype.md).
 
 ### Sounds
 
-The three active combat sounds in `apple/sources/content/sounds` are original: [`apple/scripts/make-sounds.py`](apple/scripts/make-sounds.py) generates `sword-swing`, `strike-body` and `strike-block` with Python's standard library, under the project's MIT licence. They reuse the bridge prototype's deterministic samples unchanged as placeholder swing/body/block feedback. They are 16-bit mono WAV files at 44.1 kHz, stored with Git LFS. The thirteen retired weapon/robot WAVs remain in [blender/reference-exports/sounds](blender/reference-exports/sounds) and are not packaged. After changing the script, run it from the repository root and commit the files it writes:
+The three active combat sounds in `apple/sources/content/sounds` are original: [`apple/scripts/make-sounds.py`](apple/scripts/make-sounds.py) generates `sword-swing`, `strike-body` and `strike-block` with Python's standard library, under the project's MIT licence. They reuse the bridge prototype's deterministic samples unchanged as placeholder swing/body/block feedback. They are 16-bit mono WAV files at 44.1 kHz, stored with Git LFS. The thirteen retired weapon/robot WAVs are available only at the historical checkpoint in [blender/reference-exports/sounds](https://github.com/RonildoBraga/lauder/tree/0b596ad9a1cf46007bbfec9379f62a29fff637de/blender/reference-exports/sounds) and are not packaged. After changing the script, run it from the repository root and commit the files it writes:
 
 ```sh
 python3 apple/scripts/make-sounds.py
@@ -302,6 +237,6 @@ python3 apple/scripts/make-app-icon.py
 
 ### Target membership
 
-`apple/sources/` and `apple/tests/` are Xcode folder-synchronised groups, so Swift files and current runtime JSON/WAV resources join their targets automatically. The historical USDZ exports remain outside these groups and are not packaged. The app target does not copy `apple/sources/app/Info.plist` as a resource, since the build uses it as the typed input to the bundle's plist. Review target membership when adding other non-runtime files beneath either folder, so authoring files are not copied into the app. Future sprite pages will require explicit preflight and resource-contract coverage as described in the [pipeline proposal](docs/sprite-asset-pipeline.md).
+`apple/sources/` and `apple/tests/` are Xcode folder-synchronised groups, so Swift files and current runtime JSON/WAV resources join their targets automatically. Historical bridge assets have been removed from the current tree; no authored Blender file is packaged. The app target does not copy `apple/sources/app/Info.plist` as a resource, since the build uses it as the typed input to the bundle's plist. Review target membership when adding other non-runtime files beneath either folder, so authoring files are not copied into the app. Future sprite pages will require explicit preflight and resource-contract coverage as described in the [pipeline proposal](docs/sprite-asset-pipeline.md).
 
 Keep signing credentials, API keys, personal device identifiers, local account information, generated builds and caches out of the repository.
