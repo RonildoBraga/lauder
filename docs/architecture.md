@@ -24,6 +24,10 @@ Swift 6 language mode, RealityKit rendering, SwiftUI interface and Swift Testing
 | DuelStage | Environment delegation, separate weapons, resolved mannequin poses, cached reachable wind-up warnings and three sound effects | Consumes state/events; cannot award damage |
 | PlaytestRunner | DEBUG-only command routes and evidence | Uses ordinary input; cannot inject health, attacks or outcomes |
 
+## Rendering and asset ownership
+
+The active world is entirely 3D, including the rigid mannequin limbs, separate weapons, scenery and warnings. SwiftUI supplies the screen interface. The Release preview holds idle/travel poses at 12 Hz while facing and contact actions stay continuous; this is pose sampling, not sprite rendering. No sprite atlas, card or playback system is packaged. [Sprite asset organisation](sprite-asset-pipeline.md) proposes a separate production folder and one canonical runtime output location for a later assigned experiment; it does not change the current architecture. [The cleanup inventory](legacy-cleanup-review.md) distinguishes retained authoring history from active dependencies.
+
 ## Swift conventions
 
 Use Swift 6 language mode and complete concurrency checking. Session, UI and scene owners stay on the main actor; combat and geometry use plain Sendable values. Use Swift Testing and toolchain swift format with the committed apple/.swift-format (two-space indentation, 100-column lines). The standard check verifies formatting, build and hosted tests.

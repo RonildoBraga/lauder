@@ -4,9 +4,11 @@ An open-source Apple game exploring deliberate close combat in a fully 3D world.
 
 ## Current prototype
 
+**Pre-merge review:** [issue #286](https://github.com/RonildoBraga/lauder/issues/286) tracks the reported stair blockage, a separate diagonal-entry correction and verified dead-code cleanup. A live encounter currently blocks stairs; this is an existing combat boundary, not a new sprite defect. [Rendering and sprite-folder proposal](docs/sprite-asset-pipeline.md) explains why every world element is still 3D. PRs #284/#285 remain unmerged; Claude's independent review is requested, not completed.
+
 **TestFlight 0.1.0 (53) — stepped-travel preview delivered:** open **TestFlight → Lauder → Update**. Idle/locomotion use held poses while facing, attacks, Guard, Dodge and reactions stay smooth. The full check, exact-source CI and all 14 Simulator routes pass; contact matches the continuous control. [Comparison and delivery proof](docs/reviews/p0-continuous-facing/README.md) record the actual Release label, signing/audits, completed Apple processing, exact notes and unchanged tester access. Source is `6fa555b`; main/the stack remain unmerged. Physical comfort, performance and visual preference await feedback. Build 52 remains the earlier control.
 
-**P0 visual comparison — measured, contact gate failed:** [PR #283](https://github.com/RonildoBraga/lauder/pull/283) compares the continuous control with eight drawn headings / 12 Hz held base poses in the existing house, after addressing [Claude’s proposal review](https://github.com/RonildoBraga/lauder/issues/277#issuecomment-7251133813). The full check, Release build and all 14 rendered routes pass their regression assertions, but the candidate adds a measured 25 cm weapon-hand separation. [Results and captures](docs/reviews/p0-visual-comparison/README.md) distinguish that visual failure from unchanged gameplay and the control’s smaller shield residual. P1/P2 are paused for review; build 52 and the production presentation remain unchanged. No sprite/art/phone/release/merge adoption is implied.
+**Earlier P0 comparison — snapped candidate rejected:** [PR #283](https://github.com/RonildoBraga/lauder/pull/283) compared the continuous control with eight drawn headings / 12 Hz held base poses in the existing house, after addressing [Claude’s proposal review](https://github.com/RonildoBraga/lauder/issues/277#issuecomment-7251133813). Its full check, Release build and all 14 rendered routes passed their regression assertions, but the candidate added a measured 25 cm weapon-hand separation. [Results and captures](docs/reviews/p0-visual-comparison/README.md) distinguish that visual failure from unchanged gameplay and the control’s smaller shield residual. Build53 above is the later pose-only refinement; P1/P2 remain paused and no sprite implementation or merge is implied.
 
 **TestFlight 0.1.0 (52) is available** to the existing Lauder testers from frozen source `06bf5d7`. Open **TestFlight → Lauder → Update**. Recover the cellar package and bring it outside; after clearing the workshop, the optional upstairs control opens a rear route that avoids the living-room guard. Death Retry keeps that earned door, while the package and independent medical reserve reset. The [delivery record](docs/prototype-plan.md#internal-testflight-build-52--available) verifies source CI/checks, signing/symbols, independent audits, Apple processing, exact notes and unchanged tester access. Physical mission controls/performance and enjoyment remain unverified; main and the stack remain unmerged.
 
@@ -84,6 +86,8 @@ Keep one app/module and one hosted Swift Testing target. [Architecture](docs/arc
 
 ## Design and history
 
+- [Sprite production proposal](docs/sprite-asset-pipeline.md): actual rendering today and future asset ownership, without starting a sprite implementation.
+- [Legacy cleanup inventory](docs/legacy-cleanup-review.md): shipping code versus preserved authored assets and deletion prerequisites.
 - [Prototype plan](docs/prototype-plan.md): active scope, checks and next gates.
 - [Gameplay walkthrough](docs/gameplay-script.md): the dungeon route from the player's perspective.
 - [Touch controls](docs/touch-controls.md): capture, source selection and interruption rules.

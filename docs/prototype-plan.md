@@ -2,6 +2,14 @@
 
 **Updated:** 29 November 2026. **Tracking:** [cellar mission #272](https://github.com/RonildoBraga/lauder/issues/272); [committed thrust #270](https://github.com/RonildoBraga/lauder/issues/270); [outdoor #263](https://github.com/RonildoBraga/lauder/issues/263); previous dungeon [#243](https://github.com/RonildoBraga/lauder/issues/243).
 
+## Pre-merge stair and structure review
+
+[Issue #286](https://github.com/RonildoBraga/lauder/issues/286) tracks the maintainer's report that both stair entrances failed on a controller with a nearby uncleared enemy. Builds 52 and 53 have identical gameplay/input source. An existing active-encounter gate explains that case: the current flat combat owner cannot safely pursue or resolve contact across floors. The prepared fix retains this boundary and makes the reason visible with “Stairs blocked: fight or retreat.” Defeat the guard or retreat far enough for actual encounter disengagement; dodging beside the landing does not disengage it.
+
+A separate entry-direction defect rejects 45° camera-relative input. The bounded correction accepts that approach while retaining floor/landing/lateral guards. Focused regressions exercise both diagonal approaches, upstairs/cellar round trips and both live-guard blocks. Native checks and rendered verification are recorded in the addressing PR. This review is not another release or merge assignment; the frozen build53 source/evidence remain intact.
+
+[Sprite asset organisation](sprite-asset-pipeline.md) explains current all-3D rendering and proposes future capture tools plus a single runtime export location. P1/P2 remain paused. [The cleanup inventory](legacy-cleanup-review.md) separates confirmed dead declarations from authored historical assets requiring specific approval; current mannequin inputs, shared checks, checkpoints and release evidence remain preserved. No new Claude implementation review was posted on #284/#285 when checked; requests remain outstanding.
+
 ## Pose-only P0 follow-up — verified and delivered
 
 The maintainer directly assigned “Go ahead and test stepped poses with continuous body facing. Check Claude’s feedback on PR #283 first and address any findings, then show me the updated comparison in the simulator”, followed by “also deploy to my phone” (project chat, 29 November 2026; no public permalink). Codex checked PR #283, linked #277/#278 discussions and open `review-finding` issues before editing: no new Claude P0 response or labelled finding was present. The earlier proposal recommendations remain addressed; silence is not review approval.

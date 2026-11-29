@@ -112,7 +112,7 @@ Use Simulator for everyday checks and intermediate PRs; the [prototype plan](doc
 
 ## Editing a level in Blender
 
-The current dungeon creates its terrain and rigid mannequin proxies in Swift; checked Blender body poses animate those proxies. The tools below preserve bridge authoring and write to [blender/reference-exports](blender/reference-exports/README.md), outside the app bundle. **Play** launches the current dungeon; use a [bridge checkpoint](docs/milestones/bridge-prototype.md) in a separate worktree to play the historical level. No Blender or new artwork is needed to iterate on dungeon rules. See [the mannequin source](blender/animations/mannequin/README.md) when changing body poses.
+The current dungeon creates its terrain and rigid mannequin proxies in Swift; checked Blender body poses animate those proxies. No world sprites are rendered yet; the [sprite production proposal](docs/sprite-asset-pipeline.md) describes future ownership without assigning a new pipeline. The tools below preserve historical bridge authoring and write to [blender/reference-exports](blender/reference-exports/README.md), outside the app bundle. **Play** launches the current dungeon; use a [bridge checkpoint](docs/milestones/bridge-prototype.md) in a separate worktree to play the historical level. No Blender or new artwork is needed to iterate on dungeon rules. See [the mannequin source](blender/animations/mannequin/README.md) when changing body poses.
 
 Each level is a Blender file in the repository, the level's source ([ADR 0002](docs/decisions/0002-blender-source-of-truth.md)): for the Brooklyn Bridge, `blender/levels/brooklyn-bridge.blend`, stored with Git LFS. Saving it in Blender exports two historical reference files:
 
@@ -181,7 +181,7 @@ The preserved bridge registry contains miki, tom, laura, spider-bot-heavy, scout
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 --python blender/scripts/export-model.py -- miki
 ```
 
-A new kind of thing for the game to create needs its name in `SPAWNED` and code that loads it. The C guard also has generated joint/muzzle measurements in `RobotModelGeometry.swift`, recorded in `MODEL_METADATA`. Its export preserves named parent transforms; edit its Blender source, then run the same model export rather than hand-editing either output. The source timeline remains an authoring study: runtime stepping and recoil pose the exported rigid parts from gameplay state.
+In the historical bridge checkpoint, spawned models also needed a registered name and runtime loader. Its C guard used generated joint/muzzle measurements in `RobotModelGeometry.swift`, recorded in `MODEL_METADATA`. Those runtime files are absent from the current melee prototype. The preserved exporter still records named transforms; it is not a registration path for current enemies or mannequin poses.
 
 A model follows the same rules as the rest of a level's look, and Export refuses a level whose models break them. Its materials use a Principled BSDF with image textures, each named after the model so that no two share a name. Its textures are PNG or JPEG files in its own folder, never packed into the Blender file; the [visual direction](docs/visual-direction.md) allows no new ones for now. After changing a texture outside Blender, press **Export** in the level, or run `export-level.py`. `./scripts/check` fails while a model lacks a README naming its source and licence, while a level's exports no longer match its models, or while a model the game creates no longer matches its scene file.
 
@@ -302,6 +302,6 @@ python3 apple/scripts/make-app-icon.py
 
 ### Target membership
 
-`apple/sources/` and `apple/tests/` are Xcode folder-synchronised groups, so Swift files and the runtime USDZ and WAV resources join their targets automatically. The app target does not copy `apple/sources/app/Info.plist` as a resource, since the build uses it as the typed input to the bundle's plist. Review target membership when adding other non-runtime files beneath either folder, so authoring files are not copied into the app.
+`apple/sources/` and `apple/tests/` are Xcode folder-synchronised groups, so Swift files and current runtime JSON/WAV resources join their targets automatically. The historical USDZ exports remain outside these groups and are not packaged. The app target does not copy `apple/sources/app/Info.plist` as a resource, since the build uses it as the typed input to the bundle's plist. Review target membership when adding other non-runtime files beneath either folder, so authoring files are not copied into the app. Future sprite pages will require explicit preflight and resource-contract coverage as described in the [pipeline proposal](docs/sprite-asset-pipeline.md).
 
 Keep signing credentials, API keys, personal device identifiers, local account information, generated builds and caches out of the repository.
