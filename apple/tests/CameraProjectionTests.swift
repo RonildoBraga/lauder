@@ -3,11 +3,9 @@ import simd
 
 @testable import Lauder
 
-/// The camera's mapping between the screen and the ground, which touch orders use to mark the
-/// ground under the finger (ADR 0003, phase S3).
+/// Projection, ray and box-entry regressions for perspective and orthographic cameras.
 struct CameraProjectionTests {
-  /// The bridge's earlier camera, 14 m from its target with a 42° lens, the one the world
-  /// markers were made for (SceneStyle.markerCamera), over a leader at mid-span.
+  /// An off-origin perspective fixture exercises projection precision and aspect handling.
   private static let camera = CameraProjection(
     eye: [-7, 10.95, -260.1], target: [-7, 0.95, -270], fieldOfView: 42, aspect: 2.16)
 
@@ -62,7 +60,7 @@ struct CameraProjectionTests {
   }
 
   @Test
-  func elevatedImpactsProjectAtTheirActualHeightAndBackOntoTheSameViewingRay() throws {
+  func elevatedPointsProjectAtTheirActualHeightAndBackOntoTheSameViewingRay() throws {
     let camera = Self.camera
     let point: SIMD3<Float> = [-6, 2.5, -270]
     let screen = try #require(camera.screen(ofWorld: point))
@@ -76,12 +74,14 @@ struct CameraProjectionTests {
   }
 
   @Test
-  func damageProjectionRejectsInvalidAndBehindCameraPointsWithoutPinningOffscreenHits() throws {
+  func worldProjectionRejectsInvalidAndBehindCameraPointsWithoutClampingOffscreenCoordinates()
+    throws
+  {
     let camera = Self.camera
     #expect(camera.screen(ofWorld: camera.eye + (camera.eye - camera.target)) == nil)
     #expect(camera.screen(ofWorld: [.nan, 1, 2]) == nil)
     let far = try #require(camera.screen(ofWorld: [100, 0, -270]))
-    #expect(far.x > 1, "the overlay hides an offscreen hit instead of pinning it over the controls")
+    #expect(far.x > 1, "offscreen projections retain their coordinates outside the viewport")
     let degenerate = CameraProjection(eye: .zero, target: .zero, fieldOfView: 42, aspect: 2)
     #expect(degenerate.screen(ofWorld: [1, 1, 1]) == nil)
   }

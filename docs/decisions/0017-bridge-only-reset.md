@@ -1,5 +1,7 @@
 # ADR 0017 — Keep only the Brooklyn Bridge
 
+> Historical reset. The later [single-hero direction](0022-single-hero-graybox-duel.md) supersedes this bridge-only scope. Preserve its removal decisions and checkpoint evidence; do not restore the bridge as the active scene.
+
 **Status:** Implemented, checked, reviewed, merged in PR #122 and delivered in TestFlight 0.1.0 (27)
 
 **Date:** 22 November 2026

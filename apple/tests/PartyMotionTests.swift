@@ -33,7 +33,7 @@ struct PartyMotionTests {
   /// from it stays allowed, as it is near the origin.
   @Test
   func aContactFarFromTheOriginCanStillMoveAway() {
-    // A block near the bridge's Manhattan end.
+    // A block far from the origin exercises Float rounding at larger world coordinates.
     let block = PartyMotion.Box(minimum: [-10.8, -491.6], maximum: [-8.8, -487])
     let motion = PartyMotion(radius: radius, obstacles: [block])
     for x in stride(from: Float(-10.5), through: -9.1, by: 0.1) {

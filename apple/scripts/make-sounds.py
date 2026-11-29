@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Generate the graybox duel's three placeholder combat sounds as 16-bit mono WAV files.
+"""Generate the prototype's three placeholder melee sounds as 16-bit mono WAV files.
 
 The original deterministic sword whoosh, body impact and hard block are reused unchanged.
-No firearm, dome or robot sound is packaged. Historical WAVs remain with the bridge reference.
+These are the active swing, body-hit and block sounds packaged by the app.
 
     python3 apple/scripts/make-sounds.py            # write the active files
     python3 apple/scripts/make-sounds.py --check    # compare the committed files
@@ -97,7 +97,7 @@ def bell(length, peak, width):
 
 
 def sword_swing(rng):
-    """A blade whoosh with a rising and falling hum, reused from the bridge prototype."""
+    """A blade whoosh with a rising and falling hum."""
     length = samples(0.38)
     whoosh = shaped(high_pass(low_pass(noise(rng, length), 2600), 450), bell(length, 0.12, 0.07))
     hum, phase = [], 0.0

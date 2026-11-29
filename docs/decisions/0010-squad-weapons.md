@@ -5,7 +5,7 @@
 **Superseded:** 26 November 2026 by [ADR 0021](0021-paired-weapons.md), which gives each traveller two weapons and drops the shared round count
 
 
-**Current scope:** The bridge-only reset retired the non-bridge experiments described here. Shared rules remain only where the bridge uses them; this record preserves the earlier decisions and measurements, not an assignment to restore deleted systems. See [ADR 0017](0017-bridge-only-reset.md) and the current [architecture](../architecture.md).
+**Historical scope:** The bridge-only reset retired the earlier non-bridge experiments; [ADR 0022](0022-single-hero-graybox-duel.md) later replaced the active bridge/squad runtime. This record preserves those decisions and measurements. Retained shared rules follow the current [architecture](../architecture.md), not an assignment to restore this system.
 
 ## Context and assignment
 

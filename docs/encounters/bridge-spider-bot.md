@@ -1,5 +1,7 @@
 # First tower — C robot guard
 
+> Historical bridge encounter, preserved at the [bridge checkpoints](../milestones/bridge-prototype.md). Its implementation and review states below describe that prototype; the [current house](../prototype-plan.md) has no robot or squad.
+
 **Updated:** 27 November 2026.
 
 **Status:** The maintainer accepted C's form and motion, then assigned replacing the first human shooter and testing movement/shooting in Simulator. Runtime integration is implemented; the standard check and three rendered Simulator routes pass. This is one prototype encounter, with initial tuning rather than settled balance. A's different-weapon variant remains future reference, and camera B is unchanged.

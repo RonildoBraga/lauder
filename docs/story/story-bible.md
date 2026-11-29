@@ -1,6 +1,6 @@
 # Lauder — story bible, draft 0.8
 
-> Preserved narrative reference. The [single-hero graybox duel](../prototype-plan.md) tests combat with an anonymous placeholder; it does not settle a replacement protagonist, setting or story. The earlier party remains at the [bridge checkpoints](../milestones/bridge-prototype.md).
+> Historical narrative reference; not the current playable cast or objective. The [single-hero graybox duel](../prototype-plan.md) tests combat with an anonymous placeholder; it does not settle a replacement protagonist, setting or story. The earlier party remains at the [bridge checkpoints](../milestones/bridge-prototype.md). The [history index](../history/README.md) separates these preserved foundations from current implementation work.
 
 **Date:** 26 November 2026\
 **Status:** Ensemble direction and exploration-led play with an armed, coordinated trio are approved, and the maintainer chose a frozen world on 20 November 2026. The combat identities below are agreed as the basis for designing the movement, formation and combat systems. Their tuning values remain starting points for playtests, and the encounter details remain a proposal. Biographies, exact relationships and enhancement histories remain open. The [README](../../README.md) and [prototype plan](../prototype-plan.md) own implementation status and next-step gates; this design document does not assign gameplay implementation. The game opens with Miki, Tom and Laura together on the Brooklyn Bridge ([ADR 0004](../decisions/0004-brooklyn-bridge-opening.md)).
