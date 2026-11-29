@@ -73,10 +73,8 @@ struct DungeonRun: Sendable {
     if outcome == .lost { return "Return to the courtyard and try again." }
     if outcome == .won { return "Supplies delivered safely outside." }
     if isOnStairs { return "Follow the stairs; reverse direction to turn back." }
-    if let activeEncounter {
-      return activeEncounter == 0
-        ? "Workshop sentry: fight or retreat."
-        : "Living-room sentry: fight or retreat."
+    if activeEncounter != nil {
+      return "Stairs blocked: fight or retreat."
     }
     if suppliesRecovered {
       return "Supplies secured → southwest exit."

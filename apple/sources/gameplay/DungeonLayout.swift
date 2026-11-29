@@ -60,7 +60,9 @@ enum DungeonLayout {
       return abs(simd_dot(offset, direction)) <= 0.5
         && abs(simd_dot(offset, side)) <= width / 2 - DuelArena.radius - 0.025
         && simd_length(movement) > Movement.deadZone
-        && simd_dot(simd_normalize(movement), towards) > 0.75
+        // A screen-cardinal input is 45 degrees from these world-aligned stairs. Accept
+        // that ordinary approach with a small steering margin, keeping inward intent dominant.
+        && simd_dot(simd_normalize(movement), towards) > 0.65
     }
   }
 
@@ -93,7 +95,6 @@ enum DungeonLayout {
   static let exitArea = box(-23.5, -10.5, -21.5, -8.5)
   static let exitPosition = SIMD2<Float>(-22.5, -9.5)
   static let upperDiscovery = SIMD2<Float>(-3.5, -1.5)
-  static let cellarDiscovery = SIMD2<Float>(-12.5, -4)
 
   static let stairs: [Stair] = [
     Stair(id: 0, from: .ground, to: .upper, start: [0.8, -0.5], end: [0.8, -4], width: 1.8),

@@ -57,8 +57,6 @@ final class GameControls {
     }
   }
 
-  var activeController: GCController? { touchControlsEnabled ? nil : controller }
-
   func requireNeutralInput() {
     // Pause must retain centred-stick contacts until every finger lifts.
     inputState = InputRules.State()

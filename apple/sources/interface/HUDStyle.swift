@@ -5,12 +5,8 @@ import UIKit
 enum HUDStyle {
   /// The palette's ink, for words and outlines.
   static let ink = Color(red: 54 / 255, green: 65 / 255, blue: 75 / 255)
-  /// Hints and other secondary words.
-  static let muted = ink.opacity(0.7)
   /// Threats, in the palette's hostile red, dark enough to read on a frosted panel.
   static let threat = Color(red: 122 / 255, green: 46 / 255, blue: 42 / 255)
-  /// Warnings, such as a companion who cannot find a way, in the palette's rust.
-  static let warning = Color(red: 166 / 255, green: 90 / 255, blue: 67 / 255)
   /// The palette's snow, behind the scene.
   static let snow = Color(red: 236 / 255, green: 233 / 255, blue: 226 / 255)
 

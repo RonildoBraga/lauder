@@ -19,7 +19,6 @@ final class EnvironmentPresentation {
   private var presented = false
   private(set) var cutWallCount = 0
   var roofVisible: Bool { roof.isEnabled }
-  var levelName: String { String(describing: visibility.level) }
 
   struct Appearance {
     var opacity: Float = 1

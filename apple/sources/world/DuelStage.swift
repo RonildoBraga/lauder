@@ -27,7 +27,6 @@ final class DuelStage {
   private let environment = EnvironmentPresentation()
   var environmentRoofVisible: Bool { environment.roofVisible }
   var environmentCutWallCount: Int { environment.cutWallCount }
-  var environmentLevelName: String { environment.levelName }
 
   private let hero: Figure
   private let enemy: Figure
