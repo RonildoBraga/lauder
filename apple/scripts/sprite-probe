@@ -79,11 +79,11 @@ def command(args, timeout=30):
 
 
 def validate_ready(ready, epoch):
-    if ready.get("version") != 1 or ready.get("state") != "ready" or ready.get("epoch") != epoch:
+    if ready.get("version") != 2 or ready.get("state") != "ready" or ready.get("epoch") != epoch:
         raise ValueError("Unexpected or stale ready epoch")
-    if ready["pass"] != ["fiducials", "alpha", "context"][epoch % 3]:
+    if ready["pass"] != ["fiducials", "alpha", "referenceDepth", "depth", "context"][epoch % 5]:
         raise ValueError("Capture pass sequence changed")
-    if ready["fixture"]["ordinal"] != epoch // 3:
+    if ready["fixture"]["ordinal"] != epoch // 5:
         raise ValueError("Fixture sequence changed")
     if ready["ruleClock"] != ready["initialRuleClock"]:
         raise ValueError("Probe advanced the simulation")
@@ -180,7 +180,9 @@ def main():
                  "-LauderSpritePilot", "YES", "-LauderSpriteProbe", args.name])
         launched = True
         deadline = started + args.timeout
-        for epoch in range(225):
+        fixture_count, positive_count, pass_count = 150, 146, 5
+        capture_count = fixture_count * pass_count
+        for epoch in range(capture_count):
             ready, payload = read_ready(probe, epoch, min(deadline, time.monotonic() + 45))
             if initial_clock is None:
                 initial_clock = ready["ruleClock"]
@@ -194,17 +196,17 @@ def main():
                 raise ValueError("Ready state changed during screenshot capture")
             captures.append({"ready": ready, "png": str(image), "sha256": sha(image)})
             atomic(output / "capture-index.json", captures)
-            if epoch % 3 == 2:
-                report = verifier.verify_fixture(atlas, captures[-3:], helper,
-                    output / f"fixture-{epoch // 3:02d}")
+            if epoch % pass_count == pass_count - 1:
+                report = verifier.verify_fixture(atlas, captures[-pass_count:], helper,
+                    output / f"fixture-{epoch // pass_count:03d}")
                 reports.append(report)
             atomic(probe / "ack.json", {"epoch": epoch})
         while not (probe / "summary.json").exists() and time.monotonic() < deadline:
             time.sleep(0.05)
         summary = json.loads((probe / "summary.json").read_text())
         atomic(output / "app-summary.json", summary)
-        if summary != {"version": 1, "state": "complete", "fixtures": 75, "positiveFixtures": 72,
-                       "captures": 225, "failures": [], "initialRuleClock": initial_clock,
+        if summary != {"version": 2, "state": "complete", "fixtures": fixture_count, "positiveFixtures": positive_count,
+                       "captures": capture_count, "failures": [], "initialRuleClock": initial_clock,
                        "finalRuleClock": initial_clock}:
             raise ValueError("Application summary did not complete the finite calibration")
         verifier.verify_coverage(reports)
@@ -214,12 +216,12 @@ def main():
             raise ValueError("Host/atlas inputs changed during capture")
         if command(["git", "rev-parse", "HEAD"]) != source:
             raise ValueError("Source commit changed during capture")
-        atomic(output / "result.json", {"passed": True, "completedAt": now(), "fixtures": 75,
-            "positiveFixtures": 72, "negativeFixtures": 3, "captures": 225, "sourceCommit": source,
+        atomic(output / "result.json", {"passed": True, "completedAt": now(), "fixtures": fixture_count,
+            "positiveFixtures": positive_count, "negativeFixtures": 4, "captures": capture_count, "sourceCommit": source,
             "sourceTree": tree, "reports": reports, "gpuResidencyMeasured": False,
             "cleanCheckoutAtStart": not status, "ownerSHA256": sha(output / "owner.json"),
-            "scope": "paused selected-frame raster calibration; not gameplay-route evidence"})
-        print(json.dumps({"passed": True, "fixtures": 75, "captures": 225}))
+            "scope": "paused selected-frame raster/depth/cover comparison; not gameplay-route evidence"})
+        print(json.dumps({"passed": True, "fixtures": fixture_count, "captures": capture_count}))
     except BaseException as error:
         atomic(output / "failure.json", {"passed": False, "at": now(), "kind": type(error).__name__,
             "reason": str(error), "captured": len(captures)})

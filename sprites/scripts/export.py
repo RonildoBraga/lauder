@@ -52,10 +52,10 @@ def canvases(frames, recipe, ppm):
 def layout(frames, canvas, maximum):
     pages, positions = [], {}
     page, x, y, row = 0, 0, 0, 0
-    for frame in sorted(frames, key=lambda f: (-canvas[f"{f['clip']}.d{f['direction']}"]["size"][1], f["clip"], f["direction"], f["sample"])):
-        width, height = canvas[f"{frame['clip']}.d{frame['direction']}"]["size"]
+    for frame in sorted(frames, key=lambda f: (-canvas[f["id"]][1], f["clip"], f["direction"], f["sample"])):
+        width, height = canvas[frame["id"]]
         if width > maximum or height > maximum:
-            raise ValueError("A fixed clip canvas exceeds the bounded page")
+            raise ValueError("A fixed-scale packed frame exceeds the bounded page")
         if x + width > maximum:
             x, y, row = 0, y + row, 0
         if y + height > maximum:
@@ -68,16 +68,32 @@ def layout(frames, canvas, maximum):
     return [[math.ceil(value / 4) * 4 for value in size] for size in pages], positions
 
 
-def contact_sheet(folder, frames, canvas, background):
+def crop_bounds(bounds, size, gutter):
+    left, top = max(0, bounds[0] - gutter), max(0, bounds[1] - gutter)
+    right, bottom = min(size[0], bounds[2] + gutter), min(size[1], bounds[3] + gutter)
+    return [left, top, right - left, bottom - top]
+
+
+def crop_pixels(pixels, width, rect):
+    x, y, w, h = rect
+    return bytearray().join(pixels[((y + row) * width + x) * 4:((y + row) * width + x + w) * 4]
+                            for row in range(h))
+
+
+def contact_sheet(folder, frames, canvas, background, recipe):
+    clip_names = [spec["name"] for spec in recipe["clips"]]
+    representative = {spec["name"]: (0 if spec["mode"] == "still" else
+                      (3 * (spec["samplesPerPhase"] - 1) + 1) // 2 if spec["mode"] == "action"
+                      else spec["samples"] // 4) for spec in recipe["clips"]}
     selected = {(f["direction"], f["clip"]): f for f in frames
-                if f["sample"] == {"idle": 0, "run": 3, "slash": 6}[f["clip"]]}
+                if f["sample"] == representative[f["clip"]]}
     width = max(c["size"][0] for c in canvas.values())
     height = max(c["size"][1] for c in canvas.values())
-    sheet_width, sheet_height = width * 3, height * 8
+    sheet_width, sheet_height = width * len(clip_names), height * 8
     colour = 255 if background == "white" else 0
     pixels = bytearray([colour, colour, colour, 255] * sheet_width * sheet_height)
     for direction in range(8):
-        for column, clip in enumerate(("idle", "run", "slash")):
+        for column, clip in enumerate(clip_names):
             frame = selected[direction, clip]
             w, h, image = read(folder / (frame["id"] + ".png"))
             for y in range(h):
@@ -118,15 +134,15 @@ def main():
     frames = json.loads(pose_file.read_text())
     ppm = args.tier / (recipe["camera"]["referenceHeightMetres"] * math.cos(math.radians(recipe["camera"]["pitchDegrees"])))
     canvas = canvases(frames, recipe, ppm)
-    sizes, positions = layout(frames, canvas, recipe["maximumPageDimension"])
-    allocation = sum(w * h * 4 for w, h in sizes)
-    if args.tier == recipe["runtimeTier"] and allocation > recipe["maximumRuntimeRGBABytes"]:
-        raise ValueError(f"Runtime capture gate failed before render: allocated RGBA8 pages need {allocation} bytes")
+    # Capture uses stable source canvases. Only packing removes transparent margins;
+    # changing resolution or fitting a pose to its rectangle is never allowed.
+    if any(max(value["size"]) > recipe["maximumPageDimension"] for value in canvas.values()):
+        raise ValueError("A source capture canvas exceeds the bounded dimension")
     job = {"root": str(ROOT), "recipe": recipe, "frames": frames, "canvases": canvas, "pixelsPerMetre": ppm}
     (folder / "job.json").write_text(json.dumps(job, sort_keys=True) + "\n")
     if args.sample_only:
         print(json.dumps({"scratch": str(folder), "frames": len(frames), "canvases": canvas,
-                          "pages": sizes, "rgba8BaseBytes": allocation}, sort_keys=True))
+                          "packing": "not rendered or measured; runtime budget remains enforced after transparent cropping"}, sort_keys=True))
         return
     blender = args.blender or shutil.which("blender") or Path("/Applications/Blender.app/Contents/MacOS/Blender")
     with (folder / "blender.log").open("w") as log:
@@ -138,25 +154,50 @@ def main():
         raise ValueError("A source/recipe/tool changed during capture; refusing publication")
     staging = folder / "atlas"
     staging.mkdir()
+    crops = {}
+    for frame in frames:
+        w, h, pixels = read(folder / (frame["id"] + ".png"))
+        if [w, h] != canvas[f"{frame['clip']}.d{frame['direction']}"]["size"]:
+            raise ValueError("Rendered source canvas drifted")
+        bounds = alpha_bounds(w, h, pixels)
+        if bounds is None:
+            raise ValueError("Empty rendered pose: " + frame["id"])
+        crops[frame["id"]] = crop_bounds(bounds, [w, h], recipe["packingGutterPixels"])
+    sizes, positions = layout(frames, {key: value[2:] for key, value in crops.items()}, recipe["maximumPageDimension"])
+    allocation = sum(w * h * 4 for w, h in sizes)
+    if args.tier == recipe["runtimeTier"] and allocation > recipe["maximumRuntimeRGBABytes"]:
+        raise ValueError(f"Runtime gate failed after lossless fixed-scale packing: {allocation} RGBA8 bytes")
     pages = [bytearray(w * h * 4) for w, h in sizes]
     metadata = []
+    packing_proof = []
     foot_y, normalised_root, grip_gap = 0, 0, 0
     for frame in frames:
         width, height, pixels = read(folder / (frame["id"] + ".png"))
         if [width, height] != canvas[f"{frame['clip']}.d{frame['direction']}"]["size"]:
             raise ValueError("Rendered frame dimensions drifted")
-        bounds = alpha_bounds(width, height, pixels)
-        pixels = bleed(width, height, pixels, recipe["colourBleedPixels"])
+        crop = crops[frame["id"]]
+        original = crop_pixels(pixels, width, crop)
+        width, height = crop[2:]
+        bounds = alpha_bounds(width, height, original)
+        pixels = bleed(width, height, original, recipe["colourBleedPixels"])
+        if any(original[i + 3] != pixels[i + 3] or
+               (original[i + 3] and original[i:i + 3] != pixels[i:i + 3])
+               for i in range(0, len(original), 4)):
+            raise ValueError("Packing altered nontransparent source pixels")
+        packing_proof.append({"frame": frame["id"], "crop": crop,
+                              "sourcePNGHash": sha(folder / (frame["id"] + ".png")),
+                              "opaqueRGBAUnchanged": True})
         page, rect = positions[frame["id"]]
         x, y, w, h = rect
         page_width = sizes[page][0]
         for row in range(height):
             start = ((y + row) * page_width + x) * 4
             pages[page][start:start + width * 4] = pixels[row * width * 4:(row + 1) * width * 4]
-        item = {key: value for key, value in frame.items() if key not in ("boxes", "normalisedRootXZ", "groundLift", "rightGripGap")}
+        item = {key: value for key, value in frame.items() if key not in ("normalisedRootXZ", "groundLift", "rightGripGap")}
         left, top = canvas[f"{frame['clip']}.d{frame['direction']}"]["projectedOrigin"]
-        item.update(page=page, rect=rect, pivot=canvas[f"{frame['clip']}.d{frame['direction']}"]["pivot"], alphaBounds=bounds,
-                    projectedLandmarks={name: [project(point, recipe)[0] * ppm - left, top - project(point, recipe)[1] * ppm]
+        pivot = canvas[f"{frame['clip']}.d{frame['direction']}"]["pivot"]
+        item.update(page=page, rect=rect, crop=crop, pivot=[pivot[0] - crop[0], pivot[1] - crop[1]], alphaBounds=bounds,
+                    projectedLandmarks={name: [project(point, recipe)[0] * ppm - left - crop[0], top - project(point, recipe)[1] * ppm - crop[1]]
                                         for name, point in frame["landmarks"].items()})
         metadata.append(item)
         normalised_root = max(normalised_root, abs(frame["landmarks"]["root"][0]), abs(frame["landmarks"]["root"][2]))
@@ -175,14 +216,15 @@ def main():
                               for direction in range(8)],
                 "duration": library["clips"][spec["name"]]["duration"],
                 "nominalSpeed": library["clips"][spec["name"]]["nominalSpeed"], "loop": spec["mode"] == "cycle",
-                "samples": 13 if spec["mode"] == "action" else spec["samples"]}
+                "samples": 3 * (spec["samplesPerPhase"] - 1) + 1 if spec["mode"] == "action" else spec["samples"]}
         if spec["mode"] == "action":
-            clip["phases"] = {phase: [{"progress": i / 4, "sample": p * 4 + i} for i in range(5)]
+            steps = spec["samplesPerPhase"] - 1
+            clip["phases"] = {phase: [{"progress": i / steps, "sample": p * steps + i} for i in range(steps + 1)]
                               for p, phase in enumerate(("windup", "active", "recovery"))}
         clips[spec["name"]] = clip
     capture = json.loads((folder / "render-record.json").read_text())
     capture["swiftVersion"] = swift_version
-    data = {"version": 1, "appearance": recipe["appearance"],
+    data = {"version": recipe["version"], "appearance": recipe["appearance"],
             "inputs": {path: before[path] for path in inputs(recipe)},
             "codeProvenance": {path: before[path] for path in provenance(recipe)}, "pages": page_info,
             "frames": metadata, "clips": clips, "capture": capture, "coordinates": recipe["coordinates"],
@@ -190,15 +232,18 @@ def main():
                          "roughness": 0.9, "metallic": 0},
             "camera": recipe["camera"], "render": recipe["render"], "directionsDegrees": recipe["directionsDegrees"],
             "canvasGrouping": recipe["canvasGrouping"],
+            "packingGutterPixels": recipe["packingGutterPixels"],
             "pixelsPerMetre": ppm, "tier": args.tier, "alpha": recipe["alpha"], "mipmaps": False,
             "unsupported": recipe["unsupported"], "maximumNormalisedRootXZ": normalised_root,
             "maximumRightGripGap": grip_gap, "minimumFootCornerY": foot_y,
             "rgba8BaseBytes": allocation, "possibleDecodedCPUBytes": allocation, "measuredResidentBytes": None,
             "licence": "MIT; see LICENSE", "colourMatch": "Initial fixed recipe; actual RealityKit colour/contact/card comparison is P2, not established by capture"}
     (staging / "mannequin-atlas.json").write_text(json.dumps(data, sort_keys=True, separators=(",", ":")) + "\n")
+    (folder / "packing-record.json").write_text(json.dumps({"gutterPixels": recipe["packingGutterPixels"],
+            "rescaled": False, "frames": packing_proof, "rgba8BaseBytes": allocation}, sort_keys=True))
     result = validate(output=staging, runtime=args.tier == recipe["runtimeTier"])
     for background in ("white", "black"):
-        contact_sheet(folder, frames, canvas, background)
+        contact_sheet(folder, frames, canvas, background, recipe)
     if args.publish:
         destination = ROOT / OUTPUT
         destination.mkdir(parents=True, exist_ok=True)

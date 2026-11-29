@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "appearance": "mannequin-hero-pilot",
   "blend": "blender/animations/mannequin/mannequin.blend",
   "pose": "apple/sources/content/mannequin.json",
@@ -39,6 +39,21 @@
     },
     {
       "name": "slash",
+      "mode": "action",
+      "samplesPerPhase": 5
+    },
+    {
+      "name": "walk",
+      "mode": "cycle",
+      "samples": 12
+    },
+    {
+      "name": "guard",
+      "mode": "still",
+      "samples": 1
+    },
+    {
+      "name": "dodge",
       "mode": "action",
       "samplesPerPhase": 5
     }
@@ -132,23 +147,26 @@
     ],
     "weaponHeight": 1.08,
     "hiltDistance": 0.35,
-    "gripOffset": 0.08
+    "gripOffset": 0.08,
+    "shieldHoldPosition": [
+      -0.18,
+      1.05,
+      -0.52
+    ]
   },
   "runtimeTier": 128,
   "comparisonTier": 256,
   "canvasPaddingPixels": 4,
+  "packingGutterPixels": 2,
   "colourBleedPixels": 2,
   "maximumPageDimension": 2048,
   "maximumRuntimeRGBABytes": 33554432,
   "unsupported": [
-    "walk",
     "jog",
     "backward",
     "strafe_left",
     "strafe_right",
-    "guard",
     "moving-guard",
-    "dodge",
     "sweep",
     "thrust",
     "hit",
@@ -158,7 +176,7 @@
   ],
   "alpha": "straight RGBA8; transparent edge RGB bleed; no mipmaps",
   "rootMotion": "Normalise ROOT horizontal translation before grounding/arm fitting; preserve vertical motion and keep rule-owned travel outside capture",
-  "canvasGrouping": "One fixed union canvas per clip and heading across every pose; common world scale/ground origin, explicit heading pivot; no per-frame trim, zoom, recenter or rotation",
+  "canvasGrouping": "One fixed rendering union canvas per clip and heading; common world scale/ground origin. Transparent-only integer packing crops retain source canvas, crop and derived pivot; no zoom, recenter or rotation",
   "coordinates": {
     "units": "metres",
     "runtimeUp": "+Y",

@@ -15,6 +15,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import png
 import validate
+import export as packing
 
 
 def chunk(kind, body):
@@ -81,11 +82,82 @@ class PNGTests(unittest.TestCase):
         self.assertEqual(png.alpha_bounds(5, 5, bled), [2, 2, 3, 3])
 
 
+class PackingTests(unittest.TestCase):
+    def test_lossless_crop_preserves_rgba_and_world_pivot(self):
+        width, height = 12, 12
+        pixels = bytearray(width * height * 4)
+        for y in range(3, 9):
+            for x in range(4, 8):
+                at = (y * width + x) * 4
+                pixels[at:at + 4] = bytes([x * 20, y * 15, 90, (x + y) * 13])
+        bounds = png.alpha_bounds(width, height, pixels)
+        crop = packing.crop_bounds(bounds, [width, height], 2)
+        self.assertEqual(crop, [2, 1, 8, 10])
+        result = packing.crop_pixels(pixels, width, crop)
+        self.assertEqual(len(result), crop[2] * crop[3] * 4)
+        self.assertEqual(png.alpha_bounds(crop[2], crop[3], result), [2, 2, 6, 8])
+        pivot = [1.25, 10.5]  # The rebased foot pivot may legitimately leave the crop.
+        rebased = [pivot[0] - crop[0], pivot[1] - crop[1]]
+        self.assertLess(rebased[0], 0)
+        ppm = 84.5
+        for y in range(3, 9):
+            for x in range(4, 8):
+                original = (y * width + x) * 4
+                local = ((y - crop[1]) * crop[2] + x - crop[0]) * 4
+                self.assertEqual(result[local:local + 4], pixels[original:original + 4])
+                self.assertAlmostEqual((x - pivot[0]) / ppm, (x - crop[0] - rebased[0]) / ppm)
+                self.assertAlmostEqual((pivot[1] - y) / ppm, (rebased[1] - y + crop[1]) / ppm)
+
+    def test_crop_clamps_to_source_canvas_without_resampling(self):
+        self.assertEqual(packing.crop_bounds([0, 0, 3, 4], [5, 5], 2), [0, 0, 5, 5])
+        self.assertEqual(packing.crop_bounds([4, 4, 5, 5], [5, 5], 2), [2, 2, 3, 3])
+
+    def test_packing_is_deterministic_bounded_and_does_not_resize(self):
+        frames = [{"id": f"walk.d0.s{i}", "clip": "walk", "direction": 0, "sample": i}
+                  for i in range(5)]
+        sizes = {f["id"]: size for f, size in zip(frames, ([7, 7], [11, 6], [8, 8], [9, 7], [13, 5]))}
+        pages, placed = packing.layout(frames, sizes, 16)
+        self.assertEqual((pages, placed), packing.layout(list(reversed(frames)), sizes, 16))
+        self.assertGreater(len(pages), 1)
+        for frame in frames:
+            page, rect = placed[frame["id"]]
+            self.assertEqual(rect[2:], sizes[frame["id"]])
+            self.assertLessEqual(rect[0] + rect[2], pages[page][0])
+            self.assertLessEqual(rect[1] + rect[3], pages[page][1])
+            self.assertTrue(all(0 < n <= 16 and n % 4 == 0 for n in pages[page]))
+        for index, a in enumerate(frames):
+            page_a, (x, y, w, h) = placed[a["id"]]
+            for b in frames[index + 1:]:
+                page_b, (u, v, s, t) = placed[b["id"]]
+                self.assertTrue(page_a != page_b or x + w <= u or u + s <= x or y + h <= v or v + t <= y)
+        sizes[frames[0]["id"]] = [17, 7]
+        with self.assertRaises(ValueError): packing.layout(frames, sizes, 16)
+
+    def test_depth_geometry_retains_quaternion_rotation_and_all_assembly_parts(self):
+        self.assertEqual(validate.rotate([0, 0, 0, 1], [1, 2, 3]), [1, 2, 3])
+        q = 2 ** -0.5
+        rotated = validate.rotate([0, 0, q, q], [1, 0, 0])
+        for actual, expected in zip(rotated, [0, 1, 0]): self.assertAlmostEqual(actual, expected)
+        recipe = json.loads((validate.ROOT / "sprites/mannequin.json").read_text())
+        poses = json.loads((validate.ROOT / recipe["pose"]).read_text())
+        expected = validate.expected_boxes(recipe, poses)
+        self.assertEqual(len(expected), 21)
+        boxes = [{"name": name, "position": [0, 1, 0], "rotation": [0, 0, 0, 1],
+                  "size": size, "colour": colour} for name, (size, colour) in expected.items()]
+        self.assertEqual(set(validate.validate_boxes({"boxes": boxes}, expected)), set(expected))
+        boxes[0]["rotation"] = [0, 0, 0, 2]
+        with self.assertRaisesRegex(ValueError, "unit length"):
+            validate.validate_boxes({"boxes": boxes}, expected)
+
+
 class PilotMutations(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.source = validate.ROOT / validate.OUTPUT
         cls.baseline = json.loads((cls.source / "mannequin-atlas.json").read_text())
+        # Mutations must start from a valid fresh capture; an obsolete baseline must not
+        # make unrelated broken cases appear to pass before reaching their real guard.
+        validate.validate()
 
     def setUp(self):
         temporary = tempfile.TemporaryDirectory(prefix="lauder-sprite-mutation-")
@@ -100,17 +172,19 @@ class PilotMutations(unittest.TestCase):
     def save(self):
         (self.output / "mannequin-atlas.json").write_text(json.dumps(self.data))
 
-    def refuses(self):
+    def refuses(self, message=None):
         self.save()
-        with self.assertRaises((ValueError, OSError)):
-            validate.validate(output=self.output)
+        if message:
+            with self.assertRaisesRegex(ValueError, message): validate.validate(output=self.output)
+        else:
+            with self.assertRaises((ValueError, OSError)): validate.validate(output=self.output)
 
     def first(self, clip):
         return next(frame for frame in self.data["frames"] if frame["clip"] == clip)
 
     def test_committed_capture_passes_without_blender(self):
         result = validate.validate(output=self.output)
-        self.assertEqual(result["frames"], 208)
+        self.assertEqual(result["frames"], 416)
         self.assertLessEqual(result["rgba8BaseBytes"], 32 * 1024 * 1024)
 
     def test_changed_source_or_tool_fingerprint_is_rejected(self):
@@ -127,7 +201,7 @@ class PilotMutations(unittest.TestCase):
         layout = root / "apple/sources/gameplay/DungeonLayout.swift"
         layout.write_text(layout.read_text() + "\n// An unrelated layout clarification.\n")
         result = validate.validate(root=root, output=self.output)
-        self.assertEqual(result["frames"], 208)
+        self.assertEqual(result["frames"], 416)
         self.assertNotEqual(validate.sha(layout), self.data["codeProvenance"][
             "apple/sources/gameplay/DungeonLayout.swift"])
         (root / "apple/sources/content/MannequinPose.swift").write_text("changed transformer")
@@ -180,7 +254,68 @@ class PilotMutations(unittest.TestCase):
         for frame in self.data["frames"]:
             if frame["clip"] == "run" and frame["direction"] == 0:
                 frame["pivot"][0] += 1
-        self.refuses()
+                for point in frame["projectedLandmarks"].values(): point[0] += 1
+        self.refuses("Fixed source canvas/pivot")
+
+    def test_crop_bounds_dimensions_and_rebased_pivot_are_verified(self):
+        for mutate in (
+            lambda f: f["crop"].__setitem__(0, -1),
+            lambda f: f["crop"].__setitem__(2, f["crop"][2] + 1),
+            lambda f: f["pivot"].__setitem__(0, f["pivot"][0] + 1),
+        ):
+            self.data = copy.deepcopy(self.baseline)
+            mutate(self.data["frames"][0])
+            self.refuses()
+
+    def test_decoded_alpha_cannot_touch_the_internal_packing_gutter(self):
+        frame = self.data["frames"][0]
+        page = self.data["pages"][frame["page"]]
+        path = self.output / page["file"]
+        width, height, pixels = png.read(path)
+        x, y, _, _ = frame["rect"]
+        offset = (y * width + x) * 4
+        pixels[offset:offset + 4] = bytes([220, 40, 20, 255])
+        png.write(path, width, height, pixels)
+        page["sha256"] = validate.sha(path)
+        frame["alphaBounds"] = png.alpha_bounds(width, height, pixels, frame["rect"])
+        self.refuses("Visible pixels touch canvas/gutter")
+
+    def test_depth_boxes_must_keep_complete_unique_named_assembly(self):
+        for mode in ("missing", "duplicate", "unknown"):
+            self.data = copy.deepcopy(self.baseline)
+            boxes = self.data["frames"][0]["boxes"]
+            if mode == "missing": boxes.pop()
+            elif mode == "duplicate": boxes[1] = copy.deepcopy(boxes[0])
+            else: boxes[0]["name"] = "unreviewed-part"
+            self.refuses("Missing, duplicate or unexpected depth box")
+
+    def test_depth_box_scale_colour_and_unit_rotation_cannot_drift(self):
+        mutations = [("size", 0, -1, "positive"),
+                     ("size", 0, 1, "dimensions changed"),
+                     ("rotation", 3, 5, "unit length"),
+                     ("colour", 0, 0.99, "colour changed"),
+                     ("position", 1, float("nan"), "Non-finite")]
+        for key, index, value, reason in mutations:
+            with self.subTest(key=key, value=value):
+                self.data = copy.deepcopy(self.baseline)
+                self.data["frames"][0]["boxes"][0][key][index] = value
+                self.refuses(reason)
+
+    def test_depth_geometry_must_match_its_registration_landmark(self):
+        foot = next(b for b in self.data["frames"][0]["boxes"] if b["name"] == "foot.L")
+        foot["position"][2] += 0.25
+        self.refuses("Depth-box bone/contact landmark mismatch")
+
+    def test_guard_uses_the_actual_braced_shield_position(self):
+        frame = self.first("guard")
+        shield = next(b for b in frame["boxes"] if b["name"] == "shield")
+        shield["position"][0] += 0.1
+        frame["landmarks"]["shieldGrip"][0] += 0.1
+        recipe = json.loads((validate.ROOT / "sprites/mannequin.json").read_text())
+        x, y = validate.project(frame["landmarks"]["shieldGrip"], recipe["camera"])
+        frame["projectedLandmarks"]["shieldGrip"] = [frame["pivot"][0] + x * self.data["pixelsPerMetre"],
+                                                      frame["pivot"][1] - y * self.data["pixelsPerMetre"]]
+        self.refuses("Guard shield is not in its braced position")
 
     def test_moved_ground_projected_hand_and_nonfinite_values_are_rejected(self):
         for key, value in (("ground", [0.1, 0, 0]), ("handR", [float("nan"), 0, 0])):
@@ -200,18 +335,42 @@ class PilotMutations(unittest.TestCase):
         self.refuses()
 
     def test_phase_zero_alias_endpoint_and_pose_time_are_verified(self):
-        self.data["clips"]["slash"]["phases"]["active"][0]["sample"] = 5
-        self.refuses()
-        self.data = copy.deepcopy(self.baseline)
-        self.first("slash")["poseTime"] += 0.01
-        self.refuses()
+        for clip in ("slash", "dodge"):
+            self.data = copy.deepcopy(self.baseline)
+            self.data["clips"][clip]["phases"]["active"][0]["sample"] = 5
+            self.refuses("Phase endpoints/aliases")
+            self.data = copy.deepcopy(self.baseline)
+            self.first(clip)["poseTime"] += 0.01
+            self.refuses("Frame authored phase time mismatch")
 
     def test_run_cycle_and_root_motion_cannot_drift(self):
-        self.first("run")["cycle"] += 0.1
-        self.refuses()
+        for clip in ("walk", "run"):
+            self.data = copy.deepcopy(self.baseline)
+            self.first(clip)["cycle"] += 0.1
+            self.refuses("Invalid loop sample")
         self.data = copy.deepcopy(self.baseline)
         self.data["maximumNormalisedRootXZ"] = 0.1
         self.refuses()
+
+    def test_guard_still_and_action_cycle_metadata_are_not_interchangeable(self):
+        self.first("guard")["poseTime"] = 0.1
+        self.refuses("Still pose time mismatch")
+        self.data = copy.deepcopy(self.baseline)
+        self.first("dodge")["cycle"] = 0.2
+        self.refuses("Action frame carries a locomotion cycle")
+
+    def test_dynamic_pages_do_not_bypass_the_total_rgba_budget(self):
+        recipe = json.loads((validate.ROOT / "sprites/mannequin.json").read_text())
+        total = self.data["rgba8BaseBytes"]
+        source = self.data["pages"][0]
+        while total <= recipe["maximumRuntimeRGBABytes"]:
+            page = copy.deepcopy(source)
+            page["file"] = f"mannequin-atlas-{len(self.data['pages'])}.png"
+            shutil.copyfile(self.output / source["file"], self.output / page["file"])
+            self.data["pages"].append(page)
+            total += page["size"][0] * page["size"][1] * 4
+        self.data["rgba8BaseBytes"] = self.data["possibleDecodedCPUBytes"] = total
+        self.refuses("Runtime page allocation budget exceeded")
 
     def test_unbounded_pages_and_output_path_escape_are_rejected(self):
         self.data["pages"][0]["size"][0] = 4096

@@ -1,7 +1,15 @@
 import Foundation
 
-/// Test-only reading of the capture contract; the 3D app does not load an atlas.
+/// Independent test-only reading of the capture and depth-geometry contract.
 struct BakeReference: Decodable {
+  struct Box: Decodable {
+    let name: String
+    let position: [Float]
+    let rotation: [Float]
+    let size: [Float]
+    let colour: [Float]
+  }
+
   struct Frame: Decodable {
     let id: String
     let clip: String
@@ -10,6 +18,7 @@ struct BakeReference: Decodable {
     let phase: String?
     let phaseProgress: Float?
     let landmarks: [String: [Float]]
+    let boxes: [Box]
   }
 
   struct Assembly: Decodable {
@@ -21,6 +30,7 @@ struct BakeReference: Decodable {
       let weaponHeight: Float
       let hiltDistance: Float
       let gripOffset: Float
+      let shieldHoldPosition: [Float]
     }
     let equipment: Equipment
     let palette: [String: [Float]]

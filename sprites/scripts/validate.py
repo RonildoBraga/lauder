@@ -2,6 +2,7 @@
 """Validate the committed bounded sprite pilot with Python's standard library only."""
 import argparse
 import hashlib
+import itertools
 import json
 import math
 import sys
@@ -64,13 +65,103 @@ def require(condition, message):
         raise ValueError(message)
 
 
+def vector(value, count, message):
+    require(isinstance(value, list) and len(value) == count
+            and all(type(n) in (int, float) and math.isfinite(n) for n in value), message)
+
+
+def rotate(quaternion, point):
+    """Apply the captured xyzw unit quaternion without introducing a scale/normalisation."""
+    q, w = quaternion[:3], quaternion[3]
+    def cross(a, b):
+        return [a[1] * b[2] - a[2] * b[1],
+                a[2] * b[0] - a[0] * b[2],
+                a[0] * b[1] - a[1] * b[0]]
+    first = cross(q, point)
+    second = cross(q, [a + w * p for a, p in zip(first, point)])
+    return [p + 2 * delta for p, delta in zip(point, second)]
+
+
+def multiply(a, b):
+    x, y, z, w = a
+    i, j, k, r = b
+    return [w * i + x * r + y * k - z * j,
+            w * j - x * k + y * r + z * i,
+            w * k + x * j - y * i + z * r,
+            w * r - x * i - y * j - z * k]
+
+
+def close(a, b, message):
+    require(max(abs(x - y) for x, y in zip(a, b)) <= 0.00005, message)
+
+
+def anchor(box, proxy):
+    norm = math.sqrt(sum(n * n for n in proxy["rotation"]))
+    inverse = [-n / norm for n in proxy["rotation"][:3]] + [proxy["rotation"][3] / norm]
+    bone_rotation = multiply(box["rotation"], inverse)
+    offset = rotate(bone_rotation, proxy["position"])
+    return [p - delta for p, delta in zip(box["position"], offset)]
+
+
+def box_corners(box):
+    for signs in itertools.product((-0.5, 0.5), repeat=3):
+        offset = rotate(box["rotation"], [size * sign for size, sign in zip(box["size"], signs)])
+        yield [position + delta for position, delta in zip(box["position"], offset)]
+
+
+def project(point, camera):
+    pitch, yaw = [math.radians(camera[key]) for key in ("pitchDegrees", "yawDegrees")]
+    right = math.cos(yaw), 0, -math.sin(yaw)
+    up = -math.sin(yaw) * math.sin(pitch), math.cos(pitch), -math.cos(yaw) * math.sin(pitch)
+    return [sum(a * b for a, b in zip(point, axis)) for axis in (right, up)]
+
+
+def expected_boxes(recipe, poses):
+    proxies = poses["proxies"]
+    require(len(proxies) == 17 and len({p["name"] for p in proxies}) == 17,
+            "Expected the checked seventeen-proxy mannequin")
+    boxes = {p["name"]: (p["size"], recipe["palette"]["accent" if p["accent"] else "limb"])
+             for p in proxies}
+    for name, size, colour in (("blade", "bladeSize", "blade"),
+                               ("crossguard", "crossguardSize", "grip"),
+                               ("grip", "gripSize", "grip"),
+                               ("shield", "shieldSize", "shield")):
+        require(name not in boxes, "Duplicate assembly part")
+        boxes[name] = recipe["equipment"][size], recipe["palette"][colour]
+    return boxes
+
+
+def validate_boxes(frame, expected):
+    boxes = frame["boxes"]
+    require(isinstance(boxes, list) and len(boxes) == 21
+            and {b.get("name") for b in boxes if isinstance(b, dict)} == set(expected),
+            "Missing, duplicate or unexpected depth box")
+    for box in boxes:
+        require(set(box) == {"name", "position", "rotation", "size", "colour"},
+                "Invalid depth-box fields")
+        for key, count in (("position", 3), ("rotation", 4), ("size", 3), ("colour", 3)):
+            vector(box[key], count, "Invalid depth-box " + key)
+        require(abs(sum(n * n for n in box["rotation"]) - 1) <= 0.0001,
+                "Depth-box quaternion is not unit length")
+        require(all(n > 0 for n in box["size"]), "Depth-box dimensions must be positive")
+        size, colour = expected[box["name"]]
+        require(max(abs(a - b) for a, b in zip(box["size"], size)) <= 0.00001,
+                "Depth-box assembly dimensions changed")
+        require(all(0 <= n <= 1 for n in box["colour"])
+                and max(abs(a - b) for a, b in zip(box["colour"], colour)) <= 0.00001,
+                "Depth-box assembly colour changed")
+    return {box["name"]: box for box in boxes}
+
+
 def validate(root=ROOT, output=None, runtime=True):
     root = Path(root)
     output = Path(output) if output else root / OUTPUT
     recipe = json.loads((root / "sprites/mannequin.json").read_text())
     data = json.loads((output / "mannequin-atlas.json").read_text())
+    finite(recipe)
     finite(data)
-    require(data["version"] == recipe["version"] == 1, "Unsupported sprite schema")
+    require(type(data["version"]) is int and data["version"] == recipe["version"] == 2,
+            "Unsupported sprite schema")
     require(data["appearance"] == recipe["appearance"], "Appearance mismatch")
     require(data["assembly"] == {"palette": recipe["palette"], "equipment": recipe["equipment"],
                                  "roughness": 0.9, "metallic": 0}, "Capture assembly drift")
@@ -117,6 +208,13 @@ def validate(root=ROOT, output=None, runtime=True):
     require(data["coordinates"] == recipe["coordinates"], "Coordinate basis drift")
     require(data["coordinates"]["sourceToRuntime"] == [[-1, 0, 0], [0, 0, 1], [0, 1, 0]], "Source conversion mismatch")
     require(data["alpha"] == recipe["alpha"] and data["mipmaps"] is False, "Alpha/mip contract mismatch")
+    require(recipe["runtimeTier"] == 128 and recipe["comparisonTier"] == 256,
+            "Capture tier must not substitute a lower resolution")
+    require(recipe["camera"] == {"pitchDegrees": 35, "yawDegrees": 45, "referenceHeightMetres": 1.85},
+            "Fixed capture camera/footprint changed")
+    require(recipe["canvasPaddingPixels"] == 4 and recipe["colourBleedPixels"] == 2
+            and data["packingGutterPixels"] == recipe["packingGutterPixels"] == 2,
+            "Capture padding/packing gutter contract changed")
     tier = data["tier"]
     require(tier in (recipe["runtimeTier"], recipe["comparisonTier"]), "Unsupported reference tier")
     require(not runtime or tier == recipe["runtimeTier"], "Only the approved low tier is a runtime candidate")
@@ -146,11 +244,23 @@ def validate(root=ROOT, output=None, runtime=True):
 
     poses = json.loads((root / recipe["pose"]).read_text())
     specs = {clip["name"]: clip for clip in recipe["clips"]}
-    require(set(data["clips"]) == set(specs), "Clip scope mismatch")
+    scope = {"idle": "still", "run": "cycle", "slash": "action",
+             "walk": "cycle", "guard": "still", "dodge": "action"}
+    require(len(recipe["clips"]) == len(specs) == 6 and set(data["clips"]) == set(specs) == set(scope),
+            "Clip scope mismatch")
+    geometry = expected_boxes(recipe, poses)
+    proxies = {p["name"]: p for p in poses["proxies"]}
     expected_frames = set()
     for name, spec in specs.items():
         clip = data["clips"][name]
-        count = 13 if spec["mode"] == "action" else spec["samples"]
+        require(spec["mode"] == scope[name], "Clip sampling mode mismatch")
+        if spec["mode"] == "action":
+            per_phase = spec["samplesPerPhase"]
+            require(type(per_phase) is int and 2 <= per_phase <= 16, "Invalid action sample count")
+            count = 3 * (per_phase - 1) + 1
+        else:
+            count = spec["samples"]
+            require(type(count) is int and 1 <= count <= 32, "Invalid clip sample count")
         require(clip["samples"] == count and clip["loop"] == (spec["mode"] == "cycle"), "Clip sample/loop mismatch")
         require(clip["duration"] == poses["clips"][name]["duration"]
                 and clip["nominalSpeed"] == poses["clips"][name]["nominalSpeed"], "Authored duration/speed mismatch")
@@ -162,7 +272,9 @@ def validate(root=ROOT, output=None, runtime=True):
         if spec["mode"] == "action":
             require(set(clip["phases"]) == {"windup", "active", "recovery"}, "Missing action phase")
             for phase_index, phase in enumerate(("windup", "active", "recovery")):
-                require(clip["phases"][phase] == [{"progress": i / 4, "sample": phase_index * 4 + i} for i in range(5)],
+                require(clip["phases"][phase] == [
+                    {"progress": i / (per_phase - 1), "sample": phase_index * (per_phase - 1) + i}
+                    for i in range(per_phase)],
                         "Phase endpoints/aliases must include zero and one")
         for direction in range(8):
             for sample in range(count):
@@ -170,6 +282,8 @@ def validate(root=ROOT, output=None, runtime=True):
     require({frame["id"] for frame in data["frames"]} == expected_frames and len(data["frames"]) == len(expected_frames),
             "Duplicate/missing directional frames")
     rectangles = [[] for _ in pages]
+    source_bounds = {}
+    minimum_foot_y = math.inf
     required_markers = {"ground", "root", "footL", "footR", "handL", "handR", "rightGrip", "hilt", "bladeTip", "shieldGrip"}
     for frame in data["frames"]:
         clip = data["clips"][frame["clip"]]
@@ -182,47 +296,115 @@ def validate(root=ROOT, output=None, runtime=True):
         require(len(rect) == 4 and all(type(n) is int for n in rect), "Non-integer rectangle")
         x, y, w, h = rect
         require(x >= 0 and y >= 0 and w > 0 and h > 0 and x + w <= width and y + h <= height, "Rectangle outside page")
-        require([w, h] == canvas["size"] and frame["pivot"] == canvas["pivot"], "Unstable per-clip canvas/pivot")
+        crop = frame["crop"]
+        require(isinstance(crop, list) and len(crop) == 4 and all(type(n) is int for n in crop),
+                "Invalid source crop")
+        cx, cy, cw, ch = crop
+        require(cx >= 0 and cy >= 0 and cw == w and ch == h
+                and cx + cw <= canvas["size"][0] and cy + ch <= canvas["size"][1],
+                "Crop escapes the fixed source canvas or changes scale")
+        vector(frame["pivot"], 2, "Invalid cropped pivot")
+        require(frame["pivot"] == [canvas["pivot"][0] - cx, canvas["pivot"][1] - cy],
+                "Crop changed world grounding/pivot")
         for a, b, c, d in rectangles[frame["page"]]:
             require(x + w <= a or a + c <= x or y + h <= b or b + d <= y, "Overlapping frame rectangles")
         rectangles[frame["page"]].append(rect)
         bounds = alpha_bounds(width, height, pixels, rect)
         require(bounds is not None and bounds == frame["alphaBounds"], "Empty or changed alpha silhouette")
-        require(bounds[0] >= 2 and bounds[1] >= 2 and bounds[2] <= w - 2 and bounds[3] <= h - 2, "Visible pixels touch canvas/gutter")
+        gutter = recipe["packingGutterPixels"]
+        require(bounds[0] >= gutter and bounds[1] >= gutter
+                and bounds[2] <= w - gutter and bounds[3] <= h - gutter,
+                "Visible pixels touch canvas/gutter")
+        source_alpha = [cx + bounds[0], cy + bounds[1], cx + bounds[2], cy + bounds[3]]
+        left, top = max(0, source_alpha[0] - gutter), max(0, source_alpha[1] - gutter)
+        right = min(canvas["size"][0], source_alpha[2] + gutter)
+        bottom = min(canvas["size"][1], source_alpha[3] + gutter)
+        require(crop == [left, top, right - left, bottom - top],
+                "Crop is not the lossless decoded-alpha bound plus gutter")
         require(set(frame["landmarks"]) == required_markers, "Missing registration/contact landmark")
         require(frame["landmarks"]["ground"] == [0, 0, 0], "Ground origin moved")
         require(set(frame["projectedLandmarks"]) == required_markers, "Missing projected landmark")
-        if frame["clip"] == "run":
-            require(abs(frame["cycle"] - frame["sample"] / 12) < 0.000001 and 0 <= frame["cycle"] < 1, "Invalid loop sample")
-        require(all(len(point) == 3 for point in frame["landmarks"].values()), "Invalid world landmark")
-        require(all(len(point) == 2 for point in frame["projectedLandmarks"].values()), "Invalid pixel landmark")
-        pitch, yaw = [math.radians(recipe["camera"][key]) for key in ("pitchDegrees", "yawDegrees")]
-        right = math.cos(yaw), 0, -math.sin(yaw)
-        up = -math.sin(yaw) * math.sin(pitch), math.cos(pitch), -math.cos(yaw) * math.sin(pitch)
+        for point in frame["landmarks"].values(): vector(point, 3, "Invalid world landmark")
+        for point in frame["projectedLandmarks"].values(): vector(point, 2, "Invalid pixel landmark")
         for name, point in frame["landmarks"].items():
-            expected = [canvas["pivot"][0] + sum(a * b for a, b in zip(right, point)) * expected_scale,
-                        canvas["pivot"][1] - sum(a * b for a, b in zip(up, point)) * expected_scale]
+            horizontal, vertical = project(point, recipe["camera"])
+            expected = [frame["pivot"][0] + horizontal * expected_scale,
+                        frame["pivot"][1] - vertical * expected_scale]
             require(max(abs(a - b) for a, b in zip(expected, frame["projectedLandmarks"][name])) <= 0.02,
                     "Landmark camera/pivot projection drift")
         root_point = frame["landmarks"]["root"]
         require(abs(root_point[0]) <= 0.000001 and abs(root_point[2]) <= 0.000001, "Frame ROOT horizontal travel remains")
-        if frame["clip"] == "slash":
+        boxes = validate_boxes(frame, geometry)
+        for part, marker in (("foot.L", "footL"), ("foot.R", "footR"),
+                             ("hand.L", "handL"), ("hand.R", "handR")):
+            close(anchor(boxes[part], proxies[part]), frame["landmarks"][marker],
+                  "Depth-box bone/contact landmark mismatch")
+        equipment = recipe["equipment"]
+        hilt = frame["landmarks"]["hilt"]
+        close(boxes["crossguard"]["position"], hilt, "Depth-box hilt mismatch")
+        for part, offset, marker in (("blade", [0, 0, equipment["bladeSize"][2] / 2], "hilt"),
+                                     ("blade", [0, 0, -equipment["bladeSize"][2] / 2], "bladeTip"),
+                                     ("grip", [0, 0, -0.09], "hilt"),
+                                     ("crossguard", [0, 0, equipment["gripOffset"]], "rightGrip"),
+                                     ("shield", [0, 0, equipment["gripOffset"]], "shieldGrip")):
+            point = [p + d for p, d in zip(boxes[part]["position"], rotate(boxes[part]["rotation"], offset))]
+            close(point, frame["landmarks"][marker], "Depth-box equipment landmark mismatch")
+        require(all(abs(abs(sum(a * b for a, b in zip(boxes[part]["rotation"],
+                    boxes["crossguard"]["rotation"]))) - 1) <= 0.0001 for part in ("blade", "grip")),
+                "Weapon depth boxes disagree on orientation")
+        if frame["clip"] == "guard":
+            yaw = math.radians(frame["yawDegrees"])
+            facing = [0, math.sin(yaw / 2), 0, math.cos(yaw / 2)]
+            close(boxes["shield"]["position"], rotate(facing, equipment["shieldHoldPosition"]),
+                  "Guard shield is not in its braced position")
+            require(abs(abs(sum(a * b for a, b in zip(boxes["shield"]["rotation"], facing))) - 1) <= 0.0001,
+                    "Guard shield rotation changed")
+        for foot in ("foot.L", "foot.R"):
+            minimum_foot_y = min(minimum_foot_y, *(p[1] for p in box_corners(boxes[foot])))
+        require(minimum_foot_y >= -0.00001, "Depth foot geometry below ground")
+        projected = [project(point, recipe["camera"]) for box in boxes.values() for point in box_corners(box)]
+        extrema = [min(p[0] for p in projected), max(p[0] for p in projected),
+                   min(p[1] for p in projected), max(p[1] for p in projected)]
+        key = frame["clip"], frame["direction"]
+        previous = source_bounds.get(key, extrema)
+        source_bounds[key] = [min(previous[0], extrema[0]), max(previous[1], extrema[1]),
+                              min(previous[2], extrema[2]), max(previous[3], extrema[3])]
+        if specs[frame["clip"]]["mode"] == "action":
             index = frame["sample"]
-            phase_index = 0 if index <= 4 else 1 if index <= 8 else 2
+            stride = specs[frame["clip"]]["samplesPerPhase"] - 1
+            phase_index = min(2, max(0, (index - 1) // stride))
             phase = ("windup", "active", "recovery")[phase_index]
-            progress = (index - phase_index * 4) / 4
-            markers = poses["clips"]["slash"]["phases"]
+            progress = (index - phase_index * stride) / stride
+            markers = poses["clips"][frame["clip"]]["phases"]
             start = markers[phase]
             end = markers[("active", "recovery", "end")[phase_index]]
             require(frame["phase"] == phase and abs(frame["phaseProgress"] - progress) <= 0.000001,
                     "Frame action phase/progress mismatch")
             require(abs(frame["poseTime"] - (start + (end - start) * progress)) <= 0.000001,
                     "Frame authored phase time mismatch")
-        elif frame["clip"] == "run":
+            require(frame["cycle"] is None, "Action frame carries a locomotion cycle")
+        elif specs[frame["clip"]]["mode"] == "cycle":
+            require(abs(frame["cycle"] - frame["sample"] / clip["samples"]) < 0.000001
+                    and 0 <= frame["cycle"] < 1, "Invalid loop sample")
             require(abs(frame["poseTime"] - frame["cycle"] * clip["duration"]) <= 0.000001,
                     "Frame locomotion time mismatch")
+            require(frame["phase"] is None and frame["phaseProgress"] is None,
+                    "Locomotion frame carries an action phase")
         else:
-            require(frame["poseTime"] == 0, "Still pose time mismatch")
+            require(frame["poseTime"] == 0 and frame["cycle"] is None
+                    and frame["phase"] is None and frame["phaseProgress"] is None,
+                    "Still pose time mismatch")
+    padding = recipe["canvasPaddingPixels"]
+    for (name, direction), (left, right, bottom, top) in source_bounds.items():
+        left = math.floor(left * expected_scale) - padding
+        right = math.ceil(right * expected_scale) + padding
+        bottom = math.floor(bottom * expected_scale) - padding
+        top = math.ceil(top * expected_scale) + padding
+        canvas = data["clips"][name]["canvases"][direction]
+        require(canvas["size"] == [right - left, top - bottom] and canvas["pivot"] == [-left, top],
+                "Fixed source canvas/pivot does not match depth geometry")
+    require(abs(minimum_foot_y - data["minimumFootCornerY"]) <= 0.00001,
+            "Reported minimum foot geometry does not match depth boxes")
     return {"frames": len(data["frames"]), "pages": len(pages), "rgba8BaseBytes": byte_count,
             "maximumCaptureProjectionErrorPixels": data["capture"]["maximumProjectionErrorPixels"]}
 

@@ -22,16 +22,11 @@
       ).projection(aspect: 1)
       let low = SIMD3<Float>(-11, 0.28, -0.5)
       let high = SIMD3<Float>(-10.7, 2.8, 2)
-      #expect(
-        !EnvironmentVisibility.obstructs(
-          minimum: low, maximum: high,
-          points: points, projection: projection))
-      // Canonical frame pixel(148,110) is opaque; its centre lies between the old five rays.
-      let opaque = pilot.pixelWorld([148.5, 110.5], frame: frame, relativeTo: stage.root)
-      #expect(
-        EnvironmentVisibility.obstructs(
-          minimum: low, maximum: high,
-          points: [opaque], projection: projection))
+      // Capture-matched corners retain real depth; cutaway protection still covers the
+      // entire projected silhouette rather than restoring the former five sparse rays.
+      let report = pilot.meshReport(relativeTo: stage.root)
+      #expect(points.count == 504 && report.worldPositions.count == points.count)
+      #expect(points.map(\.y).max()! - points.map(\.y).min()! > 1)
       #expect(
         EnvironmentPresentation.visualBoundsObstructed(
           minimum: low, maximum: high,

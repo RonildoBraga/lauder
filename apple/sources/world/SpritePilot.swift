@@ -40,10 +40,14 @@ struct SpriteTextureFacts: Codable, Sendable {
     let unsupported: [String]
     let uvOffset: [Float]
     let uvScale: [Float]
-    let uvCorners: [[Float]]
-    let uvDeterminant: Float
+    let geometryMode: String
+    let meshFrame: String
+    let meshVertexCount: Int
+    let meshTriangleCount: Int
+    let meshSHA256: String
+    let cachedDepthMeshes: Int
     let uvConvention =
-      "RealityKit mesh top V=1; PNG atlas top-left; uvCorners are raw mesh plus material transform"
+      "Capture-projected mesh UVs; raw top V=1; mesh report includes actual mapped coordinates"
     let whiteSilhouette: Bool
     let textureSwizzle: [UInt]
     let ground: [Float]
@@ -69,9 +73,13 @@ final class SpritePilot {
     let atlas: SpriteAtlas
     let textures: [TextureResource]
     let facts: [SpriteTextureFacts]
-    let mesh: MeshResource
+    let meshes: [String: MeshResource]
+    let visualBounds: [String: [SIMD3<Float>]]
     #if DEBUG
-      let reflectedMesh: MeshResource
+      let flatMesh: MeshResource
+      private(set) var meshFrames: [ObjectIdentifier: String] = [:]
+      private var reflectedMeshes: [String: MeshResource] = [:]
+      private var readbacks: [ObjectIdentifier: SpriteMeshBuffers] = [:]
     #endif
     let materials: [UnlitMaterial]
     let flashes: [UnlitMaterial]
@@ -120,24 +128,55 @@ final class SpritePilot {
       facts = descriptions
       materials = normal
       flashes = white
-      var descriptor = MeshDescriptor(name: "sprite-pilot.unit-card")
-      descriptor.positions = .init([
-        [-0.5, -0.5, 0], [0.5, -0.5, 0], [-0.5, 0.5, 0], [0.5, 0.5, 0],
-      ])
-      descriptor.normals = .init(Array(repeating: [0, 0, 1], count: 4))
-      // Actual raster calibration establishes top V=1 for this RealityKit mesh path.
-      // PNG rectangles remain top-left; public UV diagnostics retain their raw values.
-      descriptor.textureCoordinates = .init([[0, 0], [1, 0], [0, 1], [1, 1]])
-      descriptor.primitives = .triangles([0, 1, 2, 2, 1, 3])
-      mesh = try MeshResource.generate(from: [descriptor])
+      var depthMeshes: [String: MeshResource] = [:]
+      var bounds: [String: [SIMD3<Float>]] = [:]
+      for frame in atlas.frames {
+        let geometry = SpriteDepthMesh(frame: frame, atlas: atlas)
+        let resource = try geometry.resource(name: "sprite-depth." + frame.id)
+        var seen: Set<SIMD3<Float>> = []
+        bounds[frame.id] = geometry.positions.filter { seen.insert($0).inserted }
+        depthMeshes[frame.id] = resource
+        #if DEBUG
+          meshFrames[ObjectIdentifier(resource)] = frame.id
+        #endif
+      }
+      meshes = depthMeshes
+      visualBounds = bounds
       #if DEBUG
-        // Deliberate calibration fault only. Keep reflection in public mesh UVs because
-        // a material transform getter may decompose away a negative scale.
-        descriptor.name = "sprite-pilot.reflected-uv-fault"
-        descriptor.textureCoordinates = .init([[0, 1], [1, 1], [0, 0], [1, 0]])
-        reflectedMesh = try MeshResource.generate(from: [descriptor])
+        var descriptor = MeshDescriptor(name: "sprite-pilot.flat-depth-control")
+        descriptor.positions = .init([
+          [-0.5, -0.5, 0], [0.5, -0.5, 0], [-0.5, 0.5, 0], [0.5, 0.5, 0],
+        ])
+        descriptor.normals = .init(Array(repeating: [0, 0, 1], count: 4))
+        descriptor.textureCoordinates = .init([[0, 0], [1, 0], [0, 1], [1, 1]])
+        descriptor.primitives = .triangles([0, 1, 2, 2, 1, 3])
+        flatMesh = try MeshResource.generate(from: [descriptor])
+        meshFrames[ObjectIdentifier(flatMesh)] = "flat-control"
       #endif
     }
+
+    #if DEBUG
+      func reflectedMesh(frame: SpriteAtlas.Frame) -> MeshResource {
+        if let existing = reflectedMeshes[frame.id] { return existing }
+        do {
+          let resource = try SpriteDepthMesh(frame: frame, atlas: atlas, reflected: true)
+            .resource(name: "sprite-depth.reflected." + frame.id)
+          reflectedMeshes[frame.id] = resource
+          meshFrames[ObjectIdentifier(resource)] = frame.id
+          return resource
+        } catch {
+          preconditionFailure("Unable to build the deliberate reflected-UV diagnostic: \(error)")
+        }
+      }
+
+      func readback(_ resource: MeshResource) -> SpriteMeshBuffers {
+        let key = ObjectIdentifier(resource)
+        if let value = readbacks[key] { return value }
+        let value = SpriteMeshBuffers(resource)
+        readbacks[key] = value
+        return value
+      }
+    #endif
 
     private static func material(texture: TextureResource, whiteSilhouette: Bool) -> UnlitMaterial {
       // Fresh material instances keep the normal and silhouette parameter blocks independent.
@@ -159,7 +198,7 @@ final class SpritePilot {
   }
 
   #if DEBUG
-    enum Fault: String, Codable { case none, missing, flipped, stale }
+    enum Fault: String, Codable { case none, missing, flipped, stale, flat }
   #endif
   private static var pending: Task<Resources, Error>?
   static func shared(bundle: Bundle = .main) async throws -> Resources {
@@ -196,8 +235,9 @@ final class SpritePilot {
 
   init(resources: Resources) {
     self.resources = resources
-    colourCard = ModelEntity(mesh: resources.mesh, materials: [resources.materials[0]])
-    whiteCard = ModelEntity(mesh: resources.mesh, materials: [resources.flashes[0]])
+    let initial = resources.meshes[resources.atlas.frames[0].id]!
+    colourCard = ModelEntity(mesh: initial, materials: [resources.materials[0]])
+    whiteCard = ModelEntity(mesh: initial, materials: [resources.flashes[0]])
     root.name = "hero.sprite-pilot"
     colourCard.name = "hero.sprite-pilot.card"
     whiteCard.name = "hero.sprite-pilot.silhouette"
@@ -265,8 +305,13 @@ final class SpritePilot {
     #else
       let nextKey = "\(actual.id):\(flash)"
     #endif
+    #if DEBUG
+      let flat = fault == .flat
+    #else
+      let flat = false
+    #endif
     root.orientation = simd_quatf(
-      angle: atlas.camera.yawDegrees * .pi / 180 - fighter.yaw, axis: [0, 1, 0])
+      angle: (flat ? atlas.camera.yawDegrees * .pi / 180 : 0) - fighter.yaw, axis: [0, 1, 0])
     #if DEBUG
       colourCard.isEnabled = !flash && !missing
       whiteCard.isEnabled = flash && !missing
@@ -277,14 +322,20 @@ final class SpritePilot {
     if keys[flash] != nextKey {
       let page = atlas.pages[actual.page]
       let r = actual.rect
-      let width = Float(r[2]) / atlas.pixelsPerMetre
-      let height = Float(r[3]) / atlas.pixelsPerMetre / cos(atlas.camera.pitchDegrees * .pi / 180)
-      card.scale = [width, height, 1]
-      card.position = [
-        (Float(r[2]) / 2 - actual.pivot[0]) / atlas.pixelsPerMetre,
-        (actual.pivot[1] - Float(r[3]) / 2) / atlas.pixelsPerMetre
-          / cos(atlas.camera.pitchDegrees * .pi / 180), 0,
-      ]
+      card.scale = SIMD3<Float>(repeating: 1)
+      card.position = .zero
+      #if DEBUG
+        if flat {
+          let pitchScale = cos(atlas.camera.pitchDegrees * .pi / 180)
+          card.scale = [
+            Float(r[2]) / atlas.pixelsPerMetre, Float(r[3]) / atlas.pixelsPerMetre / pitchScale, 1,
+          ]
+          card.position = [
+            (Float(r[2]) / 2 - actual.pivot[0]) / atlas.pixelsPerMetre,
+            (actual.pivot[1] - Float(r[3]) / 2) / atlas.pixelsPerMetre / pitchScale, 0,
+          ]
+        }
+      #endif
       var material = flash ? resources.flashes[actual.page] : resources.materials[actual.page]
       let scale = SIMD2<Float>(
         Float(r[2]) / Float(page.size[0]), Float(r[3]) / Float(page.size[1]))
@@ -292,27 +343,31 @@ final class SpritePilot {
         Float(r[0]) / Float(page.size[0]), Float(r[1]) / Float(page.size[1]))
       material.textureCoordinateTransform = .init(offset: offset, scale: scale)
       #if DEBUG
-        let mesh = fault == .flipped ? resources.reflectedMesh : resources.mesh
+        let mesh =
+          flat
+          ? resources.flatMesh
+          : fault == .flipped
+            ? resources.reflectedMesh(frame: actual) : resources.meshes[actual.id]!
       #else
-        let mesh = resources.mesh
+        let mesh = resources.meshes[actual.id]!
       #endif
       // Each cached entity keeps one swizzle kind for its entire lifetime. The renderer
       // retained a white binding when one entity switched back to RGB in actual captures.
       card.model = ModelComponent(mesh: mesh, materials: [material])
-      let b = actual.alphaBounds
       #if DEBUG
-        let top = fault == .flipped ? r[3] - b[3] : b[1]
-        let bottom = fault == .flipped ? r[3] - b[1] : b[3]
+        if flat {
+          let b = actual.alphaBounds
+          localVisualBounds = [
+            [Float(b[0]), Float(b[1])], [Float(b[2]), Float(b[1])],
+            [Float(b[0]), Float(b[3])], [Float(b[2]), Float(b[3])],
+          ].map { SIMD3<Float>($0[0] / Float(r[2]) - 0.5, 0.5 - $0[1] / Float(r[3]), 0) }
+        } else {
+          localVisualBounds = resources.readback(mesh).positions
+        }
       #else
-        let top = b[1]
-        let bottom = b[3]
+        // All captured corners participate, including portions in front of the actor origin.
+        localVisualBounds = resources.visualBounds[actual.id]!
       #endif
-      localVisualBounds = [
-        [Float(b[0]), Float(top)], [Float(b[2]), Float(top)],
-        [Float(b[0]), Float(bottom)], [Float(b[2]), Float(bottom)],
-      ].map {
-        SIMD3<Float>($0[0] / Float(r[2]) - 0.5, 0.5 - $0[1] / Float(r[3]), 0)
-      }
       cachedVisualBounds[flash] = localVisualBounds
       keys[flash] = nextKey
       revision += 1
@@ -324,17 +379,26 @@ final class SpritePilot {
       // Keep the selected-frame diagnostics independent from the actual binding/fault state.
       let material = card.model!.materials[0] as! UnlitMaterial
       let uv = material.textureCoordinateTransform
-      let corners = actualUVCorners(material: material)
-      let across = corners[1] - corners[0]
-      let down = corners[2] - corners[0]
-      let determinant = across.x * down.y - across.y * down.x
+      let boundMesh = card.model!.mesh
+      let geometry = resources.readback(boundMesh)
+      let meshFrame = resources.meshFrames[ObjectIdentifier(boundMesh)] ?? "unrecognized"
       guard let sampledTexture = material.color.texture,
         let boundPage = resources.textures.firstIndex(where: { $0 === sampledTexture.resource })
       else {
         preconditionFailure("The actual sprite material has no checked page binding")
       }
-      let points = requested.projectedLandmarks.mapValues {
-        pixelWorld($0, frame: requested, relativeTo: owner)
+      let points: [String: SIMD3<Float>]
+      if flat {
+        points = requested.projectedLandmarks.mapValues {
+          card.convert(
+            position: [
+              $0[0] / Float(requested.rect[2]) - 0.5, 0.5 - $0[1] / Float(requested.rect[3]), 0,
+            ], to: owner)
+        }
+      } else {
+        points = requested.landmarks.mapValues {
+          root.convert(position: SIMD3($0[0], $0[1], $0[2]), to: owner)
+        }
       }
       let swizzle = sampledTexture.swizzle
       var errors: [String: Float] = [:]
@@ -355,7 +419,9 @@ final class SpritePilot {
         phase: picked.phase, selectedPhaseProgress: picked.phaseProgress,
         unsupported: overrideFrame == nil ? picked.reasons : [],
         uvOffset: [uv.offset.x, uv.offset.y], uvScale: [uv.scale.x, uv.scale.y],
-        uvCorners: corners.map { [$0.x, $0.y] }, uvDeterminant: determinant,
+        geometryMode: flat ? "flat-card-control" : "depth-mesh", meshFrame: meshFrame,
+        meshVertexCount: geometry.positions.count, meshTriangleCount: geometry.indices.count / 3,
+        meshSHA256: geometry.sha256, cachedDepthMeshes: resources.meshes.count,
         whiteSilhouette: flash,
         textureSwizzle: [swizzle.red, swizzle.green, swizzle.blue, swizzle.alpha].map {
           UInt($0.rawValue)
@@ -369,37 +435,25 @@ final class SpritePilot {
   }
 
   #if DEBUG
-    private func actualUVCorners(material: UnlitMaterial) -> [SIMD2<Float>] {
-      guard let part = card.model?.mesh.contents.models.first?.parts.first,
-        let coordinates = part.textureCoordinates
-      else {
-        preconditionFailure("The actual sprite mesh has no UV data")
+    /// Read the actual bound resource at capture time, independently of requested-frame metadata.
+    func meshReport(relativeTo owner: Entity) -> SpriteMeshReport {
+      guard let model = card.model, let material = model.materials[0] as? UnlitMaterial else {
+        preconditionFailure("The actual sprite model/material is unavailable")
       }
-      let positions = part.positions.elements
-      let uvs = coordinates.elements
-      let corners: [SIMD3<Float>] = [
-        [-0.5, 0.5, 0], [0.5, 0.5, 0], [-0.5, -0.5, 0], [0.5, -0.5, 0],
-      ]
+      let payload = SpriteMeshBuffers(model.mesh)
       let transform = material.textureCoordinateTransform
-      return corners.map { corner in
-        guard let index = positions.firstIndex(where: { simd_distance($0, corner) < 0.00001 }),
-          uvs.indices.contains(index)
-        else { preconditionFailure("The actual sprite quad is invalid") }
-        let scaled = uvs[index] * transform.scale
-        let c = cos(transform.rotation)
-        let s = sin(transform.rotation)
-        return transform.offset + SIMD2(c * scaled.x - s * scaled.y, s * scaled.x + c * scaled.y)
+      let mapped = payload.uvs.map { uv in
+        let p = uv * transform.scale
+        return transform.offset
+          + SIMD2<Float>(
+            cos(transform.rotation) * p.x - sin(transform.rotation) * p.y,
+            sin(transform.rotation) * p.x + cos(transform.rotation) * p.y)
       }
-    }
-
-    func pixelWorld(_ pixel: [Float], frame: SpriteAtlas.Frame, relativeTo owner: Entity) -> SIMD3<
-      Float
-    > {
-      card.convert(
-        position: [
-          pixel[0] / Float(frame.rect[2]) - 0.5,
-          0.5 - pixel[1] / Float(frame.rect[3]), 0,
-        ], to: owner)
+      return SpriteMeshReport(
+        positions: payload.positions.map(Self.array), rawUVs: payload.uvs.map { [$0.x, $0.y] },
+        mappedUVs: mapped.map { [$0.x, $0.y] }, indices: payload.indices,
+        worldPositions: payload.positions.map { Self.array(card.convert(position: $0, to: owner)) },
+        sha256: payload.sha256)
     }
   #endif
 
