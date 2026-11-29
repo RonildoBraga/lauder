@@ -61,8 +61,8 @@ struct MissionRulesTests {
     for _ in 0..<30 {
       run.step(.init(movement: [0, -1]), deltaTime: DuelSimulation.fixedStep)
     }
-    #expect(run.activeEncounter == 1 && !run.isOnStairs && run.currentLevel == .ground)
-    #expect(run.hero.position.y >= -0.2 + DuelArena.radius)
+    #expect(run.activeEncounter == 1 && run.isOnStairs && run.currentLevel == .ground)
+    #expect(run.hero.position.y < -0.2 + DuelArena.radius)
   }
 
   @Test func deathRetryRetainsTheDoorAndAllowsAZeroKillMissionWithoutTheUpperChecklist() throws {
@@ -105,15 +105,10 @@ struct MissionRulesTests {
       run.step(.neutral, deltaTime: DuelSimulation.fixedStep)
     }
     try #require(run.hero.health == 60, "the workshop sweep supplies a real injury")
-    for point: SIMD2<Float> in [[0.8, 1.2], [3.5, 1.2], [5, 6]] {
-      try MissionTestRoute.walk(&run, to: point, sprinting: true)
-    }
-    for _ in 0..<1200 where run.activeEncounter != nil {
-      run.step(.neutral, deltaTime: DuelSimulation.fixedStep)
-    }
+    try MissionTestRoute.defeatActiveEnemy(&run)
     try #require(run.activeEncounter == nil && run.outcome == .fighting)
     let injured = run.hero.health
-    #expect(run.suppliesRecovered && !run.healingUsed && run.clearedEncounters.isEmpty)
+    #expect(run.suppliesRecovered && !run.healingUsed && run.clearedEncounters == [0])
     try MissionTestRoute.enterCellar(&run)
     _ = run.takeEvents()
     try MissionTestRoute.walk(&run, to: DungeonLayout.healingPosition, avoidingCombat: true)

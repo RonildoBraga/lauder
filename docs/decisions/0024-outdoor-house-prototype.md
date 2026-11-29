@@ -2,6 +2,8 @@
 
 **Date:** 29 November 2026. **Status:** implemented in [PR #265](https://github.com/RonildoBraga/lauder/pull/265); source CI, local check, five recorded routes and Claude review pass; focused readability follow-up [#267](https://github.com/RonildoBraga/lauder/pull/267) passes local checks and recordings, with [captures ready for recheck](../reviews/outdoor-readability/README.md) in [#266](https://github.com/RonildoBraga/lauder/issues/266). **Delivery:** [internal TestFlight 0.1.0 (50)](../prototype-plan.md#internal-testflight-build-50--available). **Tracking:** [issue #263](https://github.com/RonildoBraga/lauder/issues/263).
 
+**Later amendment:** the maintainer’s [free-traversal decision #293](https://github.com/RonildoBraga/lauder/issues/293) supersedes the initial restriction on fighting/sprinting on stairs and isolated single-floor encounters. The same house geometry now supports per-actor ramp traversal and persistent simultaneous pursuit; see the [current architecture](../architecture.md). Original implementation and release evidence below remain historical.
+
 ## Authority and scope
 
 After the build 49 dungeon preview, the maintainer requested running, outdoor exploration, plausible building interiors, multiple storeys/cellars and automatic overhead visibility. They accepted the bounded recommendation with “Proceed with your recommendations, write a git issue and watch for Claude feedbacks” (project chat; no public permalink).

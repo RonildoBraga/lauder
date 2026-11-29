@@ -83,7 +83,8 @@ struct GameView: View {
         }
         if let enemy = world.run.enemy {
           meter(
-            "Enemy", value: enemy.health,
+            world.run.enemies.count > 1 ? "Enemy · \(world.run.enemies.count) alerted" : "Enemy",
+            value: enemy.health,
             maximum: DuelSimulation.enemyMaxHealth, tint: HUDStyle.ink)
           Text(enemyIntent).font(.caption2.weight(.semibold)).lineLimit(1)
         }

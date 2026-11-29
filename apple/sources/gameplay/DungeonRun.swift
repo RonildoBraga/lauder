@@ -13,31 +13,26 @@ enum DungeonEvent: Equatable, Sendable {
 /// One combat clock and hero persist through the courtyard, storeys and authored stair ramps.
 struct DungeonRun: Sendable {
   private(set) var simulation: DuelSimulation
-  private(set) var activeEncounter: Int?
+  var activeEncounter: Int? { simulation.primaryOpponentID }
   private(set) var clearedEncounters: Set<Int> = []
   private(set) var healingUsed = false
   private(set) var suppliesRecovered = false
   private(set) var shortcutOpen: Bool
-  private(set) var currentLevel: DungeonLayout.Level = .ground
+  var currentLevel: DungeonLayout.Level { hero.location.level }
   private(set) var visitedLevels: Set<DungeonLayout.Level> = [.ground]
-  private var activeStair: Int?
+  private var alertedEncounters: Set<Int> = []
   private var events: [DungeonEvent] = []
 
   var hero: DuelFighter { simulation.hero }
   var enemy: DuelFighter? { activeEncounter == nil ? nil : simulation.enemy }
+  var enemies: [DuelOpponent] { simulation.opponents }
   var outcome: DuelOutcome { simulation.outcome }
   var isFocused: Bool { simulation.isFocused }
-  var isOnStairs: Bool { activeStair != nil }
-  var heroElevation: Float {
-    activeStair.map { DungeonLayout.stairs[$0].elevation(at: hero.position) }
-      ?? DungeonLayout.level(currentLevel).elevation
-  }
-  var enemyElevation: Float {
-    activeEncounter.flatMap { id in DungeonLayout.encounters.first { $0.id == id } }
-      .map { DungeonLayout.level($0.level).elevation } ?? 0
-  }
+  var isOnStairs: Bool { hero.location.stair != nil }
+  var heroElevation: Float { hero.location.elevation(at: hero.position) }
+  var enemyElevation: Float { enemy.map { $0.location.elevation(at: $0.position) } ?? 0 }
   var visibilityLevel: DungeonLayout.Level {
-    guard let activeStair else { return currentLevel }
+    guard let activeStair = hero.location.stair else { return currentLevel }
     let stair = DungeonLayout.stairs[activeStair]
     let ascending =
       DungeonLayout.level(stair.from).elevation < DungeonLayout.level(stair.to).elevation
@@ -48,34 +43,53 @@ struct DungeonRun: Sendable {
     return heroElevation >= DungeonLayout.level(higher).elevation - 0.01 ? higher : lower
   }
   var obstacles: [PartyMotion.Box] {
-    activeStair.map { DungeonLayout.stairs[$0].collision }
+    hero.location.stair.map { DungeonLayout.stairs[$0].collision }
       ?? DungeonLayout.obstacles(shortcutOpen: shortcutOpen, level: currentLevel)
   }
 
-  /// A guard is never previewed through a floor, a closed wall, or during a stair transition.
+  /// Presentation follows each actor's actual floor/ramp; another storey never reveals a guard.
+  var visibleEnemies: [DuelOpponent] {
+    var result = enemies.filter { opponent in
+      let location = opponent.fighter.location
+      if let id = location.stair {
+        let stair = DungeonLayout.stairs[id]
+        return stair.from == visibilityLevel || stair.to == visibilityLevel
+      }
+      return hero.location.connectedLevels.contains(location.level)
+    }
+    if !isOnStairs && outcome == .fighting {
+      for encounter in DungeonLayout.encounters
+      where !alertedEncounters.contains(encounter.id) && encounter.level == currentLevel
+        && simd_distance(hero.position, encounter.home) <= 7
+        && simulation.hasClearPath(to: encounter.home)
+      {
+        result.append(
+          DuelOpponent(
+            id: encounter.id,
+            fighter: DuelFighter(
+              position: encounter.home, location: DuelLocation(level: encounter.level),
+              yaw: Movement.yaw(towards: hero.position - encounter.home),
+              health: DuelSimulation.enemyMaxHealth)
+          ))
+      }
+    }
+    return result.sorted { $0.id < $1.id }
+  }
+
   var visibleEnemy: DuelFighter? {
-    if let enemy { return enemy }
-    guard !isOnStairs, outcome == .fighting,
-      let next = DungeonLayout.encounters.filter({
-        !clearedEncounters.contains($0.id) && $0.level == currentLevel
-          && simd_distance(hero.position, $0.home) <= 7 && simulation.hasClearPath(to: $0.home)
-      }).min(by: {
-        simd_distance_squared(hero.position, $0.home)
-          < simd_distance_squared(hero.position, $1.home)
-      })
-    else { return nil }
-    return DuelFighter(
-      position: next.home, yaw: Movement.yaw(towards: hero.position - next.home),
-      health: DuelSimulation.enemyMaxHealth)
+    visibleEnemies.first(where: { $0.id == activeEncounter })?.fighter
+      ?? visibleEnemies.min(by: {
+        simd_distance_squared(hero.position, $0.fighter.position)
+          < simd_distance_squared(hero.position, $1.fighter.position)
+      })?.fighter
   }
 
   var objective: String {
     if outcome == .lost { return "Return to the courtyard and try again." }
     if outcome == .won { return "Supplies delivered safely outside." }
     if isOnStairs { return "Follow the stairs; reverse direction to turn back." }
-    if activeEncounter != nil {
-      return "Stairs blocked: fight or retreat."
-    }
+    if enemies.count > 1 { return "Multiple pursuers. Keep room to retreat." }
+    if !enemies.isEmpty { return "Enemy pursuing. Keep an escape route." }
     if suppliesRecovered {
       return "Supplies secured → southwest exit."
     }
@@ -96,6 +110,7 @@ struct DungeonRun: Sendable {
       heroPosition: DungeonLayout.heroSpawn,
       obstacles: DungeonLayout.obstacles(shortcutOpen: shortcutOpen),
       enemyEnabled: false, endsOnEnemyDefeat: false)
+    simulation.useHouse(shortcutOpen: shortcutOpen)
   }
 
   /// Death resets encounters and finds; only the unlocked service shortcut persists.
@@ -128,60 +143,23 @@ struct DungeonRun: Sendable {
   }
 
   private mutating func tick(_ command: DuelCommand, deltaTime: Float) {
-    var input = command
-    if activeStair == nil, activeEncounter == nil, hero.action == nil,
-      !command.attackPressed, !command.dodgePressed, !command.guardHeld,
-      let stair = DungeonLayout.stairs.first(where: {
-        $0.entry(from: currentLevel, at: hero.position, movement: command.movement)
-      })
-    {
-      activeStair = stair.id
-      // Changing to stair traversal consumes future combat intent as well as raw buttons.
-      // The previous action has finished, but its late-recovery buffer may still be live.
-      simulation.interrupt()
-      simulation.setObstacles(stair.collision)
-    }
-    if let activeStair {
-      let stair = DungeonLayout.stairs[activeStair]
-      // Stair traversal is a bounded ramp: no free falling, sideways steps off its edge,
-      // attacks across levels or extra root-motion owner. The ordinary clock still advances.
-      let rise = DungeonLayout.level(stair.to).elevation - DungeonLayout.level(stair.from).elevation
-      let slopeScale = stair.length / sqrt(stair.length * stair.length + rise * rise)
-      input.movement = stair.direction * simd_dot(command.movement, stair.direction) * slopeScale
-      input.attackPressed = false
-      input.dodgePressed = false
-      input.guardHeld = false
-      input.focusPressed = false
-      input.sprintHeld = false
-    }
-    simulation.step(input, deltaTime: deltaTime)
+    simulation.step(command, deltaTime: deltaTime)
     collectCombatEvents()
-    updateStairExit(movement: command.movement)
-    guard outcome == .fighting, !isOnStairs else { return }
-    if let id = activeEncounter, simulation.enemy.health == 0 {
+    visitedLevels.insert(currentLevel)
+    guard outcome == .fighting else { return }
+    let alive = Set(enemies.map(\.id))
+    for id in alertedEncounters.subtracting(alive).subtracting(clearedEncounters).sorted() {
       clearedEncounters.insert(id)
-      activeEncounter = nil
       emit(.encounterCleared(id))
     }
-    if let id = activeEncounter,
-      let encounter = DungeonLayout.encounters.first(where: { $0.id == id }),
-      simd_distance(hero.position, encounter.home) > encounter.leash + 0.75,
-      simd_distance(simulation.enemy.position, encounter.home) < 0.15,
-      simulation.enemy.action == nil
+    for next in DungeonLayout.encounters
+    where !alertedEncounters.contains(next.id) && !isOnStairs && next.level == currentLevel
+      && next.activation.contains(hero.position)
     {
-      // Retreat is real: no clear credit or banked chip damage. Existing recovery is owed
-      // before disengagement; re-entry creates a full-health sentry without healing the hero.
-      simulation.endEncounter()
-      activeEncounter = nil
-    }
-    if activeEncounter == nil,
-      let next = DungeonLayout.encounters.first(where: {
-        !clearedEncounters.contains($0.id) && $0.level == currentLevel
-          && $0.activation.contains(hero.position)
-      })
-    {
-      simulation.beginEncounter(at: next.home, leash: next.leash, firstAttack: next.firstAttack)
-      activeEncounter = next.id
+      simulation.beginEncounter(
+        at: next.home, leash: next.leash, firstAttack: next.firstAttack,
+        id: next.id, level: next.level)
+      alertedEncounters.insert(next.id)
       emit(.encounterStarted(next.id))
     }
     if currentLevel == .upper,
@@ -189,7 +167,7 @@ struct DungeonRun: Sendable {
     {
       openShortcut()
     }
-    if currentLevel == DungeonLayout.healingLevel, activeEncounter == nil,
+    if !isOnStairs, currentLevel == DungeonLayout.healingLevel,
       DungeonLayout.healingArea.contains(hero.position)
     {
       if !healingUsed {
@@ -207,7 +185,7 @@ struct DungeonRun: Sendable {
     if currentLevel == .ground, DungeonLayout.shortcutOpening.contains(hero.position) {
       openShortcut()
     }
-    if suppliesRecovered, currentLevel == DungeonLayout.exitLevel,
+    if suppliesRecovered, !isOnStairs, currentLevel == DungeonLayout.exitLevel,
       DungeonLayout.exitArea.contains(hero.position)
     {
       simulation.complete()
@@ -218,29 +196,8 @@ struct DungeonRun: Sendable {
   private mutating func openShortcut() {
     guard !shortcutOpen else { return }
     shortcutOpen = true
-    simulation.setObstacles(DungeonLayout.obstacles(shortcutOpen: true, level: currentLevel))
+    simulation.useHouse(shortcutOpen: true)
     emit(.shortcutOpened)
-  }
-
-  private mutating func updateStairExit(movement: SIMD2<Float>) {
-    guard let activeStair else { return }
-    let stair = DungeonLayout.stairs[activeStair]
-    let progress = stair.progress(at: hero.position)
-    let axialInput = simd_dot(movement, stair.direction)
-    let arrived: DungeonLayout.Level?
-    let clearance = (DuelArena.radius + PartyMotion.skin + 0.01) / stair.length
-    if progress <= -clearance, axialInput < 0 {
-      arrived = stair.from
-    } else if progress >= 1 + clearance, axialInput > 0 {
-      arrived = stair.to
-    } else {
-      arrived = nil
-    }
-    guard let arrived else { return }
-    self.activeStair = nil
-    currentLevel = arrived
-    visitedLevels.insert(arrived)
-    simulation.setObstacles(DungeonLayout.obstacles(shortcutOpen: shortcutOpen, level: arrived))
   }
 
   private mutating func collectCombatEvents() {
