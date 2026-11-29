@@ -301,9 +301,22 @@ enum DuelSpace: Sendable {
     else { return nil }
     var route = [end]
     while let last = route.last, previous[last] >= 0 { route.append(previous[last]) }
-    for index in route.reversed()
-    where simd_distance(actor.position, graph.nodes[index].position) > 0.06 {
-      return graph.nodes[index].position
+    for index in route.reversed() {
+      let node = graph.nodes[index]
+      var point = node.position
+      // Keep separate clear approach lanes instead of funnelling actors onto one stair point.
+      if actor.location.stair == nil, actor.location.level == node.level, let id = node.portal {
+        let stair = DungeonLayout.stairs[id]
+        let side = SIMD2<Float>(-stair.direction.y, stair.direction.x)
+        // Stay 1 cm inside Stair.entry's side margin, including Float rounding at a landing.
+        let halfWidth = max(0, stair.width / 2 - DuelArena.radius - 0.035)
+        let offset = min(halfWidth, max(-halfWidth, simd_dot(actor.position - point, side)))
+        let lane = point + side * offset
+        if graph.motions[node.level.rawValue + 1].canTraverse(from: actor.position, to: lane) {
+          point = lane
+        }
+      }
+      if simd_distance(actor.position, point) > 0.06 { return point }
     }
     return target.position
   }
