@@ -4,6 +4,8 @@
 **Date:** 19 November 2026\
 **Amended:** 21 November 2026, when the maintainer chose to remove the landmark role and the points of interest it fed, which no level used
 
+**Later scope change:** the maintainer's [approved historical-asset cleanup](../legacy-cleanup-review.md) retires the listed bridge assets and editor/export tooling from the current tree. This record remains historical; current mannequin animation sources and their exporter remain active.
+
 ## Context
 
 Blender is the single source of truth for the game's environments, levels, models and lighting. Levels and models are made and changed in Blender, by people or by agents through Blender's MCP server, and files made elsewhere can be brought in. The game should show what Blender shows, the export should be automatic, and nothing should be kept in two places.

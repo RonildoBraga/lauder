@@ -1,7 +1,9 @@
 # Scout drones at the first tower
 
+> Historical bridge contract, preserved at the [checkpoint](milestones/bridge-prototype.md). The [current duel](prototype-plan.md) does not include this system.
+
 **Date:** 27 November 2026  
-**Status:** [Build 43](prototype-plan.md#build-43-combined-testflight-preview), frozen main/archive source `a71a9f9`, delivers the combined drones, fixed warning target and companion combat. PR #203 is merged and issues #201/#207 are closed. Source/Simulator checks and signed archive/Apple/notes verification pass; the [prototype plan](prototype-plan.md#build-43-combined-testflight-preview) records remaining test and physical-phone limits. The separate build 41 “Feels right” report remains earlier general feedback, not acceptance of this revision.
+**Status:** [Build 43](bridge-prototype-plan.md#build-43-combined-testflight-preview), frozen main/archive source `a71a9f9`, delivers the combined drones, fixed warning target and companion combat. PR #203 is merged and issues #201/#207 are closed. Source/Simulator checks and signed archive/Apple/notes verification pass; the [prototype plan](bridge-prototype-plan.md#build-43-combined-testflight-preview) records remaining test and physical-phone limits. The separate build 41 “Feels right” report remains earlier general feedback, not acceptance of this revision.
 
 ## The request
 
@@ -57,7 +59,7 @@ The dive doesn't follow its target, so a step aside in the 0.35 s before the fir
 ## Look and sound
 
 These are simple shapes, as [AGENTS.md](../AGENTS.md) asks.
-- **Model:** the [scout-drone model](../blender/assets/scout-drone/README.md) is a small dark body on four arms, with two-bladed rotors and the guard's red eye. It is exported like the other hostile models.
+- **Model:** the [scout-drone model](https://github.com/RonildoBraga/lauder/blob/0b596ad9a1cf46007bbfec9379f62a29fff637de/blender/assets/scout-drone/README.md) is a small dark body on four arms, with two-bladed rotors and the guard's red eye. It is exported like the other hostile models.
 - **Motion:** the game spins the rotors and tilts a drone into its dive. A shadow on the snow tightens as the drone comes down, which shows its height from the camera.
 - **Sound:** the warning reuses the guard's warning sound, and the rounds reuse the guard's rifle sound. The drones have no sounds of their own yet.
 
@@ -67,7 +69,7 @@ These are simple shapes, as [AGENTS.md](../AGENTS.md) asks.
 - **The older tests:** the guard's own tests that the drones broke now run on `BrooklynBridge.guardOnly`, a debug copy of the bridge without the drones. Each keeps testing the guard alone, as it was written to.
 - **Routes:** the fourteen earlier playtest routes play the guard alone in the same way. The new **drone-fight** route plays the shipped fight: Miki shoots both drones down through the aim help, stepping out of their dives, and then the squad dismantles the guard.
 
-**New combined verification:** Full checks pass on `4800560`, including twenty drone tests, four new native companion/drone tests and all sixteen headless routes. The rendered `companion-drones` and `drone-fight` routes pass with actual vulnerable combat; the rendered touch route passes on the guard-only fixture. The [prototype plan](prototype-plan.md#build-43-combined-testflight-preview) records exact results, delivered build 43 proof and acknowledged coverage limits; earlier build 41 phone feedback does not verify this combined revision.
+**New combined verification:** Full checks pass on `4800560`, including twenty drone tests, four new native companion/drone tests and all sixteen headless routes. The rendered `companion-drones` and `drone-fight` routes pass with actual vulnerable combat; the rendered touch route passes on the guard-only fixture. The [prototype plan](bridge-prototype-plan.md#build-43-combined-testflight-preview) records exact results, delivered build 43 proof and acknowledged coverage limits; earlier build 41 phone feedback does not verify this combined revision.
 
 ## Limits
 

@@ -2,7 +2,6 @@
 """Mutation checks for declarations that several project tools consume."""
 
 from pathlib import Path
-import json
 import shutil
 import sys
 import tempfile
@@ -21,15 +20,14 @@ class ContractTests(unittest.TestCase):
         self.root = Path(folder.name)
         for name in (
             "apple/scripts/playtest", "apple/scripts/preflight.py", "apple/scripts/make-sounds.py",
-            "apple/sources/world/Playtest.swift", "apple/sources/interface/CombatFeedback.swift",
-            "apple/sources/world/SceneStyle.swift", "apple/sources/gameplay/PartyMember.swift",
-            "blender/extensions/lauder_levels/common.py", "blender/level-exports.json",
+            "apple/sources/world/Playtest.swift", "apple/sources/world/DuelStage.swift",
         ):
             target = self.root / name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(contracts.ROOT / name, target)
-        for source in (contracts.ROOT / "apple/sources/content").rglob("*"):
-            if source.is_file() and source.suffix in (".usdz", ".wav"):
+        for source in (contracts.ROOT / "apple/sources").rglob("*"):
+            if source.is_file() and (source.suffix in (".usdz", ".wav")
+                    or (source.suffix == ".json" and source.is_relative_to(contracts.ROOT / "apple/sources/content"))):
                 target = self.root / source.relative_to(contracts.ROOT)
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.touch()  # These tests check declarations; preflight checks payloads.
@@ -47,14 +45,14 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(contracts.problems(contracts.ROOT), [])
 
     def test_renamed_and_reordered_script_scenarios_are_rejected(self):
-        self.change("apple/scripts/playtest", '"bridge-walk", "first-fight"',
-                    '"first-fight", "bridge-walk"')
+        self.change("apple/scripts/playtest", '"outdoor-journey", "outdoor-defence"',
+                    '"outdoor-defence", "outdoor-journey"')
         self.refuses("Python playtest scenarios/order")
-        self.change("apple/scripts/playtest", '"orders",', '"new-orders",')
+        self.change("apple/scripts/playtest", '"outdoor-recovery"', '"unknown-recovery"')
         self.refuses("Python playtest scenarios/order")
 
     def test_missing_preflight_registration_is_rejected(self):
-        self.change("apple/scripts/preflight.py", "models/miki.usdz", "models/missing.usdz")
+        self.change("apple/scripts/preflight.py", "sounds/sword-swing.wav", "sounds/missing.wav")
         self.refuses("Preflight assets")
 
     def test_unregistered_packaged_resource_is_rejected(self):
@@ -64,40 +62,21 @@ class ContractTests(unittest.TestCase):
         self.refuses("Generated sounds")
 
     def test_swift_sound_raw_name_must_match_its_file(self):
-        self.change("apple/sources/interface/CombatFeedback.swift", 'case rifle\n',
-                    'case rifle = "different-rifle"\n')
+        self.change("apple/sources/world/DuelStage.swift", 'case strikeBody = "strike-body"',
+                    'case strikeBody = "different-body"')
         self.refuses("CombatSound raw names")
 
-    def test_missing_model_export_registration_is_rejected(self):
-        self.change("blender/extensions/lauder_levels/common.py",
-                    'SPAWNED = ("crawler", "hostile", "laura", "miki", "scout-drone", "spider-bot-heavy", "tom")',
-                    'SPAWNED = ("hostile", "laura", "miki")')
-        self.refuses("Blender SPAWNED models")
-        self.refuses("Export manifest record names")
+    def test_unregistered_runtime_model_outside_content_is_rejected(self):
+        (self.root / "apple/sources/world/retired.usdz").touch()
+        self.refuses("Preflight assets")
 
-    def test_swift_figure_reference_must_have_an_exported_model(self):
-        self.change("apple/sources/world/SceneStyle.swift", 'figure("hostile")',
-                    'figure("unknown-hostile")')
-        self.refuses("Game figure names")
+    def test_animation_resources_need_preflight_registration(self):
+        (self.root / "apple/sources/content/unregistered-animation.json").touch()
+        self.refuses("Preflight assets")
 
-    def test_export_manifest_output_paths_must_match_the_exporter(self):
-        self.change("blender/level-exports.json", "models/miki.usdz", "models/old-miki.usdz")
-        self.refuses("Export manifest output paths")
-
-    def test_model_acknowledgement_declaration_must_match_the_export_manifest(self):
-        self.change("blender/extensions/lauder_levels/common.py",
-                    "apple/sources/content/acknowledgements.txt",
-                    "apple/sources/content/other-acknowledgements.txt")
-        self.refuses("Export manifest output paths")
-
-    def test_model_acknowledgement_cannot_be_omitted_from_the_export_manifest(self):
-        path = self.root / "blender/level-exports.json"
-        records = json.loads(path.read_text())
-        acknowledgements = contracts.literal(
-            self.root, "blender/extensions/lauder_levels/common.py", "MODEL_ACKNOWLEDGEMENTS")
-        del records["models/spider-bot-heavy"]["wrote"][acknowledgements["spider-bot-heavy"]]
-        path.write_text(json.dumps(records))
-        self.refuses("Export manifest output paths")
+    def test_missing_animation_payload_is_rejected(self):
+        (self.root / "apple/sources/content/mannequin.json").unlink()
+        self.refuses("Preflight assets")
 
     def test_changed_swift_declaration_shape_fails_closed(self):
         self.change("apple/sources/world/Playtest.swift", "static let scenarios:",
@@ -106,14 +85,15 @@ class ContractTests(unittest.TestCase):
             contracts.problems(self.root)
 
     def test_unread_scenario_expression_fails_closed(self):
-        self.change("apple/sources/world/Playtest.swift", '("orders", orders)',
-                    '("orders", Routes.orders)')
+        self.change("apple/sources/world/Playtest.swift", '("outdoor-defence", defence)',
+                    '("outdoor-defence", Routes.defence)')
         with self.assertRaisesRegex(ValueError, "expected named scenarios"):
             contracts.problems(self.root)
 
-    def test_late_swift_enum_case_cannot_escape_resource_validation(self):
-        self.change("apple/sources/gameplay/PartyMember.swift", '\n}', '\n  case newMember\n}')
-        self.refuses("Game figure names")
+    def test_extra_swift_sound_case_cannot_escape_resource_validation(self):
+        self.change("apple/sources/world/DuelStage.swift", 'case strikeBody = "strike-body"',
+                    'case strikeBody = "strike-body"\n  case extraSound')
+        self.refuses("CombatSound raw names")
 
     def test_duplicate_python_registry_definition_fails_closed(self):
         path = self.root / "apple/scripts/playtest"

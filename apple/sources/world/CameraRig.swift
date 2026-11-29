@@ -1,66 +1,72 @@
 import simd
 
-/// Camera motion as values: follow, encounter lean, leader-switch easing and the aiming lens.
-/// WorldCamera applies the result to RealityKit; projection and motion need no scene entities.
+/// Fixed orientation with smooth translation: follow the hero or frame the focused duel.
 struct CameraRig {
-  static let leanRate: Float = 3
-  static let fightLens: Float = 0.7
-  static let lensTime: Float = 0.3
-  static let switchTime: Float = 0.25
+  static let followRate: Float = 8
 
   let offset: SIMD3<Float>
   let fieldOfView: Float
+  let orthographicHeight: Float?
   private(set) var target: SIMD3<Float>
-  private(set) var lens: Float
-  private var lean: SIMD2<Float> = .zero
-  private var switchStart: SIMD3<Float>?
-  private var switchElapsed: Float = 0
 
-  init(offset: SIMD3<Float>, fieldOfView: Float, over point: SIMD2<Float>) {
+  init(
+    offset: SIMD3<Float>, fieldOfView: Float, over point: SIMD2<Float>,
+    orthographicHeight: Float? = nil, elevation: Float = 0
+  ) {
     self.offset = offset
     self.fieldOfView = fieldOfView
-    target = Self.target(over: point)
-    lens = fieldOfView
+    self.orthographicHeight = orthographicHeight
+    target = [point.x, elevation.isFinite ? elevation + 0.85 : 0.85, point.y]
   }
 
   var eye: SIMD3<Float> { target + offset }
 
-  mutating func switchLeader() {
-    switchStart = target
-    switchElapsed = 0
-  }
-
-  mutating func reset(over point: SIMD2<Float>) {
-    switchStart = nil
-    switchElapsed = 0
-    lean = .zero
-    target = Self.target(over: point)
-    lens = fieldOfView
-  }
-
   mutating func update(
-    over leader: SIMD2<Float>, lean wanted: SIMD2<Float>, close: Bool, deltaTime: Float
+    hero: SIMD2<Float>, enemy: SIMD2<Float>, isFocused: Bool, heroElevation: Float = 0,
+    enemyElevation: Float = 0, deltaTime: Float
   ) {
-    lean += (wanted - lean) * min(1, deltaTime * Self.leanRate)
-    let following = Self.target(over: leader + lean)
-    if let start = switchStart {
-      switchElapsed = min(Self.switchTime, switchElapsed + deltaTime)
-      let amount = switchElapsed / Self.switchTime
-      let eased = amount * amount * (3 - 2 * amount)
-      target = start + (following - start) * eased
-      if switchElapsed >= Self.switchTime { switchStart = nil }
-    } else {
-      target = following
+    guard deltaTime.isFinite, deltaTime > 0,
+      let wanted = Self.composition(
+        hero: hero, enemy: enemy, isFocused: isFocused, heroElevation: heroElevation,
+        enemyElevation: enemyElevation)
+    else { return }
+    // Exponential damping has the same response at 30 Hz and 60 Hz; it never overshoots.
+    let amount = 1 - exp(-Self.followRate * deltaTime)
+    target += (wanted - target) * amount
+  }
+
+  mutating func reset(
+    hero: SIMD2<Float>, enemy: SIMD2<Float>, isFocused: Bool, heroElevation: Float = 0,
+    enemyElevation: Float = 0
+  ) {
+    guard
+      let wanted = Self.composition(
+        hero: hero, enemy: enemy, isFocused: isFocused, heroElevation: heroElevation,
+        enemyElevation: enemyElevation)
+    else {
+      return
     }
-    let goal = fieldOfView * (close ? Self.fightLens : 1)
-    lens += (goal - lens) * min(1, deltaTime / Self.lensTime)
+    target = wanted
   }
 
   func projection(aspect: Float) -> CameraProjection {
-    CameraProjection(eye: eye, target: target, fieldOfView: lens, aspect: aspect)
+    CameraProjection(
+      eye: eye, target: target, fieldOfView: fieldOfView, aspect: aspect,
+      orthographicHeight: orthographicHeight)
   }
 
-  private static func target(over point: SIMD2<Float>) -> SIMD3<Float> {
-    [point.x, PartyBody.height / 2 + 0.1, point.y]
+  private static func composition(
+    hero: SIMD2<Float>, enemy: SIMD2<Float>, isFocused: Bool, heroElevation: Float,
+    enemyElevation: Float
+  ) -> SIMD3<Float>? {
+    guard hero.x.isFinite, hero.y.isFinite, heroElevation.isFinite else { return nil }
+    var point = hero
+    var elevation = heroElevation
+    if isFocused {
+      guard enemy.x.isFinite, enemy.y.isFinite, enemyElevation.isFinite else { return nil }
+      point = hero / 2 + enemy / 2
+      elevation = heroElevation / 2 + enemyElevation / 2
+    }
+    return [point.x, elevation + 0.85, point.y]
   }
 }

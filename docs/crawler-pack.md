@@ -1,7 +1,9 @@
 # Crawler pack at the first tower
 
+> Historical bridge contract, preserved at the [checkpoint](milestones/bridge-prototype.md). The [current duel](prototype-plan.md) does not include this system.
+
 **Date:** 27 November 2026  
-**Status:** [Combined build 45](prototype-plan.md#build-45-combined-testflight-preview), frozen main/archive source `4db6dcc`, is available to the existing Lauder TestFlight testers after PR #212 merged, closing issues #208/#217. It includes the stable crawler warning-target correction and reviewed grenade/credit fixes; the prototype plan owns the source, release and passed independent pre/post-upload audit proof. Earlier [build 44](prototype-plan.md#build-44-testflight-preview) retains the maintainer’s general “Feels right” phone feedback; that does not verify physical controls, audio, balance or performance for build 45.
+**Status:** [Combined build 45](bridge-prototype-plan.md#build-45-combined-testflight-preview), frozen main/archive source `4db6dcc`, is available to the existing Lauder TestFlight testers after PR #212 merged, closing issues #208/#217. It includes the stable crawler warning-target correction and reviewed grenade/credit fixes; the prototype plan owns the source, release and passed independent pre/post-upload audit proof. Earlier [build 44](bridge-prototype-plan.md#build-44-testflight-preview) retains the maintainer’s general “Feels right” phone feedback; that does not verify physical controls, audio, balance or performance for build 45.
 
 ## The request
 
@@ -58,7 +60,7 @@ The guard fight is still the bridge's only fight. The numbers below are my start
 ## Look and sound
 
 These are simple shapes, as [AGENTS.md](../AGENTS.md) asks.
-- **Model:** the [crawler model](../blender/assets/crawler/README.md) is a low hexagonal body with a ridge on its back, four stubby legs and the guard's red sensor across its front. It is exported like the other hostile models.
+- **Model:** the [crawler model](https://github.com/RonildoBraga/lauder/blob/0b596ad9a1cf46007bbfec9379f62a29fff637de/blender/assets/crawler/README.md) is a low hexagonal body with a ridge on its back, four stubby legs and the guard's red sensor across its front. It is exported like the other hostile models.
 - **Motion:** the game swings its legs as it walks, keeps it low and tucked while folded, crouches it through a wind-up and tips it forward into a ram.
 - **Sound:** the warning reuses the guard's warning sound, only when the leader is targeted. A ram's hit reuses the body-strike sound. The crawlers have no sounds of their own yet.
 

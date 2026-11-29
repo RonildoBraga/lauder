@@ -7,7 +7,7 @@ live in apple/sources/world/Playtest.swift. Results go to .local/playtest/<time>
 root unless --output is given; that folder is ignored by Git.
 
     ./apple/scripts/playtest           # every scenario, one after another
-    ./apple/scripts/playtest first-fight weapons
+    ./apple/scripts/playtest outdoor-journey outdoor-defence
     ./apple/scripts/playtest --list
 """
 
@@ -32,13 +32,10 @@ from preflight import check_assets, iphone_simulator, mask  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 BUNDLE = "com.ronildo.lauder"
-SCENARIOS = [
-    "bridge-walk", "first-fight", "fight-retry", "opening", "formations", "orders", "lock-on",
-    "weapons", "companions", "retaliation", "cover-spacing", "damage-feedback", "touch-fight", "robot-parts",
-    "drone-fight",
-    "companion-drones",
-    "crawler-fight",
-]
+SCENARIOS = ["outdoor-journey", "outdoor-defence", "outdoor-recovery", "outdoor-focus", "outdoor-sprint", "outdoor-lunge", "outdoor-shortcut", "outdoor-retreat"]
+CAMERA_PITCHES = ["30.5", "35", "40"]
+CAMERA_PROJECTIONS = ["perspective", "orthographic"]
+VISUAL_STYLES = ["continuous", "stepped", "held"]
 
 
 def say(message):
@@ -47,6 +44,20 @@ def say(message):
 
 def run(command, **options):
     return subprocess.run(command, capture_output=True, text=True, **options)
+
+
+def camera_arguments(pitch, projection=None):
+    return ((["-LauderCameraPitch", pitch] if pitch else [])
+            + (["-LauderCameraProjection", projection] if projection else []))
+
+
+def presentation_arguments(pitch=None, projection=None, style=None):
+    """P0 uses the agreed camera in both arms; historical camera studies stay available."""
+    if style:
+        if pitch not in (None, "35") or projection not in (None, "orthographic"):
+            raise SystemExit("The P0 visual comparison requires 35 degrees and orthographic projection.")
+        return camera_arguments("35", "orthographic") + ["-LauderVisualStyle", style]
+    return camera_arguments(pitch, projection)
 
 
 def simulator():
@@ -155,7 +166,8 @@ def capture(device, mark, number, scenario, folder):
     return path if result.returncode == 0 else None
 
 
-def play(device, scenario, folder, timeout):
+def play(device, scenario, folder, timeout, camera_pitch=None, camera_projection=None, visual_style=None):
+    arguments = presentation_arguments(camera_pitch, camera_projection, visual_style)
     run(["xcrun", "simctl", "terminate", device, BUNDLE])
     results = documents(device) / scenario
     shutil.rmtree(results, ignore_errors=True)
@@ -164,7 +176,8 @@ def play(device, scenario, folder, timeout):
     recorder = start_recording(device, video)
     say(f"Playing {scenario}.")
     try:
-        launched = run(["xcrun", "simctl", "launch", device, BUNDLE, "-LauderPlaytest", scenario])
+        launched = run(["xcrun", "simctl", "launch", device, BUNDLE, "-LauderPlaytest", scenario,
+                        *arguments])
         if launched.returncode:
             raise SystemExit(f"Launch failed: {launched.stderr.strip()}")
         summary_file = results / "summary.json"
@@ -209,10 +222,18 @@ def report(summary, images):
         say(f"    - {failure}")
     frame, sim = summary["frameMilliseconds"], summary["simulationMilliseconds"]
     say(f"    frame time {frame['mean']:.1f} ms mean, {frame['p99']:.1f} ms p99, {frame['max']:.1f} ms max")
-    say(f"    party update {sim['mean']:.3f} ms mean, {sim['max']:.3f} ms max (Simulator, not phone)")
-    say(f"    bodies overlapping {summary['overlapFraction'] * 100:.1f}% of frames; "
-        f"within 0.6 m of slot while moving {summary['withinSlotWhileMoving'] * 100:.0f}%; "
-        f"widest leader gap {summary['worstLeaderGap']:.2f} m")
+    say(f"    simulation {sim['mean']:.3f} ms mean, {sim['max']:.3f} ms max (Simulator, not phone)")
+    say(f"    {summary['outcome']}; hero health {summary['heroHealth']:.0f}, "
+        f"enemy health {summary['enemyHealth']:.0f}, stamina {summary['stamina']:.0f}")
+    say(f"    hero hits {summary['heroHits']}, blocks {summary['blocks']}, "
+        f"evasions {summary['evasions']}, retries {summary['retries']}")
+    say(f"    camera pitch {summary['cameraPitch']} degrees; offset {summary['cameraOffset']}")
+    say(f"    projection {summary['cameraProjection']}; wind-up indicators {summary['warningsShown']}")
+    say(f"    visible wind-ups {summary['windupsWarned']}/{summary['windupsObserved']}")
+    say(f"    actual style {summary['visualStyle']}; base poses held/changed "
+        f"{summary['heldBasePoseFrames']}/{summary['changedBasePoseFrames']}; "
+        f"natural-grip gate {'PASS' if summary['naturalGripGatePassed'] else 'FAIL'} "
+        f"(right {summary['maximumRightGripGap']:.4f} m, left {summary['maximumLeftGripGap']:.4f} m)")
     for image in images:
         say(f"    still: {image.relative_to(ROOT) if image.is_relative_to(ROOT) else image}")
 
@@ -223,6 +244,12 @@ def main():
     parser.add_argument("--output", type=Path, help="results folder (default .local/playtest/<time>)")
     parser.add_argument("--timeout", type=int, default=600, help="seconds allowed per scenario")
     parser.add_argument("--list", action="store_true", help="list scenarios and exit")
+    parser.add_argument("--camera-pitch", choices=CAMERA_PITCHES,
+                        help="Debug-only camera comparison; default is 35 degrees")
+    parser.add_argument("--camera-projection", choices=CAMERA_PROJECTIONS,
+                        help="Debug-only matched-scale projection comparison")
+    parser.add_argument("--visual-style", choices=VISUAL_STYLES,
+                        help="P0 comparison: continuous, stepped+snapped, or held travel with smooth facing/actions")
     options = parser.parse_args()
     if options.list:
         print("\n".join(SCENARIOS))
@@ -230,6 +257,8 @@ def main():
     unknown = [name for name in options.scenarios if name not in SCENARIOS]
     if unknown:
         raise SystemExit(f"Unknown scenario: {', '.join(unknown)}. Try --list.")
+
+    presentation_arguments(options.camera_pitch, options.camera_projection, options.visual_style)
 
     check_assets()
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -243,7 +272,8 @@ def main():
             raise SystemExit("Install failed.")
     passed = True
     for scenario in options.scenarios:
-        summary, images = play(device, scenario, folder, options.timeout)
+        summary, images = play(device, scenario, folder, options.timeout, options.camera_pitch,
+                               options.camera_projection, options.visual_style)
         report(summary, images)
         passed = passed and summary["passed"]
     shown = folder.relative_to(ROOT) if folder.is_relative_to(ROOT) else folder
