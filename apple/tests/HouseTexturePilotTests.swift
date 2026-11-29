@@ -87,6 +87,72 @@
       #expect(abs(area - expectedArea) < 0.002)
     }
 
+    @Test func continuousShellKeepsExteriorAndCapsLiveWithDisjointRoomFacingTextures() throws {
+      let building = DungeonLayout.buildingBounds
+      let size = SIMD3<Float>(building.maximum.x - building.minimum.x, 2.52, 0.3)
+      let cases: [(String, Float, SIMD3<Float>)] = [
+        ("north", building.minimum.y - size.z / 2, [0, 0, 1]),
+        ("south", building.maximum.y + size.z / 2, [0, 0, -1]),
+      ]
+      let page = HouseTexturePilot.Page(file: "synthetic.png", width: 128, height: 128, sha256: "")
+      let faces = (0..<6).map { HouseTexturePilot.Face(rect: [8 + $0 * 12, 12 + $0 * 8, 9, 7]) }
+      func triangles(_ data: SpriteMeshBuffers) -> [(
+        points: Set<SIMD3<Float>>, normal: SIMD3<Float>
+      )] {
+        stride(from: 0, to: data.indices.count, by: 3).map { t in
+          let a = data.positions[Int(data.indices[t])]
+          let b = data.positions[Int(data.indices[t + 1])]
+          let c = data.positions[Int(data.indices[t + 2])]
+          return (Set([a, b, c]), simd_normalize(simd_cross(b - a, c - a)))
+        }
+      }
+      for (name, z, inward) in cases {
+        let entity = ModelEntity(mesh: .generateBox(size: size), materials: [])
+        entity.name = "environment.wall-top.ground.synthetic-\(name)"
+        entity.position = [(building.minimum.x + building.maximum.x) / 2, 1.54, z]
+        let tracked = HouseTexturePilot.Tracked(
+          entity: entity, size: size, colour: [0.58, 0.55, 0.46])
+        let pieces = HouseTexturePilot.pieces([tracked])
+        try #require(pieces.contains(where: \.painted) && pieces.contains { !$0.painted })
+        for piece in pieces {
+          let expected = triangles(
+            try buffers(HouseTexturePilot.descriptor(piece, faces: nil, page: nil)))
+          let selected = HouseTexturePilot.paintedFaces(piece)
+          var painted: [(points: Set<SIMD3<Float>>, normal: SIMD3<Float>)] = []
+          if !selected.isEmpty {
+            let mesh = try buffers(
+              HouseTexturePilot.descriptor(piece, faces: faces, page: page, include: selected))
+            painted = triangles(mesh)
+            #expect(mesh.uvs.allSatisfy { $0.x > 0 && $0.y > 0 })
+          }
+          let liveMesh = try buffers(
+            HouseTexturePilot.descriptor(
+              piece, faces: nil, page: nil, include: Set(0..<6).subtracting(selected)))
+          let live = triangles(liveMesh)
+          #expect(liveMesh.uvs.allSatisfy { $0 == .zero })
+          if piece.painted {
+            #expect(selected == (name == "north" ? Set([4]) : Set([5])))
+            #expect(
+              painted.count == 2 && painted.allSatisfy { simd_dot($0.normal, inward) > 0.999 })
+            #expect(live.allSatisfy { simd_dot($0.normal, inward) < 0.999 })
+            for normal: SIMD3<Float> in [[0, 1, 0], [0, -1, 0], [1, 0, 0], -inward] {
+              #expect(
+                live.contains { simd_dot($0.normal, normal) > 0.999 },
+                "Caps and exterior stay live-lit")
+            }
+          } else {
+            #expect(selected.isEmpty && painted.isEmpty, "The neighbouring room stays live-lit")
+          }
+          // Compare the two actual face-subset buffers with the piece's full outer
+          // triangulation: exactly one owner per triangle, with no lost geometry.
+          let combined = (painted + live).map(\.points)
+          #expect(combined.count == expected.count)
+          #expect(Set(combined).count == combined.count)
+          #expect(Set(combined) == Set(expected.map(\.points)))
+        }
+      }
+    }
+
     @Test func actualMeshUVsMapEachPhysicalFaceToItsTopDownAtlasRectangle() throws {
       let size = SIMD3<Float>(2, 4, 6)
       let entity = ModelEntity(mesh: .generateBox(size: size), materials: [])

@@ -128,14 +128,30 @@
       ([0, 0, 1], [1, 0, 0], [0, 1, 0]), ([0, 0, -1], [-1, 0, 0], [0, 1, 0]),
     ]
 
+    /// A continuous shell must not acquire a lighting boundary on its outside face or cap.
+    /// Only its room-facing side participates; surfaces at real room corners can be fully baked.
+    static func paintedFaces(_ piece: Piece) -> Set<Int> {
+      guard piece.painted else { return [] }
+      let shell = piece.box.kind == "wall" || piece.box.kind == "base"
+      let crossesRoom = piece.source.size.x > bounds.maximum.x - bounds.minimum.x
+      if shell && crossesRoom {
+        return piece.source.entity.position.z < DungeonLayout.buildingBounds.minimum.y ? [4] : [5]
+      }
+      return Set(0..<6)
+    }
+
     /// Only the original six exterior planes survive a subdivision; no new interior faces.
-    static func descriptor(_ piece: Piece, faces: [Face]?, page: Page?) -> MeshDescriptor {
+    static func descriptor(
+      _ piece: Piece, faces: [Face]?, page: Page?,
+      include: Set<Int> = Set(0..<6)
+    ) -> MeshDescriptor {
       var points: [SIMD3<Float>] = []
       var normals: [SIMD3<Float>] = []
       var uvs: [SIMD2<Float>] = []
       var indices: [UInt32] = []
       let signs: [SIMD2<Float>] = [[-1, -1], [1, -1], [-1, 1], [1, 1]]
       for (index, axes) in axes.enumerated() {
+        guard include.contains(index) else { continue }
         let (normal, across, up) = axes
         let plane = piece.offset + normal * piece.size / 2
         guard abs(simd_dot(plane - normal * piece.source.size / 2, normal)) < 0.00001 else {
@@ -206,15 +222,21 @@
       let paintedParents = Set(
         selected.filter(\.painted).map { ObjectIdentifier($0.source.entity) })
       for piece in selected where paintedParents.contains(ObjectIdentifier(piece.source.entity)) {
-        let descriptor = descriptor(
-          piece, faces: piece.painted ? surfaces[piece.box.id]?.faces : nil,
-          page: atlas.page)
-        let mesh = try MeshResource.generate(from: [descriptor])
-        let materials: [any Material] =
-          piece.painted ? [material] : piece.source.entity.model!.materials
-        let child = ModelEntity(mesh: mesh, materials: materials)
-        child.name = piece.box.id
-        children.append((piece.source.entity, child))
+        let painted = paintedFaces(piece)
+        for textured in [true, false] {
+          let included = textured ? painted : Set(0..<6).subtracting(painted)
+          guard !included.isEmpty else { continue }
+          let descriptor = descriptor(
+            piece,
+            faces: textured ? surfaces[piece.box.id]?.faces : nil,
+            page: atlas.page, include: included)
+          let mesh = try MeshResource.generate(from: [descriptor])
+          let materials: [any Material] =
+            textured ? [material] : piece.source.entity.model!.materials
+          let child = ModelEntity(mesh: mesh, materials: materials)
+          child.name = piece.box.id + (textured ? ".baked" : ".live")
+          children.append((piece.source.entity, child))
+        }
       }
       for (parent, child) in children {
         parent.model = nil
