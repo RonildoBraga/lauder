@@ -1,6 +1,6 @@
 # Sprite assets and production pipeline
 
-**Status: bounded P1 exporter pilot resumed; runtime sprite presentation remains unimplemented.** The maintainer explicitly answered “Resume the sprite pilot” after testing build 54 (project chat, 29 November 2026; no public permalink). [P1 #279](https://github.com/RonildoBraga/lauder/issues/279) owns the capture/tools/metadata work and [its evidence record](reviews/p1-sprite-bake.md) separates actual captures from pending gates. [ADR 0025](decisions/0025-hybrid-sprite-experiment.md) preserves the bounded P0–P2 scope; production adoption and P3 phone measurements remain separate. The active game still renders 3D geometry.
+**Status: P1's bake pipeline is merged; default/main world rendering remains 3D.** The maintainer resumed the bounded P0–P2 experiment after build 54. The separate [P2 comparison](reviews/p2-sprite-presenter.md) registers selected images correctly but fails the single-plane floor/weapon depth gate; its Debug renderer stays in [PR #299](https://github.com/RonildoBraga/lauder/pull/299), not the default app. [ADR 0025](decisions/0025-hybrid-sprite-experiment.md) retains the experiment's scope; P3 phone measurements and adoption do not follow from a static registration pass.
 
 ## What the game renders today
 
