@@ -2,6 +2,23 @@
 
 **Updated:** 30 November 2026. **Tracking:** [cellar mission #272](https://github.com/RonildoBraga/lauder/issues/272); [committed thrust #270](https://github.com/RonildoBraga/lauder/issues/270); [outdoor #263](https://github.com/RonildoBraga/lauder/issues/263); previous dungeon [#243](https://github.com/RonildoBraga/lauder/issues/243).
 
+## Internal TestFlight build 56 — preparation
+
+**Status: preparation only; not uploaded or available.** On 30 November 2026 the maintainer explicitly instructed **“Check CI and Claude’s feedback on PR #305, address anything outstanding, then merge it and deploy the updated build to my phone using TestFlight. Also check the new git issues and proposals Claude made”** (project chat; no public permalink). This authorises the reviewed #305 integration and internal TestFlight delivery, including required dependency integration and release preparation; it does not authorise implementing new proposals, tester invitations, public App Store submission or changes to distribution membership.
+
+Read-only discovery identifies Lauder’s own bundle/app record and candidate **0.1.0 (56)** as unused across existing builds and accepted/processing reservations. Existing intended groups already distribute new builds automatically; preserve those groups and testers. Discovery is not an upload or proof of access to a new build. The release command refreshes reservations before archive and upload.
+
+The earlier runtime [PR #301](https://github.com/RonildoBraga/lauder/pull/301) is merged into main as **21c55a2**. [#302](https://github.com/RonildoBraga/lauder/pull/302)'s preserved build-55 delivery record and ADR update are included with the #305 integration preparation; #305 targets main. Its application/asset implementation and historical evidence remain those of `5a914ac`; the selected build number and current status documentation do not replace the frozen `af2be21` / `2721620` verification records below. The exact integrated source must pass current checks/CI and outstanding findings must be addressed before merge/archive. Claude’s earlier design advice is not an implementation approval, and no reply is inferred from a request. New environment-bake proposals remain separate from this release assignment.
+
+- [x] Explicit maintainer authorisation for #305 merge and internal TestFlight delivery.
+- [x] Lauder-specific app/build discovery and unchanged existing tester-group distribution identified.
+- [x] Earlier sprite runtime integrated into main; prior delivery evidence preserved.
+- [ ] Current integration checks/CI and review findings resolved; #305 merged into main.
+- [ ] Build 56 committed on the frozen reviewed release source; archive-bound checks, signing, payloads and symbols verified.
+- [ ] One scoped upload accepted; Apple processing succeeds and existing testers’ access is verified.
+
+**Latest verified available delivery remains build 55**, from frozen `2fb6d1a`, with its [delivery record](reviews/sprite-phone-preview.md). No follow-up upload or physical playtest is claimed. Moving Guard composition, terrain-aware feet, colour matching, actual GPU residency and sustained phone performance retain their separate limitations/gates.
+
 ## Sprite depth and motion follow-up — in progress
 
 After testing build 55, the maintainer reported **“It worked. Can we fix the floor clipping and add the missing sprite animations for walking, guarding and dodging next?”** (project chat, 30 November 2026; no public permalink). [#303](https://github.com/RonildoBraga/lauder/issues/303) assigns this bounded follow-up on frozen preview source `2fb6d1a`. Preserve that release worktree, archive and evidence. [ADR 0026](decisions/0026-capture-matched-sprite-depth.md) records the working implementation and supersedes earlier pending-delivery wording; [#280](https://github.com/RonildoBraga/lauder/issues/280) and [#281](https://github.com/RonildoBraga/lauder/issues/281) retain broader visual and physical gates.
@@ -20,13 +37,13 @@ Fixed clip/heading rendering canvases, world scale and projected ground origin r
 
 The later `2721620` change only puts the unchanged Debug orientation expression inside `#if DEBUG` and directly uses fighter yaw in Release. Its generic Simulator Release build passes with the unreachable-branch source warning removed. Actual **no-argument Release startup** is separately observed: installed code and all three PNGs/manifest match the build, Debug probe/playtest entry points are absent, and the inspected screenshot shows the coloured sprite, complete feet and ordinary HUD/scene with no load error or fallback. Installation updates the Simulator app without uninstalling data. This local version/build 0.1.0 (55) is not the earlier delivered TestFlight archive; no new upload occurs.
 
-**Remaining gates:** read and address actual Claude implementation/evidence feedback on [PR #305](https://github.com/RonildoBraga/lauder/pull/305), stacked on #301, and refresh CI before any separately authorised integration. His #304 alternative has a reasoned disposition in ADR 0026; the new implementation review is requested, not yet approved. Physical quality/controls, residency/performance and broader #280/#281 gates remain separate.
+**Current integration/release gates:** read and address actual Claude implementation/evidence feedback on [PR #305](https://github.com/RonildoBraga/lauder/pull/305), now targeting main after #301’s integration, and refresh the current checks/CI. The maintainer explicitly authorises merge and internal TestFlight delivery in the preparation section above. His #304 alternative has a reasoned disposition in ADR 0026; no Claude implementation approval is inferred. Physical quality/controls, residency/performance and broader #280/#281 gates remain separate.
 
-No follow-up merge or new upload is assigned here. Colour matching, physical controls/readability, GPU residency and sustained phone performance still require their own evidence.
+The follow-up merge and internal TestFlight delivery are now explicitly assigned; their preparation gates above remain pending. Colour matching, physical controls/readability, GPU residency and sustained phone performance still require their own evidence.
 
 ## Internal TestFlight build 55 — delivered and user tested
 
-The maintainer's earlier **“lets keep the sprite approach and deploy to my phone”** assignment delivered version **0.1.0 (55)** from frozen source **2fb6d1afe691021b09d3f343a647089f447d8fc4** in [PR #301](https://github.com/RonildoBraga/lauder/pull/301). This is an unmerged review-branch preview; main and build 54 remain the 3D comparison. [PR #302](https://github.com/RonildoBraga/lauder/pull/302) preserves its [source-bound delivery record](https://github.com/RonildoBraga/lauder/blob/29bfbbe9ddec70181bc9a0aabd8f5a14234a02fe/docs/reviews/sprite-phone-preview.md).
+The maintainer's earlier **“lets keep the sprite approach and deploy to my phone”** assignment delivered version **0.1.0 (55)** from frozen source **2fb6d1afe691021b09d3f343a647089f447d8fc4** in [PR #301](https://github.com/RonildoBraga/lauder/pull/301). That delivery was frozen on the unmerged review branch; its earlier runtime is now integrated into main by #301 (`21c55a2`), while build 54 remains the older 3D comparison. [PR #302](https://github.com/RonildoBraga/lauder/pull/302) preserves its [source-bound delivery record](reviews/sprite-phone-preview.md).
 
 That delivered atlas has idle/run/slash only; unbaked locomotion uses labelled run approximations, while Guard, Dodge, reactions and death use diagnostic idle pictures. Dodge never selects slash. Only the hero plus baked sword/shield become sprites; enemies, world and warnings stay 3D. Startup failure blocks simulation/input with guidance rather than an invisible hero or silent 3D fallback. Debug control/calibration, faults and traces remain outside Release.
 
