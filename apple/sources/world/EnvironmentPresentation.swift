@@ -24,11 +24,16 @@ final class EnvironmentPresentation {
     var opacity: Float = 1
     var clearTime: Float = 0
 
-    mutating func update(hidden: Bool, deltaTime: Float, immediate: Bool, delayRestore: Bool) {
+    mutating func update(
+      hidden: Bool, deltaTime: Float, immediate: Bool, delayRestore: Bool,
+      visibleOpacity: Float = 1
+    ) {
       let dt = deltaTime.isFinite ? max(0, min(deltaTime, 0.1)) : 0
       if hidden { clearTime = 0 } else { clearTime += dt }
-      let target: Float = hidden || (delayRestore && clearTime < 0.18 && opacity < 1) ? 0 : 1
-      if immediate {
+      let target: Float =
+        hidden || (delayRestore && clearTime < 0.18 && opacity < visibleOpacity)
+        ? 0 : visibleOpacity
+      if immediate || (target > 0 && target < 1 && opacity > target) {
         opacity = target
       } else {
         let step = dt / 0.15
@@ -147,10 +152,24 @@ final class EnvironmentPresentation {
     apply(
       roof, hidden: visibility.hidesRoof || roofObstructs, deltaTime: deltaTime, delayRestore: true)
     let hidesUpperFromOutside = !visibility.insideBuilding && roofObstructs
+    let alertedIDs = Set(run.enemies.map(\.id))
+    let threatFloors = Set(
+      run.visibleEnemies.compactMap { opponent in
+        alertedIDs.contains(opponent.id) && opponent.fighter.location.stair == nil
+          ? opponent.fighter.location.level : nil
+      })
     for (level, group) in floorGroups {
+      let supportsThreat =
+        run.hero.location.stair.map { id in
+          let stair = DungeonLayout.stairs[id]
+          return (level == stair.from || level == stair.to) && threatFloors.contains(level)
+        } ?? false
+      let aboveHero = DungeonLayout.level(level).elevation > run.heroElevation + 0.02
+      // Keep an alerted landing opponent grounded without putting an opaque slab over the hero.
+      let hidden = visibility.hidesStorey(level) || (hidesUpperFromOutside && level == .upper)
       apply(
-        group, hidden: visibility.hidesStorey(level) || (hidesUpperFromOutside && level == .upper),
-        deltaTime: deltaTime)
+        group, hidden: hidden && !supportsThreat, deltaTime: deltaTime,
+        visibleOpacity: supportsThreat && aboveHero ? 0.22 : 1)
     }
     for (level, group) in wallGroups {
       apply(
@@ -183,13 +202,13 @@ final class EnvironmentPresentation {
 
   private func apply(
     _ entity: Entity, hidden: Bool, deltaTime: Float, delayRestore: Bool = false,
-    immediateHide: Bool = false
+    immediateHide: Bool = false, visibleOpacity: Float = 1
   ) {
     let key = ObjectIdentifier(entity)
     var state = appearances[key] ?? Appearance()
     state.update(
       hidden: hidden, deltaTime: deltaTime, immediate: !presented || (hidden && immediateHide),
-      delayRestore: delayRestore)
+      delayRestore: delayRestore, visibleOpacity: visibleOpacity)
     appearances[key] = state
     entity.isEnabled = state.opacity > 0
     if state.opacity > 0 && state.opacity < 1 {

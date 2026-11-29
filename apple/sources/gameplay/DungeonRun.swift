@@ -55,7 +55,7 @@ struct DungeonRun: Sendable {
         let stair = DungeonLayout.stairs[id]
         return stair.from == visibilityLevel || stair.to == visibilityLevel
       }
-      return location.level == visibilityLevel
+      return hero.location.connectedLevels.contains(location.level)
     }
     if !isOnStairs && outcome == .fighting {
       for encounter in DungeonLayout.encounters

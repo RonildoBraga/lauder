@@ -16,6 +16,32 @@
         let input = runner.input(world: world)
         world.update(raw: input, deltaTime: 1 / 60)
         runner.record(world: world, deltaTime: 1 / 60, milliseconds: 0)
+        let visible = Set(world.run.visibleEnemies.map(\.id))
+        let space = DuelSpace.house(shortcutOpen: world.run.shortcutOpen)
+        for opponent in world.run.enemies {
+          if space.canContact(from: opponent.fighter, to: world.run.hero)
+            || world.run.isOnStairs && opponent.fighter.location.stair == nil
+              && world.run.hero.location.connectedLevels.contains(opponent.fighter.location.level)
+          {
+            #expect(
+              visible.contains(opponent.id),
+              "a reachable landing threat and its owed action must stay visible")
+            let entityName = opponent.id == 0 ? "duel.enemy" : "duel.enemy.\(opponent.id)"
+            #expect(world.root.findEntity(named: entityName)?.isEnabledInHierarchy == true)
+            if world.run.isOnStairs, opponent.fighter.location.stair == nil,
+              DungeonLayout.level(opponent.fighter.location.level).elevation
+                > world.run.heroElevation + 0.02
+            {
+              let floor = try #require(
+                world.root.findEntity(
+                  named: "environment.floor.\(opponent.fighter.location.level)"))
+              #expect(floor.isEnabledInHierarchy, "the visible threat retains a supporting slab")
+              #expect(
+                (floor.components[OpacityComponent.self]?.opacity ?? 1) <= 0.22001,
+                "an overhead support cannot conceal the controlled actor")
+            }
+          }
+        }
         if world.run.currentLevel == .upper, !world.run.isOnStairs {
           let floor = try #require(world.root.findEntity(named: "environment.floor.upper"))
           #expect(floor.isEnabledInHierarchy, "the occupied upstairs floor cannot cut itself away")

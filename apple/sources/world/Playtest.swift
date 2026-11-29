@@ -149,6 +149,7 @@
     private var maximumRightGripGap: Float = 0
     private var maximumLeftGripGap: Float = 0
     private var heroEnabledFrames = 0
+    private var sawLandingThreat = false
 
     var isFinished: Bool { summary != nil }
     var status: String {
@@ -1010,6 +1011,17 @@
         }
       }
       let visibleIDs = Set(world.enemyPresentations.filter { $0.presentation.enabled }.map(\.id))
+      if !sawLandingThreat, world.run.isOnStairs,
+        world.run.enemies.contains(where: {
+          $0.fighter.location.stair == nil
+            && $0.fighter.location.level != world.run.visibilityLevel
+            && world.run.hero.location.connectedLevels.contains($0.fighter.location.level)
+            && visibleIDs.contains($0.id)
+        })
+      {
+        sawLandingThreat = true
+        mark("adjacent landing threat remains visible")
+      }
       previousEnemyActions = previousEnemyActions.filter { visibleIDs.contains($0.key) }
       warnedEnemies.formIntersection(visibleIDs)
       for opponent in world.run.enemies where visibleIDs.contains(opponent.id) {

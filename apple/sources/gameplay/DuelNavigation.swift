@@ -5,6 +5,12 @@ struct DuelLocation: Equatable, Sendable {
   var level: DungeonLayout.Level = .ground
   var stair: Int?
 
+  /// A ramp is the visible connection between both endpoint floors, in either direction.
+  var connectedLevels: Set<DungeonLayout.Level> {
+    guard let stair else { return [level] }
+    return [DungeonLayout.stairs[stair].from, DungeonLayout.stairs[stair].to]
+  }
+
   func elevation(at position: SIMD2<Float>) -> Float {
     stair.map { DungeonLayout.stairs[$0].elevation(at: position) }
       ?? DungeonLayout.level(level).elevation

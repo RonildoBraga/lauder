@@ -5,6 +5,33 @@ import simd
 
 struct DuelNavigationTests {
   @Test(arguments: DungeonLayout.stairs)
+  func occupiedRampsKeepBothLandingThreatsVisibleThroughoutEitherDirection(
+    stair: DungeonLayout.Stair
+  ) {
+    for source in [stair.from, stair.to] {
+      let occupied = DuelLocation(level: source, stair: stair.id)
+      #expect(occupied.connectedLevels == [stair.from, stair.to])
+      for unrelated in DungeonLayout.Level.allCases
+      where unrelated != stair.from && unrelated != stair.to {
+        #expect(!occupied.connectedLevels.contains(unrelated))
+      }
+    }
+    for floor in DungeonLayout.Level.allCases {
+      #expect(DuelLocation(level: floor).connectedLevels == [floor])
+    }
+    let space = DuelSpace.house(shortcutOpen: false)
+    let source = stair.to
+    var hero = fighter(stair.end - stair.direction * 0.7, level: source)
+    hero.location.stair = stair.id
+    let guardAtLanding = fighter(stair.end + stair.direction * 0.5, level: source)
+    #expect(space.canContact(from: guardAtLanding, to: hero))
+    #expect(hero.location.connectedLevels.contains(guardAtLanding.location.level))
+    // A longer reversal may leave current hit reach while the accepted thrust is still owed.
+    hero.position -= stair.direction * 0.8
+    #expect(hero.location.connectedLevels.contains(guardAtLanding.location.level))
+  }
+
+  @Test(arguments: DungeonLayout.stairs)
   func rampsAreContinuouslyTraversableInBothDirections(stair: DungeonLayout.Stair) {
     let space = DuelSpace.house(shortcutOpen: false)
     var location = DuelLocation(level: stair.from)
