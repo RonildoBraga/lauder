@@ -1,6 +1,6 @@
 # Stair and structure review
 
-**Date:** 29 November 2026. **Agent:** Codex, implementer; independent Codex diff review completed with no actionable findings. **Tracking:** [issue #286](https://github.com/RonildoBraga/lauder/issues/286). Claude's separate review remains requested on PRs #284/#285 and the issue; no completed Claude implementation review was posted when checked.
+**Date:** 29 November 2026. **Agent:** Codex, implementer; independent Codex diff review completed with no actionable findings. **Tracking:** [issue #286](https://github.com/RonildoBraga/lauder/issues/286), [PR #288](https://github.com/RonildoBraga/lauder/pull/288). After the initial sweep, Claude posted [quaternion finding #287](https://github.com/RonildoBraga/lauder/issues/287) from his review of #283/#284/#285. That separate correction is being prepared downstream; it is not included in these baseline measurements.
 
 ## Report and cause
 
@@ -23,7 +23,21 @@ Application/test source **61cfc911e9aea5ce56fb1635e0013c15bc9e7795** contains th
 - The existing live-combat stair regression now covers both nearby guards with ordinary camera-relative input. It proves the guard remains alive/active, no false clear or level change occurs, the solid entrance remains intact, combat time advances and the exact hint appears.
 - Independent read-only Codex review checked the source diff, dead-symbol references, proposed folder ownership, exact 67-file inventory and relative links; it found no actionable issue.
 
-Rendered route results are recorded after completion in the addressing PR. The existing strict 1 mm natural-grip diagnostic still flags the inherited left/shield residual in affected routes; passing route assertions must not be presented as passing that absolute visual diagnostic. This task does not change grip fitting or weaken that check. Simulator and portable checks do not establish new physical controller delivery, touch behaviour or phone performance. The maintainer's report is physical feedback; no new phone check or release is claimed by this change.
+All **seven rendered held-style routes pass** on that application source:
+
+| Route | Assertions | Simulation seconds |
+| --- | ---: | ---: |
+| Direct cellar journey | 8/8 | 88.2 |
+| Directional defence | 3/3 | 10.0 |
+| Interruption/recovery | 4/4 | 2.7 |
+| Focus | 5/5 | 25.6 |
+| Sprint | 5/5 | 6.8 |
+| Committed lunge | 4/4 | 10.3 |
+| Upstairs shortcut / Retry / cellar | 8/8 | 76.8 |
+
+The journey visits ground/cellar; the shortcut route visits all three levels. Every summary has an empty failure list. Private videos, marked screenshots, summaries, traces and the full check log are retained outside Git. The existing strict 1 mm natural-grip diagnostic still flags the inherited left/shield residual in five routes (maximum 55.737283 mm); passing route assertions must not be presented as passing that absolute visual diagnostic. This task does not change grip fitting or weaken that check. Claude's subsequently received #287 explains the residual and is being addressed separately.
+
+Simulator and portable checks do not establish new physical controller delivery, touch behaviour or phone performance. The maintainer's report is physical feedback; no new phone check or release is claimed by this change.
 
 ## Structure and retained material
 
