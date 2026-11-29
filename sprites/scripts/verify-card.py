@@ -13,6 +13,7 @@ from png import read
 
 ROOT = Path(__file__).resolve().parents[2]
 TOLERANCE = 2
+UV_CONVENTION = "RealityKit mesh top V=1; PNG atlas top-left; uvCorners are raw mesh plus material transform"
 
 
 class Failure(ValueError):
@@ -165,12 +166,15 @@ def compare_masks(expected, actual):
 
 
 def verify_uv_corners(sprite, frame, page, reflected=False):
+    require(sprite.get("uvConvention") == UV_CONVENTION, "actual_uv_convention")
     corners = sprite["uvCorners"]
     require(len(corners) == 4 and all(len(p) == 2 for p in corners), "actual_uv_corner_shape")
     left, top = frame["rect"][0] / page["size"][0], frame["rect"][1] / page["size"][1]
     width, height = frame["rect"][2] / page["size"][0], frame["rect"][3] / page["size"][1]
     expected = [[left, top], [left + width, top], [left, top + height], [left + width, top + height]]
-    if reflected:
+    # Actual raster probes established top V=1 for this RealityKit mesh. These values are
+    # public mesh/material coordinates, not a claim to read the GPU's sampling coordinates.
+    if not reflected:
         expected = [expected[2], expected[3], expected[0], expected[1]]
     require(all(math.dist(actual, wanted) < 0.00001 for actual, wanted in zip(corners, expected)),
             "actual_reflected_uv" if reflected else "actual_uv_corners")
@@ -179,7 +183,7 @@ def verify_uv_corners(sprite, frame, page, reflected=False):
     determinant = dx[0] * dy[1] - dx[1] * dy[0]
     require(math.isfinite(determinant) and abs(determinant - sprite["uvDeterminant"]) < 0.000001,
             "actual_uv_determinant")
-    require(determinant < 0 if reflected else determinant > 0, "actual_uv_handedness")
+    require(determinant > 0 if reflected else determinant < 0, "actual_uv_handedness")
 
 
 def verify_fixture(atlas_path, captures, helper, output):

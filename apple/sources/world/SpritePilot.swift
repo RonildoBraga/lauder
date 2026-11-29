@@ -39,6 +39,8 @@
     let uvScale: [Float]
     let uvCorners: [[Float]]
     let uvDeterminant: Float
+    let uvConvention =
+      "RealityKit mesh top V=1; PNG atlas top-left; uvCorners are raw mesh plus material transform"
     let whiteSilhouette: Bool
     let textureSwizzle: [UInt]
     let ground: [Float]
@@ -117,14 +119,15 @@
           [-0.5, -0.5, 0], [0.5, -0.5, 0], [-0.5, 0.5, 0], [0.5, 0.5, 0],
         ])
         descriptor.normals = .init(Array(repeating: [0, 0, 1], count: 4))
-        // The explicit quad fixes its UV convention; raster probes independently verify it.
-        descriptor.textureCoordinates = .init([[0, 1], [1, 1], [0, 0], [1, 0]])
+        // Actual raster calibration establishes top V=1 for this RealityKit mesh path.
+        // PNG rectangles remain top-left; public UV diagnostics retain their raw values.
+        descriptor.textureCoordinates = .init([[0, 0], [1, 0], [0, 1], [1, 1]])
         descriptor.primitives = .triangles([0, 1, 2, 2, 1, 3])
         mesh = try MeshResource.generate(from: [descriptor])
         // Deliberate calibration fault only. Keep reflection in public mesh UVs because
         // a material transform getter may decompose away a negative scale.
         descriptor.name = "sprite-pilot.reflected-uv-fault"
-        descriptor.textureCoordinates = .init([[0, 0], [1, 0], [0, 1], [1, 1]])
+        descriptor.textureCoordinates = .init([[0, 1], [1, 1], [0, 0], [1, 0]])
         reflectedMesh = try MeshResource.generate(from: [descriptor])
       }
 
@@ -235,8 +238,9 @@
           Float(r[0]) / Float(page.size[0]), Float(r[1]) / Float(page.size[1]))
         material.textureCoordinateTransform = .init(offset: offset, scale: scale)
         let mesh = fault == .flipped ? resources.reflectedMesh : resources.mesh
-        if card.model?.mesh !== mesh { card.model?.mesh = mesh }
-        card.model?.materials = [material]
+        // Replace the component when its selected binding changes. Mutating only the
+        // materials field left the previous white GPU binding visible in actual captures.
+        card.model = ModelComponent(mesh: mesh, materials: [material])
         let b = actual.alphaBounds
         let top = fault == .flipped ? r[3] - b[3] : b[1]
         let bottom = fault == .flipped ? r[3] - b[1] : b[3]

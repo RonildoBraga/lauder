@@ -129,11 +129,11 @@
       #expect(pilot.presentation?.boundFrame == "idle.d2.s0")
       pilot.fault = .flipped
       stage.presentSpriteFixture(fighter, frame: frame)
-      #expect(pilot.presentation!.uvDeterminant < 0)
-      #expect(pilot.presentation!.uvCorners[0][1] > pilot.presentation!.uvCorners[2][1])
+      #expect(pilot.presentation!.uvDeterminant > 0)
+      #expect(pilot.presentation!.uvCorners[0][1] < pilot.presentation!.uvCorners[2][1])
       pilot.fault = .stale
       stage.presentSpriteFixture(fighter, frame: frame)
-      #expect(pilot.presentation!.uvDeterminant > 0)
+      #expect(pilot.presentation!.uvDeterminant < 0)
       #expect(pilot.card.model!.mesh === pilot.resources.mesh)
       #expect(pilot.presentation?.boundFrame == "idle.d2.s0")
       pilot.fault = .missing
