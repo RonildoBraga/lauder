@@ -14,6 +14,7 @@ final class GameWorld {
   var simulation: DuelSimulation { run.simulation }
   private(set) var observation = "Explore the courtyard. Find a way through the house."
   private(set) var retries = 0
+  private(set) var hasReceivedInput = false
 
   @ObservationIgnored private let camera = WorldCamera()
   @ObservationIgnored private let stage = DuelStage()
@@ -185,6 +186,12 @@ final class GameWorld {
       pendingDodge = pendingDodge || input.dodgePressed
     }
     let direction = Movement.direction(for: input.movement, cameraOffset: WorldCamera.offset)
+    if !hasReceivedInput,
+      simd_length_squared(direction) > 0.0001 || input.attackPressed || input.dodgePressed
+        || input.focusPressed || input.guardHeld || input.sprintHeld
+    {
+      hasReceivedInput = true
+    }
     accumulated += min(deltaTime, 1 / 15)
     while accumulated >= DuelSimulation.fixedStep && run.outcome == .fighting {
       accumulated -= DuelSimulation.fixedStep

@@ -72,8 +72,8 @@ struct GameView: View {
 
   private var topBar: some View {
     HStack(alignment: .top, spacing: 12) {
-      VStack(alignment: .leading, spacing: 6) {
-        HStack(spacing: 14) {
+      VStack(alignment: .leading, spacing: 4) {
+        HStack(spacing: 10) {
           meter(
             "Health", value: world.simulation.hero.health,
             maximum: DuelSimulation.heroMaxHealth, tint: HUDStyle.threat)
@@ -85,56 +85,75 @@ struct GameView: View {
           meter(
             "Enemy", value: enemy.health,
             maximum: DuelSimulation.enemyMaxHealth, tint: HUDStyle.ink)
-          Text(enemyIntent).font(.caption2.weight(.semibold))
+          Text(enemyIntent).font(.caption2.weight(.semibold)).lineLimit(1)
         }
-        Text(world.run.objective).font(.caption2.weight(.semibold))
+        Text(world.run.objective)
+          .font(.caption2.weight(.semibold))
+          .lineLimit(1)
+          .truncationMode(.tail)
       }
-      .padding(10)
+      .frame(width: 238, alignment: .leading)
+      .padding(8)
       .frostedPanel()
       .allowsHitTesting(false)
       Spacer(minLength: 0)
-      VStack(alignment: .trailing, spacing: 6) {
-        Text(world.controls.sourceName).font(.caption2)
-        if world.controls.hasController {
-          Button {
+      if !world.hasReceivedInput || world.controls.hasController {
+        VStack(alignment: .trailing, spacing: 6) {
+          if !world.hasReceivedInput {
+            Text(world.controls.sourceName).font(.caption2)
             if world.controls.touchControlsEnabled {
-              world.controls.useController()
+              Text("Move with the stick · tap Run to sprint")
+                .font(.caption2)
             } else {
-              world.controls.useTouchControls()
+              Text(
+                "\(world.controls.sprintButtonName) Run · \(world.controls.focusButtonName) Focus\n"
+                  + "\(world.controls.pauseButtonName) Pause for controls"
+              )
+              .font(.caption2)
+              .multilineTextAlignment(.trailing)
             }
-          } label: {
-            Text(world.controls.touchControlsEnabled ? "Use controller" : "Use touch controls")
-              .font(.caption2.weight(.medium))
-              .padding(.horizontal, 12)
-              .frame(minHeight: 44)
-              .frostedPanel()
+            Text(
+              "Keyboard: WASD · Shift Run\nF Attack · Q Guard · Space Dodge\nTab Focus · Escape Pause"
+            )
+            .font(.caption2)
+            .multilineTextAlignment(.trailing)
           }
-          .buttonStyle(.plain)
+          if world.controls.hasController {
+            Button {
+              if world.controls.touchControlsEnabled {
+                world.controls.useController()
+              } else {
+                world.controls.useTouchControls()
+              }
+            } label: {
+              Text(world.controls.touchControlsEnabled ? "Use controller" : "Use touch controls")
+                .font(.caption2.weight(.medium))
+                .padding(.horizontal, 12)
+                .frame(minHeight: 44)
+                .frostedPanel()
+            }
+            .buttonStyle(.plain)
+          }
         }
-        if !world.controls.touchControlsEnabled {
-          Text("\(world.controls.pauseButtonName) · Pause")
-            .font(.caption2)
-          Text("\(world.controls.sprintButtonName) · Run")
-            .font(.caption2)
-          Text(world.run.isFocused ? "Enemy focused" : "\(world.controls.focusButtonName) · Focus")
-            .font(.caption2)
-        }
+        .padding(8)
+        .frostedPanel()
+        // Source selection remains available even after dismissing the introductory legend.
+        .padding(.trailing, world.controls.touchControlsEnabled ? 110 : 0)
       }
-      .padding(8)
-      .frostedPanel()
-      // The native touch Pause/Restart targets own the far-right column.
-      .padding(.trailing, world.controls.touchControlsEnabled ? 110 : 0)
     }
   }
 
   private func meter(_ name: String, value: Float, maximum: Float, tint: Color) -> some View {
-    VStack(alignment: .leading, spacing: 3) {
-      Text("\(name) \(Int(max(0, value).rounded(.up)))")
-        .font(.caption2.monospacedDigit())
+    HStack(spacing: 4) {
+      Text(name).fixedSize()
       ProgressView(value: Double(min(1, max(0, value / maximum))))
         .tint(tint)
+        .frame(minWidth: 24)
+      Text("\(Int(max(0, value).rounded(.up)))")
+        .monospacedDigit()
+        .frame(minWidth: 20, alignment: .trailing)
     }
-    .frame(width: 108)
+    .font(.caption2)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(name)
     .accessibilityValue("\(Int(max(0, value))) of \(Int(maximum))")
@@ -170,6 +189,9 @@ struct GameView: View {
         Label("Confirm · Up/Down chooses", systemImage: world.controls.actionSymbol ?? "a.circle")
           .font(.caption)
       }
+      Text(world.run.objective)
+        .font(.caption.weight(.semibold))
+        .multilineTextAlignment(.center)
       Text("Release Guard to turn freely and regain stamina.")
         .font(.caption2)
       Text(
@@ -199,8 +221,11 @@ struct GameView: View {
           : "Return to the checkpoint. An opened shortcut stays open."
       )
       .font(.caption)
-      Button(world.run.outcome == .won ? "Run again" : "Return to checkpoint") {
+      Button {
         if world.run.outcome == .won { world.restart() } else { world.retry() }
+      } label: {
+        Text(world.run.outcome == .won ? "Run again" : "Return to checkpoint")
+          .foregroundStyle(HUDStyle.prominentText)
       }
       .font(.headline)
       .buttonStyle(.borderedProminent)

@@ -7,6 +7,8 @@ import simd
 final class EnvironmentPresentation {
   let root = Entity()
   private let roof = Entity()
+  private let cellarContext = Entity()
+  private var contextStrips: [(entity: Entity, minimum: SIMD3<Float>, maximum: SIMD3<Float>)] = []
   private var floorGroups: [DungeonLayout.Level: Entity] = [:]
   private var wallGroups: [DungeonLayout.Level: Entity] = [:]
   private var stairGroups: [Int: Entity] = [:]
@@ -94,6 +96,7 @@ final class EnvironmentPresentation {
     }
     addRoof(over: DungeonLayout.buildingBounds)
     buildStairs()
+    buildCellarContext()
     // Flat painted areas communicate the house's living/work rooms without noncolliding furniture.
     let roomMarks: [(SIMD2<Float>, SIMD2<Float>, UIColor)] = [
       ([-2, -1.5], [4, 3], UIColor(red: 0.39, green: 0.32, blue: 0.23, alpha: 1)),
@@ -121,6 +124,12 @@ final class EnvironmentPresentation {
         [enemy.position.x, run.enemyElevation + 0.95, enemy.position.y],
         [enemy.position.x, run.enemyElevation + 1.7, enemy.position.y],
       ]
+    }
+    apply(cellarContext, hidden: visibility.level != .cellar, deltaTime: deltaTime)
+    for strip in contextStrips {
+      let blocked = EnvironmentVisibility.obstructs(
+        minimum: strip.minimum, maximum: strip.maximum, points: protected, projection: projection)
+      apply(strip.entity, hidden: blocked, deltaTime: deltaTime, delayRestore: true)
     }
     let roofObstructs = roofBounds.contains {
       EnvironmentVisibility.obstructs(
@@ -196,6 +205,33 @@ final class EnvironmentPresentation {
           [piece.minimum.x, elevation - 0.1, piece.minimum.y],
           [piece.maximum.x, elevation + 0.1, piece.maximum.y]
         ))
+    }
+  }
+
+  /// A faint, opaque floor-plan contour keeps the cellar attached to the house above it.
+  /// These narrow visual strips preserve door gaps and room divisions without restoring a slab.
+  private func buildCellarContext() {
+    cellarContext.name = "environment.cellar-context"
+    root.addChild(cellarContext)
+    let building = DungeonLayout.buildingBounds
+    let shell = PartyMotion.Box(
+      minimum: building.minimum - SIMD2(repeating: 0.35),
+      maximum: building.maximum + SIMD2(repeating: 0.35))
+    var material = UnlitMaterial()
+    material.color = .init(tint: UIColor(red: 0.18, green: 0.23, blue: 0.22, alpha: 1))
+    for (index, wall) in DungeonLayout.level(.ground).walls.enumerated() {
+      guard let bounds = intersection(wall.bounds, shell) else { continue }
+      let centre = (bounds.minimum + bounds.maximum) / 2
+      let footprint = bounds.maximum - bounds.minimum
+      let size = SIMD3<Float>(
+        footprint.x > footprint.y ? footprint.x : 0.065, 0.025,
+        footprint.y >= footprint.x ? footprint.y : 0.065)
+      let position = SIMD3<Float>(centre.x, 0.015, centre.y)
+      let line = ModelEntity(mesh: .generateBox(size: size), materials: [material])
+      line.position = position
+      line.name = "environment.cellar-context.wall.\(index)"
+      cellarContext.addChild(line)
+      contextStrips.append((line, position - size / 2, position + size / 2))
     }
   }
 

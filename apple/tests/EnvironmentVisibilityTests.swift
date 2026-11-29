@@ -40,6 +40,8 @@ struct EnvironmentVisibilityTests {
     @Test func actualCellarCutawayHidesTheUpstairsRampAndRestoresItOnRestart() throws {
       let world = GameWorld()
       let runner = try #require(PlaytestRunner(scenario: "outdoor-journey"))
+      let context = try #require(world.root.findEntity(named: "environment.cellar-context"))
+      #expect(!context.isEnabledInHierarchy)
       for _ in 0..<(60 * 150) {
         let input = runner.input(world: world)
         world.update(raw: input, deltaTime: 1 / 60)
@@ -48,7 +50,7 @@ struct EnvironmentVisibilityTests {
         if runner.isFinished { break }
       }
       try #require(world.run.currentLevel == .cellar && !world.run.isOnStairs)
-      for _ in 0..<20 { world.update(raw: .init(), deltaTime: 1 / 60) }
+      for _ in 0..<60 { world.update(raw: .init(), deltaTime: 1 / 60) }
       let upstairs = try #require(world.root.findEntity(named: "environment.stair-group.0"))
       let cellar = try #require(world.root.findEntity(named: "environment.stair-group.1"))
       let upstairsRamp = try #require(upstairs.findEntity(named: "environment.stairs.0"))
@@ -58,8 +60,26 @@ struct EnvironmentVisibilityTests {
       #expect(cellar.isEnabledInHierarchy)
       let hero = try #require(world.root.findEntity(named: "duel.hero"))
       #expect(hero.isEnabledInHierarchy && abs(hero.position.y + 3) < 0.0001)
+      #expect(context.isEnabledInHierarchy)
+      #expect(context.components[OpacityComponent.self] == nil, "the settled contour is opaque")
+      let visibleLines = context.children.filter(\.isEnabledInHierarchy)
+      #expect(!visibleLines.isEmpty, "the cellar retains its position relative to the house")
+      let projection = world.projection(aspect: 2)
+      let protected = [Float(0.15), 0.95, 1.7].map { hero.position + SIMD3<Float>(0, $0, 0) }
+      for line in context.children {
+        #expect(line.components[CollisionComponent.self] == nil)
+        let bounds = line.visualBounds(relativeTo: world.root)
+        #expect(bounds.min.y >= 0 && bounds.max.y < 0.04)
+        if line.isEnabledInHierarchy {
+          #expect(line.components[OpacityComponent.self] == nil)
+          #expect(
+            !EnvironmentVisibility.obstructs(
+              minimum: bounds.min, maximum: bounds.max, points: protected, projection: projection))
+        }
+      }
       world.restart()
       #expect(upstairs.isEnabledInHierarchy && cellar.isEnabledInHierarchy)
+      #expect(!context.isEnabledInHierarchy)
       #expect(world.run.currentLevel == .ground && world.run.heroElevation == 0)
     }
   #endif

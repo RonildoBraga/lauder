@@ -14,6 +14,9 @@ enum HUDStyle {
   /// The palette's snow, behind the scene.
   static let snow = Color(red: 236 / 255, green: 233 / 255, blue: 226 / 255)
 
+  /// Explicit light text on ink-filled actions; never inherit a surrounding panel's ink.
+  static let prominentText = snow
+
   static let stamina = Color(red: 0.58, green: 0.4, blue: 0.08)
 
   /// The ink for the touch controls, which UIKit draws.
