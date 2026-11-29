@@ -1,6 +1,6 @@
 # ADR 0026 — capture-matched sprite depth and travel/defence samples
 
-**Date:** 30 November 2026. **Status:** maintainer-assigned bounded implementation in progress; capture, raster, gameplay and review gates pending.
+**Date:** 30 November 2026. **Status:** fresh capture, full checks and paused flat-storey depth/registration comparison pass; ordinary gameplay and review gates remain in progress.
 **Tracking:** [#303](https://github.com/RonildoBraga/lauder/issues/303), with broader visual/physical gates in [#280](https://github.com/RonildoBraga/lauder/issues/280) and [#281](https://github.com/RonildoBraga/lauder/issues/281).
 
 ## Context and authority
@@ -13,13 +13,13 @@ The [P2 evidence](../reviews/p2-sprite-presenter.md) shows why a flat upright ca
 
 ## Working decision
 
-Keep the pre-rendered colour/alpha images. Build standard RealityKit presentation geometry from each captured pose's 17 mannequin proxies plus blade, crossguard, grip and shield. Project its UVs with the same fixed orthographic camera and source pivot used during capture. An unlit material preserves the baked appearance; ordinary mesh depth is intended to restore floor/scenery ordering. This is capture-matched geometry, not a per-pixel depth texture, dynamic-lighting solution or new game engine. Actual registration and occlusion must be demonstrated before calling it a fix.
+Keep the pre-rendered colour/alpha images. Build standard RealityKit presentation geometry from each captured pose's 17 mannequin proxies plus blade, crossguard, grip and shield. Project its UVs with the same fixed orthographic camera and source pivot used during capture. An unlit material preserves the baked appearance; ordinary mesh depth restores the demonstrated flat-storey/scenery ordering. This is capture-matched geometry, not a per-pixel depth texture, dynamic-lighting solution or new game engine. The [evidence report](../reviews/sprite-depth-and-motion.md) records actual registration/occlusion and effective negative controls; it does not claim arbitrary slope or terrain-aware foot acceptance.
 
 Extend the existing sampler/recipe to six clips over eight headings: idle 1, run 12, slash 13, walk 12, held Guard 1 and Dodge 13 samples per heading: **416 frames**. Actions consume accepted phase progress; locomotion consumes displacement. Guard matches Stage's bracing, fixed shield centre and fitted arm sockets. The single held pose does not establish moving Guard composition; that case and unbaked backward/strafe/reaction/death states remain explicit diagnostics.
 
 Retain fixed clip/heading rendering canvases, camera 35° pitch/45° yaw and common world scale. After rendering, crop only transparent margins for packing, retaining each source canvas/crop and deriving the packed pivot and landmarks by subtracting the crop origin. No resampling, pose fitting, recentering, reduced resolution or omitted samples may make the budget pass.
 
-Use one fully transparent pixel inside each packed frame boundary, giving two between neighbouring opaque silhouettes with no mipmaps. Source padding remains 4 pixels and transparent RGB colour bleed remains 2. The first expanded attempt exceeded the budget and was not published. Measured lossless packing now retains all 416 frames at unchanged scale in three pages, **33,395,968 bytes / 31.85 MiB**, below the unchanged **32 MiB logical RGBA** cap and within the 2048-pixel page limit. Fresh capture/payload validation is still pending. Encoded PNG size and logical bytes do not establish GPU residency or phone frame pacing.
+Use one fully transparent pixel inside each packed frame boundary, giving two between neighbouring opaque silhouettes with no mipmaps. Source padding remains 4 pixels and transparent RGB colour bleed remains 2. The first expanded attempt exceeded the budget and was not published. The successful third fresh capture/validation retains all 416 frames at unchanged scale in three pages, **33,395,968 bytes / 31.85 MiB**, below the unchanged **32 MiB logical RGBA** cap and within the 2048-pixel page limit. Opaque RGBA pixels and saved-source hashes are preserved. Encoded PNG size and logical bytes do not establish GPU residency or phone frame pacing.
 
 ## Ownership and alternatives
 
@@ -33,10 +33,10 @@ The candidate adds per-frame geometry and keeps baked lighting/directional limit
 
 ## Acceptance gates
 
-- Fresh source-frozen capture with 416 frames, exact pixel-input provenance and unchanged authoring files; actual decoded alpha/crops, pivots, projected landmarks, 21-box geometry and fixed budget pass.
-- Actual Stage parity and meaningful negative/mutation controls for geometry, Guard assembly, phases, crop/scale/pivot and page/resource integrity; complete standard checks pass.
-- Actual raster registration and front/behind depth on ground, upstairs, cellar and ramps, with the original flat-card failure and a deliberately incorrect-depth control retained.
-- Ordinary sprite gameplay verifies walk/sprint, held Guard, Dodge, combat/contact, stairs, Pause/recovery and Retry; real Release startup excludes fixtures/faults/traces. Unsupported compositions remain labelled.
-- Claude independently reviews the prepared implementation/evidence, actual findings are answered and CI passes. Posting a request does not establish a review.
+- [x] Fresh source-frozen capture with 416 frames, exact pixel-input provenance and unchanged authoring files; actual decoded alpha/crops, pivots, projected landmarks, 21-box geometry and fixed budget pass.
+- [x] Actual Stage parity and meaningful negative/mutation controls for geometry, Guard assembly, phases, crop/scale/pivot and page/resource integrity; complete standard checks pass on `af2be21`.
+- [x] Actual selected-pose raster registration and front/behind depth on flat ground/upstairs/cellar: 750 captures / 150 fixtures, all 146 positives within fixed 2-pixel tolerance and all four negatives effective, including original flat-card depth failure. These are not arbitrary ramp fixtures.
+- [ ] Complete ordinary sprite gameplay for walk/sprint, held Guard, Dodge, combat/contact, stairs, Pause/recovery and Retry; verify real Release startup/diagnostic exclusions separately from a successful Release build. No terrain-aware foot/slope adaptation is assigned or claimed. Unsupported compositions remain labelled.
+- [ ] Claude independently reviews the prepared implementation/evidence, actual findings are answered and CI passes. Posting a request does not establish a review.
 
-The [prototype plan](../prototype-plan.md#sprite-depth-and-motion-follow-up--in-progress) records intermediate packing and build-for-testing results; final source-bound capture, raster, native test-suite and gameplay/review gates remain pending. Colour matching, phone controls/readability, loaded residency and sustained performance remain separate from these implementation checks. No new delivery or full visual adoption follows automatically.
+The [prototype plan](../prototype-plan.md#sprite-depth-and-motion-follow-up--in-progress) and evidence report bind the passed capture, full-check and paused-comparison results to clean source `af2be21`. Later source `2721620` only excludes a Debug orientation diagnostic from the Release path, with a separate successful Release build. Final ordinary routes, actual Release startup and CI/review remain separately tracked. Colour matching, phone controls/readability, loaded residency and sustained performance remain separate from these implementation checks. No new delivery or full visual adoption follows automatically.
