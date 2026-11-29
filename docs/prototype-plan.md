@@ -2,7 +2,7 @@
 
 **Updated:** 29 November 2026. **Tracking:** [committed thrust #270](https://github.com/RonildoBraga/lauder/issues/270); [outdoor #263](https://github.com/RonildoBraga/lauder/issues/263); previous dungeon [#243](https://github.com/RonildoBraga/lauder/issues/243).
 
-## Cellar supplies mission — in progress
+## Cellar supplies mission — verified locally, review requested
 
 The maintainer accepted the recommendation to deliver the reviewed lunge and then make exploration purposeful with “Proceed with your recommendations” (project chat, 29 November 2026; no public permalink). [Issue #272](https://github.com/RonildoBraga/lauder/issues/272) tracks the separate mission branch. This authorises the bounded implementation and Simulator verification, not merging the stack or releasing the mission.
 
@@ -10,7 +10,11 @@ Use the existing house, two local ground-floor sentries, stairs, cutaways and co
 
 Death Retry preserves only the opened shortcut and resets the package, healing, encounters and per-life visits. Restart also closes the shortcut. Separate simple package, medical, door-control and exit markers read the same rules; they own neither collision nor progress. No inventory grid, progression, extra action, AI framework, environment asset or dependency is added. [Gameplay walkthrough](gameplay-script.md) records the choices.
 
-Verification is in progress: native pickup/reset/exit and renderer checks; a direct journey without upstairs; an optional-upstairs/real-death/Retry route that recovers supplies without killing the reset sentries; and the retained defence, Focus, Sprint, lunge and recovery routes. No pass or physical performance claim is made before those run. Claude’s review will be requested on the prepared diff; a posted request is not a completed review.
+[PR #274](https://github.com/RonildoBraga/lauder/pull/274), application/test/tooling source **04cd61e6d21a89f275f91f5e02910bea2fd62292**, passes the full standard check, including the six new mission rules tests, marker/medical/reset renderer tests and all seven native real-input routes. The focused portable suite passes 27 tests across three suites. Independent diff review found no blocker.
+
+All seven fresh rendered routes pass: direct journey **8/8, 88.2 s, 5,186 frames** (health 100, 14 hits/12 blocks, two clears, package/heal/shortcut, only ground/cellar, cues 14/14); shortcut **8/8, 76.8 s, 4,523 frames** (real death/Retry, retained door, then zero kills, package at health 100 and unused medicine, aggregate all floors, cues 10/10); defence 3/3, 10.0 s; recovery 4/4, 2.7 s; Focus 5/5, 26.4 s; Sprint 5/5, 6.8 s; lunge 4/4, 10.5 s. Every observed wind-up in every route had a cue. The two mission routes differ deliberately and are not speed/difficulty comparisons. [Inspected video/screenshots and detailed results](reviews/cellar-mission/README.md) show actual control/pickup/outcome states; private source-bound recordings/traces/checks remain preserved.
+
+Native fixtures also prove later injury can use medicine left by the full-health pickup, no pickup through floors, once-only events, empty-handed exit rejection, closed rear-door collision, local guard-order independence and stair safety. Death Retry resets per-life progress and enemies; Restart closes the door too. Source-bound CI is running. Claude’s review is requested on #272/#274; a request is not completed review. Physical controls/performance and enjoyment remain unverified. Main and the stack stay unmerged; build 51 still contains the previous house objectives, not this mission.
 
 ## Committed thrust prototype — in progress
 
@@ -27,6 +31,18 @@ The cached wind-up envelope includes the maximum lunge travel and blade reach, r
 All six fresh rendered routes pass: lunge 4/4 (10.3 s, 596 frames; cues 2/2), defence 3/3 (10.0 s; cues 2/2), journey 9/9 (107.2 s, 6,314 frames; cues 14/14), recovery 4/4 (2.6 s), Focus 5/5 (24.2 s; cues 6/6), Sprint 5/5 (6.8 s). The new route actually blocks, sidesteps a moving thrust and requests a counter, ending at health 100/enemy 144 without Retry. The journey retains both guards, every floor, real healing and the shortcut. [Inspected video frames and detailed results](reviews/committed-thrust/README.md) preserve the visible preparation/travel/counter. Raw evidence remains private. Documentation after this source changes no app, tests, tooling or resources.
 
 [Claude’s actual review](https://github.com/RonildoBraga/lauder/pull/271#issuecomment-7249591290) finds no blocker: attack-specific responses win while backing off from every attack loses. [Check260](https://github.com/RonildoBraga/lauder/actions/runs/46211165316) passes on c8da111. The maintainer subsequently approved internal TestFlight delivery and the separate mission prototype in #272. Guard regeneration and stronger hit reactions are non-blocking follow-up proposals; they are not silently added to this release. Main remains unmerged. Simulator correctness does not establish phone comfort/performance or enjoyment.
+
+### Internal TestFlight build 51 — available
+
+The maintainer approved delivery of the reviewed lunge while assigning the separate mission in #272 (project chat, 29 November 2026; no public permalink). [PR #273](https://github.com/RonildoBraga/lauder/pull/273) freezes source **ad30e764f788ce2ea728b0692619243ac15c224a** on clean `codex/lunge-testflight`. Its differences from c8da111 are build **50 → 51** and four documentation clarifications of Claude’s actual review and human-reaction limits; application, tests, resources and tooling are unchanged. Version remains **0.1.0**. Main and the stack remain unmerged.
+
+Fresh discovery checked Lauder’s own bundle ID and accepted/processing uploads before choosing the unused number. API-authenticated signing/archive reran the complete standard check and bound its receipt to the frozen source. [Check261](https://github.com/RonildoBraga/lauder/actions/runs/46217306668) passes on that exact source. Claude’s lunge review, hosted review and independent release-source review have no blocker. The six passing lunge recordings remain bound to unchanged e6055db application/test/tooling source; their exact results are above.
+
+Independent pre/post-upload audits pass **191/361 assertions**, checking clean source and check receipts, strict signature/profile authority and expiry, matching executable/dSYM UUIDs, full archive fingerprint, fixed internal-only distribution, the three intended WAVs and 17-bone/13-clip mannequin/provenance. No legacy models/authoring assets or DEBUG runner/camera overrides enter Release. The signed archive fingerprint is unchanged after upload.
+
+The single upload finished **COMPLETE** with **zero upload errors**. Apple readback at **02:59:03 UTC on 29 November 2026** confirms **VALID**, unexpired, **INTERNAL_ONLY**, **IN_BETA_TESTING**, and available to the original intended internal testers. Actual app/version/build and group/build/tester relationships match; group and tester sets are unchanged. Exact **en-AU** notes and their actual related build are verified at **02:59:10 UTC**. The independent final audit passed at **02:59:14 UTC**. No tester invitation, public App Store review, pricing/availability change, app uninstall or merge occurred. Private archives, symbols, checks, API receipts and audit reports remain preserved.
+
+This release contains the committed lunge and the previous exploration checklist, **not the new mission in #272/#274**. Use sidestep, directional Guard or timed Dodge against the thrust; release Guard to recover stamina. The zero-delay retreat fixture is not a human guarantee. Guard regeneration and mechanical hit interruptions remain separate non-blocking proposals. Physical installation/controls, sustained iPhone performance and enjoyment remain unverified until human feedback.
 
 ## Outdoor and layered-house prototype — delivered preview
 

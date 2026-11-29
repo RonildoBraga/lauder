@@ -1,6 +1,6 @@
 # Outdoor house prototype — gameplay walkthrough
 
-**Status:** the assigned [cellar mission #272](https://github.com/RonildoBraga/lauder/issues/272) is in development, separate from the committed-thrust TestFlight delivery. This walkthrough describes that mission branch. The [prototype plan](prototype-plan.md) owns actual validation and delivery results.
+**Status:** the assigned [cellar mission #272](https://github.com/RonildoBraga/lauder/issues/272) is implemented and verified locally for review, separate from the committed-thrust TestFlight build 51. This walkthrough describes that mission branch. The [prototype plan](prototype-plan.md) owns actual validation and delivery results.
 
 ## Arrive in the courtyard
 
