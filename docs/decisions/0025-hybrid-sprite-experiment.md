@@ -1,8 +1,16 @@
 # ADR 0025 — proposed hybrid sprite experiment over the existing 3D game
 
-**Date:** 29 November 2026. **Status:** P0 pose-only preview delivered; bounded P1 resumed; production sprite architecture remains proposed.
+**Date:** 29 November 2026. **Updated:** 30 November 2026. **Status:** bounded sprite phone preview delivered as TestFlight 0.1.0 (55); full visual/performance adoption remains unaccepted.
 **Tracking:** [review #277](https://github.com/RonildoBraga/lauder/issues/277).
 **Decision owner:** maintainer, after independent review and experiment evidence.
+
+## Current assignment — bounded phone preview
+
+On 30 November 2026 the maintainer instructed **“lets keep the sprite approach and deploy to my phone”** (project chat; no public permalink). This chooses sprites and assigns Release/TestFlight delivery of the existing bounded hero/equipment candidate in [PR #301](https://github.com/RonildoBraga/lauder/pull/301). The [delivery record](../reviews/sprite-phone-preview.md) binds version 0.1.0 (55) to frozen source 2fb6d1afe691021b09d3f343a647089f447d8fc4. Source checks, exact-source CI, reviewed Debug routes and archive integrity pass. Successful Apple processing, valid/unexpired internal beta state, exact en-AU testing-note readback and unchanged existing-tester access are verified; the final integrity audit passes 502 assertions.
+
+This is an unmerged review-branch preview; main and build 54 remain the 3D comparison. Only the hero plus baked sword/shield become sprites. Enemies/environment/warnings, input, collision, stairs and combat timing stay 3D/rule-owned. Three clips cover idle/run/slash; other poses remain labelled approximations, with Dodge selecting diagnostic idle rather than slash. Startup failure blocks play without a silent fallback. Debug retains the 3D control and calibration; fixture/fault/trace code stays outside Release.
+
+The original floor/weapon-depth gate still failed and colour matching remains unaccepted. Phone delivery is a preview of those disclosed limitations, not approval for depth offsets, shaders, new art or a generic rendering framework. Actual Release startup is observed, but interactive Release Guard/combat and physical controls/performance remain unverified. [#280](https://github.com/RonildoBraga/lauder/issues/280) and [#281](https://github.com/RonildoBraga/lauder/issues/281) retain the remaining gates. The historical sections below preserve their original scope and failed results; this instruction supersedes their earlier direction/phone pause.
 
 ## Context
 
