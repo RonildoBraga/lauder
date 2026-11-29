@@ -1,6 +1,6 @@
 # Outdoor house prototype — gameplay walkthrough
 
-**Status:** the house/cellar mission is integrated on main. The maintainer's [free-traversal decision #293](https://github.com/RonildoBraga/lauder/issues/293) replaces combat-blocked stairs and isolated fights with continuous pursuit and two independently active guards. This follow-up is being validated before TestFlight; [the prototype plan](prototype-plan.md) owns current source and delivery proof.
+**Status:** current single-hero house/cellar route. The maintainer's [free-traversal decision #293](https://github.com/RonildoBraga/lauder/issues/293) keeps paths open during combat, with continuous pursuit and two independently active guards. The [prototype plan](prototype-plan.md) owns current source, rendering and delivery proof; this walkthrough describes gameplay rather than a release checkpoint.
 
 ## Arrive in the courtyard
 

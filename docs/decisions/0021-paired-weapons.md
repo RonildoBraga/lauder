@@ -1,5 +1,7 @@
 # ADR 0021 — Paired weapons
 
+> Historical squad weapon implementation. The [single-hero reset](0022-single-hero-graybox-duel.md) retires paired party weapons; its current sword/shield presentation does not restore this switching system.
+
 **Status:** Accepted, with starting values to tune in play; implemented in the [paired weapons](../bridge-prototype-plan.md#paired-weapons) pass, [PR #158](https://github.com/RonildoBraga/lauder/pull/158). Played on the phone in TestFlight build 32, where the maintainer said the weapons and controls feel right ([playtest](../bridge-prototype-plan.md#build-32-playtest)).
 
 **Date:** 26 November 2026

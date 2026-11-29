@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draw Lauder's placeholder app icon: the trio in a wedge, in their in-game colours.
+"""Draw Lauder's placeholder app icon: the retained three-shape motif.
 
 Simple shapes only, standing in until icon art is assigned. Writes an opaque 1024 x 1024 PNG,
 as App Store Connect requires, using only the standard library. Run from the repository root:
@@ -20,14 +20,14 @@ SIZE = 1024
 TOLERANCE = 2
 OUTPUT = Path("apple/sources/app/Assets.xcassets/AppIcon.appiconset/AppIcon.png")
 
-# The party's colours are SceneStyle's; the night ground, the head and the warm light are the icon's.
+# Historical placeholder palette; it does not define the current hero or gameplay.
 BACKGROUND = (19, 33, 36)
 GROUND = (34, 54, 56)
 HEAD = (166, 173, 140)
 WARM = (255, 191, 102)
-MIKI = (64, 166, 150)
-LAURA = (230, 156, 74)
-TOM = (97, 130, 207)
+TEAL = (64, 166, 150)
+OCHRE = (230, 156, 74)
+BLUE = (97, 130, 207)
 
 
 def rounded_rectangle(cx, cy, width, height, radius):
@@ -57,7 +57,7 @@ def ring(cx, cy, rx, ry, thickness):
 
 
 def figure(cx, top, body_width, colour):
-    """A head above a rounded body, like the in-game stand-ins."""
+    """A head above a rounded body, for the placeholder motif."""
     return [
         (rounded_rectangle(cx, top + 205, body_width, 270, 34), colour),
         (ellipse(cx, top + 62, 62, 62), HEAD),
@@ -66,9 +66,9 @@ def figure(cx, top, body_width, colour):
 
 SHAPES = (
     [(ellipse(512, 640, 400, 200), GROUND), (ring(512, 728, 132, 44, 18), WARM)]
-    + figure(300, 268, 129, LAURA)
-    + figure(724, 268, 204, TOM)
-    + figure(512, 378, 158, MIKI)
+    + figure(300, 268, 129, OCHRE)
+    + figure(724, 268, 204, BLUE)
+    + figure(512, 378, 158, TEAL)
 )
 
 

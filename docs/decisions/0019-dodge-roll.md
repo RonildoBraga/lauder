@@ -1,5 +1,7 @@
 # ADR 0019 — Dodge roll
 
+> Historical bridge dodge implementation. The current single hero uses the action, stamina and protection rules in the [architecture](../architecture.md); this whole-pawn experiment is not its animation or timing contract.
+
 **Status:** Accepted, with starting values to tune in play; implemented with the party's [pawns](../visual-direction.md#characters-and-interface) in [PR #155](https://github.com/RonildoBraga/lauder/pull/155). Played on the phone in TestFlight build 32, where the maintainer said the weapons and controls feel right ([playtest](../bridge-prototype-plan.md#build-32-playtest)).
 
 **Date:** 25 November 2026

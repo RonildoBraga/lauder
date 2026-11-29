@@ -59,18 +59,6 @@ struct CameraProjection {
     return Ray(origin: eye, direction: forward + shift)
   }
 
-  /// The ground under a point on the screen; nil when the ray from the camera through it does
-  /// not come down to the ground.
-  func ground(atScreen point: SIMD2<Float>, elevation: Float = 0) -> SIMD2<Float>? {
-    guard elevation.isFinite, let ray = ray(atScreen: point), ray.direction.y < -0.0001,
-      ray.origin.y > elevation
-    else {
-      return nil
-    }
-    let hit = ray.origin + ray.direction * ((elevation - ray.origin.y) / ray.direction.y)
-    return SIMD2(hit.x, hit.z)
-  }
-
   /// How far along a viewport ray it enters a box; nil when it misses or starts inside.
   func entry(
     along ray: Ray, minimum: SIMD3<Float>, maximum: SIMD3<Float>
@@ -100,13 +88,7 @@ struct CameraProjection {
     return near > 0 && near.isFinite ? near : nil
   }
 
-  /// Where a point on the ground shows on the screen, from 0 to 1 across and down; nil when it
-  /// is behind the camera.
-  func screen(ofGround point: SIMD2<Float>, elevation: Float = 0) -> SIMD2<Float>? {
-    screen(ofWorld: [point.x, elevation, point.y])
-  }
-
-  /// A real three-dimensional impact in the same full viewport as the scene. Offscreen
+  /// Where a three-dimensional point appears in the scene's full viewport. Offscreen
   /// coordinates stay offscreen; callers decide whether to display them.
   func screen(ofWorld point: SIMD3<Float>) -> SIMD2<Float>? {
     guard isValid, point.indices.allSatisfy({ point[$0].isFinite })

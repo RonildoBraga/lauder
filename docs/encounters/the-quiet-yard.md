@@ -1,5 +1,7 @@
 # The Quiet Yard
 
+> Historical story/design proposal. The [preserved narrative](../story/story-bible.md) supplies its trio and setting; it is not part of the current single-hero house or an assignment to implement it.
+
 **Date:** 17 November 2026\
 **Status:** Proposed encounter for design review, not implemented or assigned for implementation. The character definitions it uses are agreed; the encounter itself remains a proposal, a future exercise beyond the opening.
 
