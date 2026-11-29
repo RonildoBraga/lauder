@@ -2,6 +2,16 @@
 
 **Updated:** 29 November 2026. **Tracking:** [cellar mission #272](https://github.com/RonildoBraga/lauder/issues/272); [committed thrust #270](https://github.com/RonildoBraga/lauder/issues/270); [outdoor #263](https://github.com/RonildoBraga/lauder/issues/263); previous dungeon [#243](https://github.com/RonildoBraga/lauder/issues/243).
 
+## Post-test follow-up
+
+After delivered build54 the maintainer reported “I tested and it worked, can you continue with what is next and resolve and close all the issues” (project chat, 29 November 2026; no public permalink). Record this as positive user testing, without inventing measured frame pacing or exhaustive input/lifecycle coverage.
+
+The completed outdoor, lunge, mission and P0 comparison trackers [#263](https://github.com/RonildoBraga/lauder/issues/263), [#270](https://github.com/RonildoBraga/lauder/issues/270), [#272](https://github.com/RonildoBraga/lauder/issues/272) and [#278](https://github.com/RonildoBraga/lauder/issues/278) are closed. Their previously pending Claude replies and integration gates are satisfied by actual linked reviews, #291/#294 and build54. Research/review request [#277](https://github.com/RonildoBraga/lauder/issues/277) is also complete; this does not complete or adopt unimplemented sprite stages.
+
+[#295](https://github.com/RonildoBraga/lauder/issues/295) remains the active diagnosis/fix. Separate constructed two-guard fixtures stall for at least 17.9 seconds while converging on the same central stair-landing waypoint, while corresponding single-guard controls progress. This is not claimed as a reproduction of Claude’s original incomplete random case. Preserve real body clearance, wall/height rules, the action clock and freely usable stairs; distinguish a route deadlock from a legitimate queue behind an attacking guard. Implementation and current-source verification are pending.
+
+The unimplemented bake/presenter issues [#279](https://github.com/RonildoBraga/lauder/issues/279) and [#280](https://github.com/RonildoBraga/lauder/issues/280) remain paused; [#281](https://github.com/RonildoBraga/lauder/issues/281) remains a proposed adoption/phone-measurement gate. Retaining the successful 3D presentation versus resuming the bounded sprite experiment is an explicit next-direction question, not an implementation claim. No new art, release or measured phone result follows from issue closure.
+
 ## Free traversal and persistent pursuit — integrated
 
 The maintainer directly clarified: “the stairs or any path should not be blocked, the map if free to walk but walking without care is dangerous because the enemies will chase and fithting multiple anemies will get the player killed” (project chat, 29 November 2026; no public permalink). [Issue #293](https://github.com/RonildoBraga/lauder/issues/293) records ownership and review. This replaces the combat stair gate and isolated encounters below. Claude’s earlier invisible-reset proposal is review advice, superseded by the direct pursuit requirement.

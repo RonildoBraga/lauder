@@ -4,6 +4,121 @@ import simd
 @testable import Lauder
 
 struct DuelNavigationTests {
+  @Test(arguments: DungeonLayout.stairs, [Float(20), 30, 59, 120])
+  func landingApproachesDoNotMutuallyStopTwoSeparatedGuards(
+    stair: DungeonLayout.Stair, frameRate: Float
+  ) {
+    let space = DuelSpace.house(shortcutOpen: false)
+    for fromEnd in [true, false] {
+      let level = fromEnd ? stair.from : stair.to
+      let endpoint = fromEnd ? stair.start : stair.end
+      let inward = fromEnd ? stair.direction : -stair.direction
+      let side = SIMD2<Float>(-inward.y, inward.x)
+      let outside: Float = level == .upper ? 0.5 : 0.8
+      let first = endpoint - inward * outside + side * 0.45
+      let second = endpoint - inward * outside - side * 0.45
+      for twoGuards in [false, true] {
+        var duel = DuelSimulation(
+          heroPosition: endpoint + inward * 1.8, enemyPosition: first,
+          heroLocation: DuelLocation(level: level, stair: stair.id),
+          enemyLocation: DuelLocation(level: level), enemyHome: first,
+          enemyEnabled: true, endsOnEnemyDefeat: false)
+        duel.useHouse(shortcutOpen: false)
+        if twoGuards {
+          duel.beginEncounter(at: second, leash: 20, firstAttack: .thrust, id: 1, level: level)
+        }
+        #expect(space.collision(at: DuelLocation(level: level)).canTraverse(from: first, to: first))
+        #expect(
+          space.collision(at: DuelLocation(level: level)).canTraverse(from: second, to: second))
+        var entered: Set<Int> = []
+        for _ in 0..<Int(frameRate * 6) where duel.outcome == .fighting {
+          duel.step(
+            .init(guardHeld: true, focusPressed: duel.canFocusEnemy && !duel.isFocused),
+            deltaTime: 1 / frameRate)
+          expectActorClearance(duel, space: space)
+          entered.formUnion(
+            duel.opponents.filter { $0.fighter.location.stair == stair.id }.map(\.id))
+          if !entered.isEmpty, !duel.opponentAttackCounts.isEmpty { break }
+        }
+        #expect(
+          !entered.isEmpty && !duel.opponentAttackCounts.isEmpty,
+          "a clear landing must lead to engagement, not mutual idle convergence")
+      }
+    }
+  }
+
+  @Test(arguments: DungeonLayout.stairs)
+  func shiftedPortalApproachesStayClearAndInsideTheActualEntryWindow(stair: DungeonLayout.Stair)
+    throws
+  {
+    let space = DuelSpace.house(shortcutOpen: false)
+    for fromEnd in [true, false] {
+      let level = fromEnd ? stair.from : stair.to
+      let endpoint = fromEnd ? stair.start : stair.end
+      let inward = fromEnd ? stair.direction : -stair.direction
+      let side = SIMD2<Float>(-inward.y, inward.x)
+      let outside: Float = level == .upper ? 0.5 : 0.8
+      var target = fighter(endpoint + inward * 1.8, level: level)
+      target.location.stair = stair.id
+      for offset: Float in [-0.7, 0.7] {
+        let actor = fighter(endpoint - inward * outside + side * offset, level: level)
+        let waypoint = try #require(space.waypoint(from: actor, to: target))
+        #expect(space.collision(at: actor.location).canTraverse(from: actor.position, to: waypoint))
+        #expect(stair.entry(from: level, at: waypoint, movement: inward))
+      }
+    }
+  }
+
+  @Test func aRealRampBodyQueueStaysSolidAndResumesWhenTheHeroMovesThenReverses() throws {
+    let space = DuelSpace.house(shortcutOpen: false)
+    let stair = DungeonLayout.stairs[0]
+    var duel = DuelSimulation(
+      heroPosition: [0.77, -1.44], enemyPosition: [0.8, -0.65], heroYaw: .pi,
+      heroLocation: DuelLocation(stair: 0), enemyLocation: DuelLocation(stair: 0),
+      enemyHome: [0.8, -0.65], endsOnEnemyDefeat: false)
+    duel.useHouse(shortcutOpen: false)
+    duel.beginEncounter(at: [0.31, 0.01], leash: 20, firstAttack: .thrust, id: 1)
+    for _ in 0..<360 {
+      duel.step(
+        .init(guardHeld: true, focusPressed: duel.canFocusEnemy && !duel.isFocused),
+        deltaTime: DuelSimulation.fixedStep)
+      expectActorClearance(duel, space: space)
+    }
+    let leading = try #require(duel.opponents.first { $0.id == 0 }).fighter
+    let queued = try #require(duel.opponents.first { $0.id == 1 }).fighter
+    #expect(duel.opponentAttackCounts[0] != nil && duel.opponentAttackCounts[1] == nil)
+    #expect(stair.progress(at: queued.position) < stair.progress(at: leading.position))
+    #expect(!space.canContact(from: queued, to: duel.hero))
+    for direction in [stair.direction, -stair.direction] {
+      for _ in 0..<240 where duel.outcome == .fighting {
+        duel.step(
+          .init(
+            movement: direction, guardHeld: true,
+            focusPressed: duel.canFocusEnemy && !duel.isFocused),
+          deltaTime: DuelSimulation.fixedStep)
+        expectActorClearance(duel, space: space)
+      }
+    }
+    let resumed = try #require(duel.opponents.first { $0.id == 1 }).fighter
+    #expect(resumed.location.stair == 0)
+    #expect(stair.progress(at: resumed.position) > stair.progress(at: queued.position) + 0.15)
+  }
+
+  private func expectActorClearance(_ duel: DuelSimulation, space: DuelSpace) {
+    let actors = [duel.hero] + duel.opponents.map(\.fighter)
+    for first in actors.indices {
+      for second in actors.indices where second > first {
+        let a = actors[first]
+        let b = actors[second]
+        if space.sameSurface(a.location, at: a.position, b.location, at: b.position) {
+          #expect(
+            simd_distance(a.position, b.position) >= DuelArena.radius * 2 + PartyMotion.skin
+              - 0.0001)
+        }
+      }
+    }
+  }
+
   @Test(arguments: DungeonLayout.stairs)
   func occupiedRampsKeepBothLandingThreatsVisibleThroughoutEitherDirection(
     stair: DungeonLayout.Stair
