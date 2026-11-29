@@ -33,6 +33,12 @@ final class DuelStage {
   private var primaryEnemyID = 0
   var visualStyle: MannequinStyle { hero.mannequin.style }
   #if DEBUG
+    func presentHeroSnapshot(_ fighter: DuelFighter, deltaTime: Float) {
+      pose(
+        hero, fighter: fighter, deltaTime: deltaTime,
+        elevation: fighter.location.elevation(at: fighter.position))
+    }
+
     var heroPresentation: MannequinPresentation { Self.presentation(hero) }
     var enemyPresentation: MannequinPresentation {
       Self.presentation(enemies[primaryEnemyID]!.figure)
@@ -685,8 +691,12 @@ final class DuelStage {
       position: [0, 0, -length / 2], color: .lightGray)
     blade.name = "\(name).blade"
     weapon.addChild(blade)
-    weapon.addChild(box(size: [0.3, 0.08, 0.08], position: .zero, color: .darkGray))
-    weapon.addChild(box(size: [0.07, 0.07, 0.18], position: [0, 0, 0.09], color: .darkGray))
+    let crossguard = box(size: [0.3, 0.08, 0.08], position: .zero, color: .darkGray)
+    crossguard.name = "\(name).crossguard"
+    weapon.addChild(crossguard)
+    let grip = box(size: [0.07, 0.07, 0.18], position: [0, 0, 0.09], color: .darkGray)
+    grip.name = "\(name).grip"
+    weapon.addChild(grip)
     body.addChild(weapon)
     let shield = box(
       size: [0.68, 0.72, 0.13], position: [-0.48, 0.95, -0.08],

@@ -3,6 +3,7 @@
 import copy
 import json
 from pathlib import Path
+import shutil
 import struct
 import sys
 import tempfile
@@ -114,6 +115,30 @@ class PilotMutations(unittest.TestCase):
 
     def test_changed_source_or_tool_fingerprint_is_rejected(self):
         self.data["inputs"]["sprites/scripts/Sample.swift"] = "0" * 64
+        self.refuses()
+
+    def test_unrelated_navigation_comment_does_not_require_a_blender_bake(self):
+        root = self.output / "source"
+        recipe = json.loads((validate.ROOT / "sprites/mannequin.json").read_text())
+        for name in validate.all_inputs(recipe):
+            destination = root / name
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(validate.ROOT / name, destination)
+        layout = root / "apple/sources/gameplay/DungeonLayout.swift"
+        layout.write_text(layout.read_text() + "\n// An unrelated layout clarification.\n")
+        result = validate.validate(root=root, output=self.output)
+        self.assertEqual(result["frames"], 208)
+        self.assertNotEqual(validate.sha(layout), self.data["codeProvenance"][
+            "apple/sources/gameplay/DungeonLayout.swift"])
+        (root / "apple/sources/content/MannequinPose.swift").write_text("changed transformer")
+        with self.assertRaisesRegex(ValueError, "Input/tool hash drift"):
+            validate.validate(root=root, output=self.output)
+
+    def test_equipment_or_palette_cannot_change_without_a_bake(self):
+        self.data["assembly"]["equipment"]["shieldSize"][0] += 0.1
+        self.refuses()
+        self.data = copy.deepcopy(self.baseline)
+        self.data["assembly"]["palette"]["accent"][0] += 0.1
         self.refuses()
 
     def test_changed_source_during_capture_is_rejected(self):
