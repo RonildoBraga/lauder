@@ -16,6 +16,7 @@ final class DuelStage {
 
   private struct Figure {
     let body: Entity
+    let drawnFacing: Entity
     let mannequin: Mannequin
     let weapon: Entity
     let shield: ModelEntity
@@ -30,6 +31,10 @@ final class DuelStage {
 
   private let hero: Figure
   private let enemy: Figure
+  #if DEBUG
+    var heroPresentation: MannequinPresentation { Self.presentation(hero) }
+    var enemyPresentation: MannequinPresentation { Self.presentation(enemy) }
+  #endif
   private let focusRing = Entity()
   private let attackWarning = Entity()
   private let sweepWarning = DuelStage.warning(kind: .sweep)
@@ -66,13 +71,13 @@ final class DuelStage {
   }
   private var players: [CombatSound: AVAudioPlayer] = [:]
 
-  init() {
+  init(style: MannequinStyle = .current) {
     hero = Self.figure(
       name: "hero", color: UIColor(red: 0.22, green: 0.58, blue: 0.61, alpha: 1),
-      shield: true)
+      shield: true, style: style)
     enemy = Self.figure(
       name: "enemy", color: UIColor(red: 0.64, green: 0.36, blue: 0.2, alpha: 1),
-      shield: false)
+      shield: false, style: style)
     root.name = "duel.stage"
     root.addChild(hero.body)
     root.addChild(enemy.body)
@@ -524,6 +529,8 @@ final class DuelStage {
   ) {
     figure.body.position = [fighter.position.x, elevation, fighter.position.y]
     figure.body.orientation = simd_quatf(angle: fighter.yaw, axis: [0, 1, 0])
+    let drawnYaw = figure.mannequin.style.drawnYaw(for: fighter.yaw)
+    figure.drawnFacing.orientation = simd_quatf(angle: drawnYaw - fighter.yaw, axis: [0, 1, 0])
     let action = fighter.action
     let angle: Float = action?.bladeAngle ?? 0
     let direction = simd_quatf(angle: angle, axis: [0, 1, 0])
@@ -543,10 +550,14 @@ final class DuelStage {
     let leftHand =
       figure.shield.isEnabled && fighter.guarding
       ? figure.shield.position + figure.shield.orientation.act([0, 0, 0.08]) : nil
+    func drawnTarget(_ position: SIMD3<Float>) -> SIMD3<Float> {
+      figure.mannequin.style == .continuous
+        ? position : figure.drawnFacing.convert(position: position, from: figure.body)
+    }
     figure.mannequin.pose(
       fighter: fighter, deltaTime: deltaTime,
-      rightHand: fighter.health > 0 ? rightHand : nil,
-      leftHand: fighter.health > 0 ? leftHand : nil)
+      rightHand: fighter.health > 0 ? drawnTarget(rightHand) : nil,
+      leftHand: fighter.health > 0 ? leftHand.map(drawnTarget) : nil)
     if !fighter.guarding {
       let hand = figure.mannequin.leftHand
       figure.shield.orientation = hand.orientation(relativeTo: figure.body)
@@ -556,12 +567,15 @@ final class DuelStage {
   }
 
   private static func figure(
-    name: String, color: UIColor, shield hasShield: Bool
+    name: String, color: UIColor, shield hasShield: Bool, style: MannequinStyle
   ) -> Figure {
     let body = Entity()
     body.name = "duel.\(name)"
-    let mannequin = Mannequin(name: name, color: color)
-    body.addChild(mannequin.root)
+    let mannequin = Mannequin(name: name, color: color, style: style)
+    let drawnFacing = Entity()
+    drawnFacing.name = "\(name).drawn-facing"
+    body.addChild(drawnFacing)
+    drawnFacing.addChild(mannequin.root)
     let weapon = Entity()
     weapon.name = "\(name).weapon"
     let length: Float = hasShield ? 1.45 : 1.70
@@ -580,9 +594,26 @@ final class DuelStage {
     shield.name = "\(name).shield"
     body.addChild(shield)
     return Figure(
-      body: body, mannequin: mannequin, weapon: weapon, shield: shield, bladeLength: length,
+      body: body, drawnFacing: drawnFacing, mannequin: mannequin, weapon: weapon, shield: shield,
+      bladeLength: length,
       hasShield: hasShield)
   }
+
+  #if DEBUG
+    private static func presentation(_ figure: Figure) -> MannequinPresentation {
+      func yaw(_ entity: Entity) -> Float {
+        let forward = entity.orientation(relativeTo: figure.body.parent).act([0, 0, -1])
+        return atan2(-forward.x, -forward.z)
+      }
+      return MannequinPresentation(
+        style: figure.mannequin.style, drawnYaw: yaw(figure.drawnFacing), bodyYaw: yaw(figure.body),
+        weaponYaw: yaw(figure.weapon), selectedClip: figure.mannequin.selectedClip,
+        sampledPoseTime: figure.mannequin.sampledPoseTime,
+        basePoseRevision: figure.mannequin.basePoseRevision,
+        rightGripGap: figure.mannequin.rightGripGap, leftGripGap: figure.mannequin.leftGripGap,
+        enabled: figure.body.isEnabledInHierarchy)
+    }
+  #endif
 
   private static func box(size: SIMD3<Float>, position: SIMD3<Float>, color: UIColor)
     -> ModelEntity

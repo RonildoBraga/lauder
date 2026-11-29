@@ -35,6 +35,7 @@ BUNDLE = "com.ronildo.lauder"
 SCENARIOS = ["outdoor-journey", "outdoor-defence", "outdoor-recovery", "outdoor-focus", "outdoor-sprint", "outdoor-lunge", "outdoor-shortcut"]
 CAMERA_PITCHES = ["30.5", "35", "40"]
 CAMERA_PROJECTIONS = ["perspective", "orthographic"]
+VISUAL_STYLES = ["continuous", "stepped"]
 
 
 def say(message):
@@ -48,6 +49,15 @@ def run(command, **options):
 def camera_arguments(pitch, projection=None):
     return ((["-LauderCameraPitch", pitch] if pitch else [])
             + (["-LauderCameraProjection", projection] if projection else []))
+
+
+def presentation_arguments(pitch=None, projection=None, style=None):
+    """P0 uses the agreed camera in both arms; historical camera studies stay available."""
+    if style:
+        if pitch not in (None, "35") or projection not in (None, "orthographic"):
+            raise SystemExit("The P0 visual comparison requires 35 degrees and orthographic projection.")
+        return camera_arguments("35", "orthographic") + ["-LauderVisualStyle", style]
+    return camera_arguments(pitch, projection)
 
 
 def simulator():
@@ -156,7 +166,8 @@ def capture(device, mark, number, scenario, folder):
     return path if result.returncode == 0 else None
 
 
-def play(device, scenario, folder, timeout, camera_pitch=None, camera_projection=None):
+def play(device, scenario, folder, timeout, camera_pitch=None, camera_projection=None, visual_style=None):
+    arguments = presentation_arguments(camera_pitch, camera_projection, visual_style)
     run(["xcrun", "simctl", "terminate", device, BUNDLE])
     results = documents(device) / scenario
     shutil.rmtree(results, ignore_errors=True)
@@ -166,7 +177,7 @@ def play(device, scenario, folder, timeout, camera_pitch=None, camera_projection
     say(f"Playing {scenario}.")
     try:
         launched = run(["xcrun", "simctl", "launch", device, BUNDLE, "-LauderPlaytest", scenario,
-                        *camera_arguments(camera_pitch, camera_projection)])
+                        *arguments])
         if launched.returncode:
             raise SystemExit(f"Launch failed: {launched.stderr.strip()}")
         summary_file = results / "summary.json"
@@ -219,6 +230,10 @@ def report(summary, images):
     say(f"    camera pitch {summary['cameraPitch']} degrees; offset {summary['cameraOffset']}")
     say(f"    projection {summary['cameraProjection']}; wind-up indicators {summary['warningsShown']}")
     say(f"    visible wind-ups {summary['windupsWarned']}/{summary['windupsObserved']}")
+    say(f"    actual style {summary['visualStyle']}; base poses held/changed "
+        f"{summary['heldBasePoseFrames']}/{summary['changedBasePoseFrames']}; "
+        f"natural-grip gate {'PASS' if summary['naturalGripGatePassed'] else 'FAIL'} "
+        f"(right {summary['maximumRightGripGap']:.4f} m, left {summary['maximumLeftGripGap']:.4f} m)")
     for image in images:
         say(f"    still: {image.relative_to(ROOT) if image.is_relative_to(ROOT) else image}")
 
@@ -233,6 +248,8 @@ def main():
                         help="Debug-only camera comparison; default is 35 degrees")
     parser.add_argument("--camera-projection", choices=CAMERA_PROJECTIONS,
                         help="Debug-only matched-scale projection comparison")
+    parser.add_argument("--visual-style", choices=VISUAL_STYLES,
+                        help="Debug-only P0 mannequin comparison at the fixed 35-degree camera")
     options = parser.parse_args()
     if options.list:
         print("\n".join(SCENARIOS))
@@ -240,6 +257,8 @@ def main():
     unknown = [name for name in options.scenarios if name not in SCENARIOS]
     if unknown:
         raise SystemExit(f"Unknown scenario: {', '.join(unknown)}. Try --list.")
+
+    presentation_arguments(options.camera_pitch, options.camera_projection, options.visual_style)
 
     check_assets()
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -254,7 +273,7 @@ def main():
     passed = True
     for scenario in options.scenarios:
         summary, images = play(device, scenario, folder, options.timeout, options.camera_pitch,
-                               options.camera_projection)
+                               options.camera_projection, options.visual_style)
         report(summary, images)
         passed = passed and summary["passed"]
     shown = folder.relative_to(ROOT) if folder.is_relative_to(ROOT) else folder

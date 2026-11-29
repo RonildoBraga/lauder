@@ -80,6 +80,15 @@
       let maximumElevation: Float
       let roofHiddenFrames: Int
       let cutawayFrames: Int
+      let visualStyle: String
+      let heroClips: [String]
+      let enemyClips: [String]
+      let heldBasePoseFrames: Int
+      let changedBasePoseFrames: Int
+      let maximumRightGripGap: Float
+      let maximumLeftGripGap: Float
+      let heroEnabledFrames: Int
+      let naturalGripGatePassed: Bool
     }
 
     let name: String
@@ -119,6 +128,14 @@
     private var sidestepDirection = SIMD2<Float>.zero
     private var lungeHealth: Float = 0
     private var lungeHits = 0
+    private var heroClips: Set<String> = []
+    private var enemyClips: Set<String> = []
+    private var previousHeroPoseRevision: Int?
+    private var heldBasePoseFrames = 0
+    private var changedBasePoseFrames = 0
+    private var maximumRightGripGap: Float = 0
+    private var maximumLeftGripGap: Float = 0
+    private var heroEnabledFrames = 0
 
     var isFinished: Bool { summary != nil }
     var status: String {
@@ -147,7 +164,7 @@
           do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try
-              "seconds,heroX,heroZ,enemyX,enemyZ,heroHealth,enemyHealth,stamina,mode,focused,heroYaw,encounter,cleared,shortcut,healing,supplies,enemyAction,enemyPhase,warningVisible,warningTriangles,level,elevation,roofVisible,cutWalls,sprinting\n"
+              "seconds,heroX,heroZ,enemyX,enemyZ,heroHealth,enemyHealth,stamina,mode,focused,heroYaw,encounter,cleared,shortcut,healing,supplies,enemyAction,enemyPhase,warningVisible,warningTriangles,level,elevation,roofVisible,cutWalls,sprinting,visualStyle,heroDrawnYaw,heroBodyYaw,heroWeaponYaw,heroClip,heroPoseTime,heroPoseRevision,heroRightGripGap,heroLeftGripGap,heroEnabled,enemyDrawnYaw,enemyBodyYaw,enemyWeaponYaw,enemyClip,enemyPoseTime,enemyPoseRevision,enemyRightGripGap,enemyLeftGripGap,enemyEnabled\n"
               .write(
                 to: folder.appendingPathComponent("trace.csv"), atomically: true, encoding: .utf8)
             try "".write(
@@ -773,6 +790,25 @@
       stageSeconds += min(deltaTime, 0.2)
       frameTimes.append(Double(deltaTime) * 1_000)
       simulationTimes.append(milliseconds)
+      let heroPresentation = world.heroPresentation
+      let enemyPresentation = world.enemyPresentation
+      heroClips.insert(heroPresentation.selectedClip)
+      if heroPresentation.enabled { heroEnabledFrames += 1 }
+      if enemyPresentation.enabled { enemyClips.insert(enemyPresentation.selectedClip) }
+      if !world.isPaused, !world.controls.needsNeutralInput {
+        if let previousHeroPoseRevision {
+          if previousHeroPoseRevision == heroPresentation.basePoseRevision {
+            heldBasePoseFrames += 1
+          } else {
+            changedBasePoseFrames += 1
+          }
+        }
+        previousHeroPoseRevision = heroPresentation.basePoseRevision
+      }
+      for presentation in [heroPresentation, enemyPresentation] where presentation.enabled {
+        maximumRightGripGap = max(maximumRightGripGap, presentation.rightGripGap)
+        maximumLeftGripGap = max(maximumLeftGripGap, presentation.leftGripGap)
+      }
       let action = world.run.enemy?.action
       let warningVisible =
         world.root.findEntity(named: "duel.attack-warning")?.isEnabled == true
@@ -818,7 +854,9 @@
             + "\(world.run.activeEncounter ?? -1),\(world.run.clearedEncounters.count),\(world.run.shortcutOpen),\(world.run.healingUsed),\(world.run.suppliesRecovered),"
             + "\(kind),\(phase),\(warningVisible),\(world.warningTriangleCount),"
             + "\(world.run.currentLevel.rawValue),\(world.run.heroElevation),\(world.environmentRoofVisible),"
-            + "\(world.environmentCutWallCount),\(world.simulation.isSprinting)\n",
+            + "\(world.environmentCutWallCount),\(world.simulation.isSprinting),"
+            + "\(heroPresentation.style.rawValue),"
+            + "\(presentationTrace(heroPresentation)),\(presentationTrace(enemyPresentation))\n",
           to: folder.appendingPathComponent("trace.csv"))
       }
       if seconds > 180 { fail("Scenario exceeded its 180-second budget", world: world) }
@@ -875,7 +913,12 @@
         suppliesRecovered: world.run.suppliesRecovered, marks: marks,
         levelsVisited: levelsVisited.sorted(), minimumElevation: minimumElevation,
         maximumElevation: maximumElevation, roofHiddenFrames: roofHiddenFrames,
-        cutawayFrames: cutawayFrames)
+        cutawayFrames: cutawayFrames, visualStyle: world.heroPresentation.style.rawValue,
+        heroClips: heroClips.sorted(), enemyClips: enemyClips.sorted(),
+        heldBasePoseFrames: heldBasePoseFrames, changedBasePoseFrames: changedBasePoseFrames,
+        maximumRightGripGap: maximumRightGripGap, maximumLeftGripGap: maximumLeftGripGap,
+        heroEnabledFrames: heroEnabledFrames,
+        naturalGripGatePassed: maximumRightGripGap <= 0.001 && maximumLeftGripGap <= 0.001)
       if let folder, let summary {
         do {
           try JSONEncoder().encode(summary).write(
@@ -890,6 +933,12 @@
       defer { try? handle.close() }
       _ = try? handle.seekToEnd()
       try? handle.write(contentsOf: data)
+    }
+
+    private func presentationTrace(_ value: MannequinPresentation) -> String {
+      "\(value.drawnYaw),\(value.bodyYaw),\(value.weaponYaw),\(value.selectedClip),"
+        + "\(value.sampledPoseTime),\(value.basePoseRevision),\(value.rightGripGap),"
+        + "\(value.leftGripGap),\(value.enabled)"
     }
   }
 #endif

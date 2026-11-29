@@ -9,6 +9,7 @@ final class Mannequin {
   /// Socket axes are -Z through the palm and +Y up in the neutral rest pose.
   let rightHand = Entity()
   let leftHand = Entity()
+  let style: MannequinStyle
   private let library: MannequinLibrary
   private let joints: [Entity]
   private var proxies: [(entity: ModelEntity, material: SimpleMaterial)] = []
@@ -19,12 +20,29 @@ final class Mannequin {
   private var previousLeft: SIMD3<Float>?
   private var idleTime: Float = 0
   private var gaitPhase: Float = 0
+  private struct BaseKey: Equatable {
+    let clip: String
+    let phase: DuelAction.Phase?
+    let guarding: Bool
+    let recoiling: Bool
+    let staggered: Bool
+    let alive: Bool
+  }
+  private var baseKey: BaseKey?
+  private var baseBucket = -1
+  private var baseWorld: [MannequinJointPose] = []
   private(set) var rightGripGap: Float = 0
   private(set) var leftGripGap: Float = 0
   private(set) var selectedClip = "idle"
+  private(set) var sampledPoseTime: Float = 0
+  private(set) var basePoseRevision = 0
 
-  init(name: String, color: UIColor, library: MannequinLibrary = .shared) {
+  init(
+    name: String, color: UIColor, library: MannequinLibrary = .shared,
+    style: MannequinStyle = .continuous
+  ) {
     self.library = library
+    self.style = style
     joints = library.bones.map { bone in
       let entity = Entity()
       entity.name = "\(name).bone.\(bone.name)"
@@ -65,6 +83,11 @@ final class Mannequin {
     previousLeft = nil
     idleTime = 0
     gaitPhase = 0
+    baseKey = nil
+    baseBucket = -1
+    baseWorld = []
+    sampledPoseTime = 0
+    basePoseRevision = 0
   }
 
   func pose(
@@ -78,6 +101,9 @@ final class Mannequin {
     }
     let displacement =
       deltaTime > 0 ? fighter.position - (previousPosition ?? fighter.position) : .zero
+    let renewedReaction =
+      fighter.hitFlash > (previousFighter?.hitFlash ?? 0)
+      || fighter.stagger > (previousFighter?.stagger ?? 0)
     previousPosition = fighter.position
     previousFighter = fighter
     previousRight = rightHand
@@ -116,13 +142,27 @@ final class Mannequin {
     } else if fighter.guarding {
       selectedClip = "guard"
     }
-    var local = library.sample(selectedClip, time: time)
-    if fighter.action != nil, fighter.hitFlash > 0 {
-      library.recoil(&local, remainingFlash: fighter.hitFlash)
+    let key = BaseKey(
+      clip: selectedClip, phase: fighter.action?.phase, guarding: fighter.guarding,
+      recoiling: fighter.hitFlash > 0, staggered: fighter.stagger > 0, alive: fighter.health > 0)
+    let bucket = Int(floor(idleTime / MannequinStyle.poseInterval))
+    if style == .continuous || baseKey != key || baseBucket != bucket || time < sampledPoseTime
+      || renewedReaction
+    {
+      var local = library.sample(selectedClip, time: time)
+      if fighter.action != nil, fighter.hitFlash > 0 {
+        library.recoil(&local, remainingFlash: fighter.hitFlash)
+      }
+      baseWorld = library.world(local)
+      if fighter.guarding { library.brace(&baseWorld) }
+      library.ground(&baseWorld)
+      baseKey = key
+      baseBucket = bucket
+      sampledPoseTime = time
+      basePoseRevision += 1
     }
-    var world = library.world(local)
-    if fighter.guarding { library.brace(&world) }
-    library.ground(&world)
+    // Copy the held base before fitting live prop targets; never accumulate IK into the cache.
+    var world = baseWorld
     rightGripGap = rightHand.map { library.fitArm(side: "R", target: $0, world: &world) } ?? 0
     leftGripGap = leftHand.map { library.fitArm(side: "L", target: $0, world: &world) } ?? 0
     apply(library.local(world))

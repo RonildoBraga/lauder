@@ -18,6 +18,17 @@ POPEN = subprocess.Popen
 
 
 class RecordingTests(unittest.TestCase):
+    def test_visual_comparison_has_a_matched_camera(self):
+        for style in playtest.VISUAL_STYLES:
+            self.assertEqual(playtest.presentation_arguments(style=style), [
+                "-LauderCameraPitch", "35", "-LauderCameraProjection", "orthographic",
+                "-LauderVisualStyle", style])
+        self.assertEqual(playtest.presentation_arguments("30.5", "perspective"),
+                         playtest.camera_arguments("30.5", "perspective"))
+        for pitch, projection in (("40", None), (None, "perspective")):
+            with self.assertRaisesRegex(SystemExit, "requires 35 degrees"):
+                playtest.presentation_arguments(pitch, projection, "stepped")
+
     def setUp(self):
         self.children = []
 

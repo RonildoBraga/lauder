@@ -17,7 +17,7 @@ final class GameWorld {
   private(set) var hasReceivedInput = false
 
   @ObservationIgnored private let camera = WorldCamera()
-  @ObservationIgnored private let stage = DuelStage()
+  @ObservationIgnored private let stage: DuelStage
   @ObservationIgnored private var subscription: EventSubscription?
   @ObservationIgnored private var applicationActive = false
   @ObservationIgnored private var presented = false
@@ -34,7 +34,8 @@ final class GameWorld {
   var isActive: Bool { applicationActive && presented }
   var isPaused: Bool { session.mode == .paused }
 
-  init() {
+  init(style: MannequinStyle = .current) {
+    stage = DuelStage(style: style)
     root.name = "dungeon"
     root.addChild(stage.root)
     camera.attach(to: root)
@@ -244,6 +245,8 @@ final class GameWorld {
   }
 
   #if DEBUG
+    var heroPresentation: MannequinPresentation { stage.heroPresentation }
+    var enemyPresentation: MannequinPresentation { stage.enemyPresentation }
     var warningTriangleCount: Int { stage.warningTriangleCount }
     var environmentRoofVisible: Bool { stage.environmentRoofVisible }
     var environmentCutWallCount: Int { stage.environmentCutWallCount }
@@ -260,7 +263,9 @@ final class GameWorld {
     private func recordPlaytest(deltaTime: Float, milliseconds: Double) {
       guard playtest != nil else { return }
       playtest?.record(world: self, deltaTime: deltaTime, milliseconds: milliseconds)
-      if let status = playtest?.status { observation = status }
+      if let status = playtest?.status {
+        observation = "\(status) · \(heroPresentation.style.rawValue)"
+      }
     }
   #endif
 }
