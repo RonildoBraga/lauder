@@ -1,8 +1,29 @@
 # Lauder — outdoor house prototype
 
-**Updated:** 29 November 2026. **Tracking:** [cellar mission #272](https://github.com/RonildoBraga/lauder/issues/272); [committed thrust #270](https://github.com/RonildoBraga/lauder/issues/270); [outdoor #263](https://github.com/RonildoBraga/lauder/issues/263); previous dungeon [#243](https://github.com/RonildoBraga/lauder/issues/243).
+**Updated:** 30 November 2026. **Tracking:** [cellar mission #272](https://github.com/RonildoBraga/lauder/issues/272); [committed thrust #270](https://github.com/RonildoBraga/lauder/issues/270); [outdoor #263](https://github.com/RonildoBraga/lauder/issues/263); previous dungeon [#243](https://github.com/RonildoBraga/lauder/issues/243).
 
-## Post-test follow-up
+## Sprite phone preview — preparation
+
+On 30 November 2026 the maintainer explicitly instructed **“lets keep the sprite approach and deploy to my phone”** (project chat; no public permalink). This chooses sprites and assigns a Release/TestFlight preview despite the disclosed original floor-clipping limitation. [#280](https://github.com/RonildoBraga/lauder/issues/280) tracks renderer integration and [#281](https://github.com/RonildoBraga/lauder/issues/281) tracks phone validation/delivery. This instruction supersedes the earlier direction pause below; historical reports retain their actual failed gates. The review branch prepares **0.1.0 (55)** after read-only Apple discovery. No merge is assigned; main and the available build 54 remain 3D.
+
+Only the hero plus baked sword/shield become sprites. Enemies, house, warnings, collision, stairs, accepted combat phases, input and lifecycle stay unchanged. Release verifies/loads the checked pages before play and blocks input/simulation on failure with guidance, without silently falling back to 3D. Debug retains the explicit candidate, 3D control and still calibration; calibration, fault and trace machinery is excluded from Release.
+
+The atlas covers idle, run and slash only. Unbaked slow walk/backpedal/strafe use run approximations; Guard, Dodge, reactions, death and other unbaked states remain diagnostic idle pictures. Dodge must never masquerade as slash. The HUD identifies **Sprite preview · enemies and world are 3D** and labels **Preview pose: …**. Pictures cannot alter action timing, protection, stamina, damage or displacement.
+
+The zero-bias card retains the [measured depth failure and unaccepted colour match](reviews/p2-sprite-presenter.md). No new art, shader, per-pixel depth or large offset is assigned. Page-byte arithmetic and Simulator timing are not phone allocation/residency or frame-pacing measurements. This is a preview to evaluate, not complete visual adoption.
+
+Delivery gates remain **pending**:
+
+- Integrate main/P1 semantic guards with the Release presenter and focused startup/selection tests.
+- Run the full standard check and actual ordinary sprite routes; inspect supported/diagnostic states, stair/door/cellar travel, interruption and reset.
+- Verify actual Release startup uses sprites without test arguments and excludes Debug fixtures/faults/traces. Request independent review, address findings and check source CI.
+- Refresh Lauder's own Apple app/build reservations before the upload. Use the documented reviewed-preview archive path on the clean named branch; bind signing, archive, symbols and resource audits to the exact reviewed source.
+- Upload with existing API-key authentication; wait for successful Apple processing and verify unchanged existing-tester access and exact testing notes. Upload-command success alone is not delivery.
+- Record later physical controls, readability, quality and sustained performance separately. Do not close unverified acceptance gates just because the preview is available.
+
+No new build is claimed available here. The verified earlier delivery remains TestFlight 0.1.0 (54).
+
+## Post-test follow-up — previous pilot chronology
 
 After delivered build54 the maintainer reported “I tested and it worked, can you continue with what is next and resolve and close all the issues” (project chat, 29 November 2026; no public permalink). Record this as positive user testing, without inventing measured frame pacing or exhaustive input/lifecycle coverage.
 
