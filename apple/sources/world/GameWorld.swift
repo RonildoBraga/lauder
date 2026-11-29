@@ -27,11 +27,79 @@ final class GameWorld {
   @ObservationIgnored private var pendingFocus = false
   @ObservationIgnored private var lastGeneration = 0
   @ObservationIgnored private var wasReady = false
+  @ObservationIgnored private var spriteLoading = false
+  private(set) var spriteFailure: String?
+  var spriteEnabled: Bool { stage.spriteEnabled }
+  var spriteUnsupported: [String] { stage.spriteUnsupported }
   #if DEBUG
     @ObservationIgnored private(set) var playtest: PlaytestRunner?
+    @ObservationIgnored private(set) var spriteProbe: SpriteProbe?
+    @ObservationIgnored private var spriteViewport: [Float] = [0, 0, 0, 0]
+    @ObservationIgnored private var spriteDisplayScale: Float = 1
+    var spritePresentation: SpritePresentation? { stage.spritePresentation }
+    var isSpriteCapture: Bool { spriteProbe != nil }
+
+    func setSpriteViewport(rect: CGRect, displayScale: CGFloat) {
+      spriteViewport = [Float(rect.minX), Float(rect.minY), Float(rect.width), Float(rect.height)]
+      spriteDisplayScale = Float(displayScale)
+    }
+
+    func recordSpriteTrace(folder: URL, seconds: Float) throws {
+      try stage.spritePilot?.recordTrace(
+        folder: folder, seconds: seconds,
+        projection: camera.projection(
+          aspect: spriteViewport[3] > 0 ? spriteViewport[2] / spriteViewport[3] : 1),
+        viewport: spriteViewport, displayScale: spriteDisplayScale)
+    }
+
   #endif
 
-  var isActive: Bool { applicationActive && presented }
+  func prepareSpritePilot(load: (@MainActor () async throws -> Void)? = nil) async {
+    #if DEBUG
+      let name = UserDefaults.standard.string(forKey: "LauderSpriteProbe")
+      guard load != nil || UserDefaults.standard.bool(forKey: "LauderSpritePilot") || name != nil
+      else {
+        return
+      }
+    #endif
+    spriteLoading = true
+    controls.setActive(false)
+    cancelPending()
+    defer {
+      spriteLoading = false
+      controls.setActive(isActive)
+      controls.requireNeutralInput()
+    }
+    do {
+      if let load {
+        try await load()
+      } else {
+        try await stage.enableSpritePilot()
+      }
+      spriteFailure = nil
+      #if DEBUG
+        if let name {
+          if session.mode != .paused { session.togglePause() }
+          cancelPending()
+          spriteProbe = try SpriteProbe(
+            name: name,
+            documents: FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0],
+            stage: stage, camera: camera, owner: root, ruleClock: simulation.elapsed)
+        } else {
+          stage.present(run, deltaTime: 0, projection: camera.projection(aspect: 1))
+        }
+      #else
+        stage.present(run, deltaTime: 0, projection: camera.projection(aspect: 1))
+      #endif
+    } catch {
+      spriteFailure = "Character sprites could not load. Please close and reopen Lauder."
+      // A failed sprite preview must neither silently fall back nor run an invisible hero.
+      stage.hideHeroForInvalidSpritePilot()
+      cancelPending()
+    }
+  }
+
+  var isActive: Bool { applicationActive && presented && !spriteLoading && spriteFailure == nil }
   var isPaused: Bool { session.mode == .paused }
   var visualStyle: MannequinStyle { stage.visualStyle }
 
@@ -60,6 +128,11 @@ final class GameWorld {
   func setActive(_ active: Bool) {
     guard active != applicationActive else { return }
     applicationActive = active
+    #if DEBUG
+      if !active {
+        spriteProbe?.cancel(reason: "application became inactive", ruleClock: simulation.elapsed)
+      }
+    #endif
     controls.setActive(isActive)
     cancelPending()
   }
@@ -111,6 +184,12 @@ final class GameWorld {
   func step(deltaTime: TimeInterval) {
     guard isActive else { return }
     #if DEBUG
+      if let spriteProbe {
+        spriteProbe.tick(
+          ruleClock: simulation.elapsed, viewport: spriteViewport,
+          displayScale: spriteDisplayScale)
+        return
+      }
       if let runner = playtest, !runner.isFinished {
         controls.scriptedRaw = runner.input(world: self)
       }
@@ -138,6 +217,7 @@ final class GameWorld {
   func update(
     with input: InputRules.Input, sampledIn mode: GameSession.Mode, deltaTime: Float
   ) {
+    guard !spriteLoading, spriteFailure == nil else { return }
     guard deltaTime.isFinite, deltaTime > 0 else { return }
     if lastGeneration != controls.touchGeneration {
       cancelPending()

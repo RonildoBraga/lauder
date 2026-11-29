@@ -1,6 +1,6 @@
 # Lauder architecture
 
-**Updated:** 29 November 2026. **Scope:** the outdoor/house prototype tracked in [issue #263](https://github.com/RonildoBraga/lauder/issues/263), following [ADR 0024](decisions/0024-outdoor-house-prototype.md). [ADR 0023](decisions/0023-basic-rig-dungeon-prototype.md) records the assigned extension of the earlier [duel](decisions/0022-single-hero-graybox-duel.md); the [bridge checkpoints](milestones/bridge-prototype.md) preserve the previous runtime.
+**Updated:** 30 November 2026. **Scope:** the outdoor/house prototype tracked in [issue #263](https://github.com/RonildoBraga/lauder/issues/263), following [ADR 0024](decisions/0024-outdoor-house-prototype.md). [ADR 0023](decisions/0023-basic-rig-dungeon-prototype.md) records the assigned extension of the earlier [duel](decisions/0022-single-hero-graybox-duel.md); the [bridge checkpoints](milestones/bridge-prototype.md) preserve the previous runtime.
 
 ## Platform and boundaries
 
@@ -22,11 +22,19 @@ Swift 6 language mode, RealityKit rendering, SwiftUI interface and Swift Testing
 | AttackWarningGeometry | Conservative subdivided warning triangles, floor-union coverage and origin-hull clearance | Pure geometry; cannot schedule contact or move actors |
 | EnvironmentVisibility / EnvironmentPresentation | Building/floor membership, projection-aware visual cutaways, grouped terrain, bounded fades | Visual state only; cannot change collision, actors or damage |
 | DuelStage | Environment delegation, separate weapons, resolved mannequin poses, cached reachable wind-up warnings and three sound effects | Consumes state/events; cannot award damage |
+| SpriteAtlas / SpritePilot | Shared frame selection and hero-card presentation for the assigned review-branch Release preview; explicit Debug comparison | Consumes the existing pose/phase; owns no gameplay clock or contacts |
+| SpriteProbe / sprite-probe | DEBUG-only finite labelled calibration and lossless host capture | Paused fixtures are separate from gameplay-route evidence; fixtures, faults and traces stay outside Release |
 | PlaytestRunner | DEBUG-only command routes and evidence | Uses ordinary input; cannot inject health, attacks or outcomes |
 
 ## Rendering and asset ownership
 
-The active world is entirely 3D, including the rigid mannequin limbs, separate weapons, scenery and warnings. SwiftUI supplies the screen interface. The Release preview holds idle/travel poses at 12 Hz while facing and contact actions stay continuous; this is pose sampling, not sprite rendering. The resumed P1 experiment adds two generated atlas pages and their manifest as checked bundle resources, without loading or rendering them yet. [Sprite asset organisation](sprite-asset-pipeline.md) and [capture tools](../sprites/README.md) separate editable Blender sources, recipe/tooling and one canonical output set. P2's bounded presenter and its visual gates remain separate from production adoption. [The cleanup inventory](legacy-cleanup-review.md) distinguishes retained authoring history from active dependencies.
+The maintainer assigned a sprite phone preview on 30 November 2026. On its review branch, Release replaces only the hero and baked sword/shield with one directional colour/alpha card. Enemies and their weapons, scenery, focus rings and warnings remain 3D; SwiftUI supplies the screen interface. Debug retains the 3D control and explicit sprite comparison/calibration. Main and the available TestFlight build 54 remain 3D. This is preview preparation, not a completed upload or a claim that the earlier visual gates passed.
+
+SpriteAtlas consumes existing mannequin samples, displacement-owned locomotion and accepted action phases. Eight-direction picture selection does not quantise simulation facing/contact. The atlas covers idle, run and slash. Unbaked slow walk, backpedal and strafe use marked run approximations; Guard, Dodge, reactions, death and other unbaked states remain diagnostic idle pictures. Dodge does not borrow slash. The HUD identifies **Sprite preview · enemies and world are 3D** and shows **Preview pose: …** for unsupported states. There is no silent 3D fallback.
+
+SpritePilot verifies the canonical atlas/PNG payloads before play, shares two texture pages and caches separate colour/white-silhouette render entities. GameWorld blocks simulation/input while loading and on failure, displaying recovery guidance instead of an invisible controllable hero. Fixture, fault and trace paths stay Debug-only. The hidden 3D reference continues sampling and grip fitting; its grip gate is reference-only in sprite mode and establishes neither visible sprite contact nor CPU savings.
+
+The upright zero-bias unlit card has no dynamic character lighting/shadows or per-pixel volume. The [original P2 report](reviews/p2-sprite-presenter.md) preserves actual floor/weapon clipping, unaccepted colour matching and ordinary-play/phone limits. No large depth offset, custom shader or collider adjustment disguises those failures. The [sprite pipeline](sprite-asset-pipeline.md) and [capture tools](../sprites/README.md) separate editable Blender sources, recipe/tooling and one canonical runtime output set. [#280](https://github.com/RonildoBraga/lauder/issues/280) and [#281](https://github.com/RonildoBraga/lauder/issues/281) track source/release verification separately from phone quality, controls, GPU residency and sustained performance. [The cleanup inventory](legacy-cleanup-review.md) distinguishes retained authoring history from active dependencies.
 
 ## Swift conventions
 

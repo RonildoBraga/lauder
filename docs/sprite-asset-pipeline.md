@@ -1,24 +1,27 @@
 # Sprite assets and production pipeline
 
-**Status: P1's bake pipeline is merged; default/main world rendering remains 3D.** The maintainer resumed the bounded P0–P2 experiment after build 54. The separate [P2 comparison](reviews/p2-sprite-presenter.md) registers selected images correctly but fails the single-plane floor/weapon depth gate; its Debug renderer stays in [PR #299](https://github.com/RonildoBraga/lauder/pull/299), not the default app. [ADR 0025](decisions/0025-hybrid-sprite-experiment.md) retains the experiment's scope; P3 phone measurements and adoption do not follow from a static registration pass.
+**Status: review-branch sprite phone preview assigned; delivery pending.** On 30 November 2026 the maintainer chose sprites and assigned phone/TestFlight delivery. P1's bake pipeline is merged. The preview prepares Release hero/equipment cards from the checked atlas; enemies/world remain 3D. Main and available build 54 remain 3D. The [plan](prototype-plan.md#sprite-phone-preview--preparation) tracks pending checks, review, CI, signing, Apple processing and tester access under [#280](https://github.com/RonildoBraga/lauder/issues/280) and [#281](https://github.com/RonildoBraga/lauder/issues/281). The original [P2 result](reviews/p2-sprite-presenter.md) retains failed floor/weapon depth and unaccepted colour matching. [ADR 0025](decisions/0025-hybrid-sprite-experiment.md) records the new assignment without retroactively passing those gates.
 
-## What the game renders today
+## Rendering in the assigned phone-preview branch
 
-| Element | Current rendering | Evidence |
+| Element | Rendering | Owner |
 | --- | --- | --- |
-| Hero and sentries | Real 3D rigid limb boxes on a 17-joint hierarchy, driven by Blender-exported poses | [Mannequin](../apple/sources/world/Mannequin.swift), [pose library](../apple/sources/content/MannequinPose.swift) |
-| Sword, shield, focus ring and attack warnings | Separate 3D entities and meshes; some warning materials are unlit | [DuelStage](../apple/sources/world/DuelStage.swift) |
-| Outdoor ground, house walls, floors, roof, stairs and markers | Primitive 3D geometry with floor/camera-aware visibility | [EnvironmentPresentation](../apple/sources/world/EnvironmentPresentation.swift) |
-| HUD, touch controls, Pause and outcome panels | SwiftUI/UIKit interface over the RealityKit view; these are not world-space sprites | [GameView](../apple/sources/interface/GameView.swift), [TouchControls](../apple/sources/interface/TouchControls.swift) |
-| Animation payload | Bone/pose JSON, not images or sprite-sheet metadata | [mannequin resource](../apple/sources/content/mannequin.json), [authoring contract](../blender/animations/mannequin/README.md) |
+| Hero plus baked sword/shield | One directional unlit colour/alpha card | [SpriteAtlas](../apple/sources/content/SpriteAtlas.swift), [SpritePilot](../apple/sources/world/SpritePilot.swift) |
+| Enemies, their weapons and hidden hero reference | Real 3D rigid limbs on the retained 17-joint hierarchy and separate equipment | [Mannequin](../apple/sources/world/Mannequin.swift), [DuelStage](../apple/sources/world/DuelStage.swift) |
+| Ground, house, stairs and markers | Primitive 3D geometry with floor/camera-aware visibility | [EnvironmentPresentation](../apple/sources/world/EnvironmentPresentation.swift) |
+| Focus ring and attack warnings | Separate 3D meshes | [DuelStage](../apple/sources/world/DuelStage.swift) |
+| HUD, touch controls and menus | SwiftUI/UIKit interface, not world sprites | [GameView](../apple/sources/interface/GameView.swift), [TouchControls](../apple/sources/interface/TouchControls.swift) |
+| Animation payloads | Retained bone/pose JSON plus hero atlas metadata and two PNGs | [Pose resource](../apple/sources/content/mannequin.json), [canonical sprite outputs](../apple/sources/content/sprites), [authoring contract](../blender/animations/mannequin/README.md) |
 
-The generated P1 sheets are packaged resources, but **there is no active sprite card or sprite animation player**. The current [held style](../apple/sources/world/MannequinStyle.swift) refreshes idle/travel base poses at 12 Hz while preserving continuous facing, live grip fitting and contact-action/reaction samples. It changes how a 3D mannequin moves, not how its pixels are produced. It is neither eight-direction sprite playback nor a lower-frequency gameplay simulation. [The comparison record](reviews/p0-continuous-facing/README.md) reports its actual results and limits.
+The review-branch Release verifies and loads the canonical pages before play. Loading or invalid assets block simulation/input with recovery guidance; there is no invisible controllable hero or silent 3D fallback. Only idle, run and slash are captured. Unbaked slow walk/backpedal/strafe use run approximations; Guard, Dodge and other unbaked states use diagnostic idle pictures. Dodge must not select slash. The HUD identifies **Sprite preview · enemies and world are 3D** and labels **Preview pose: …**. Gameplay owns continuous facing, actual displacement, contact and accepted action timing.
 
-The world retains the fixed orthographic 35° downward pitch / 45° yaw camera. Historical character/robot/bridge exports are recoverable at the [cleanup checkpoint](legacy-cleanup-review.md), after their approved removal from the current tree; they are not app dependencies. The app retains the mannequin JSON and three combat WAVs; P1 adds a checked atlas manifest and two PNG pages without loading or rendering them. App-icon images are interface packaging.
+Debug retains the explicit candidate, existing [3D held-style control](../apple/sources/world/MannequinStyle.swift) and still-frame calibration. Fixture/fault/trace machinery is Debug-only. The hidden reference continues sampling/grip fitting, so reference grip checks neither certify visible sprite contact nor demonstrate CPU savings. Pages and render entities are shared/cached; picture changes do not decode/upload images per frame.
+
+The camera stays orthographic at 35° pitch / 45° yaw. The upright zero-bias card lacks per-pixel volume and dynamic character lighting/shadows. This preview assignment does not establish completed delivery, physical controls, sustained performance or GPU residency. Historical exports remain at the [cleanup checkpoint](legacy-cleanup-review.md); app-icon images remain interface packaging.
 
 ## Folder ownership
 
-Keep editable models/Actions in `blender/`, introduce top-level `sprites/` for sprite production, and put the **single canonical set of runtime outputs** in the app's existing resource tree. P1 introduces the production tools below and a single canonical generated output location; P2 owns the later presentation seam:
+Keep editable models/Actions in `blender/`, introduce top-level `sprites/` for sprite production, and put the **single canonical set of runtime outputs** in the app's existing resource tree. P1 owns the production tools below and one generated output location; SpriteAtlas/SpritePilot own the presentation seam:
 
 ```text
 blender/
@@ -40,7 +43,7 @@ apple/
       sprites/
         mannequin-atlas.json # generated animation, frame and provenance manifest
         mannequin-atlas-0.png # generated bounded page; more only within budget
-    world/                   # existing presentation seam; future bounded card presenter
+    world/                   # SpritePilot card presentation and retained 3D control
   tests/SpriteAssetTests.swift # built-bundle page presence, dimensions and SHA
 docs/
   sprite-asset-pipeline.md
@@ -58,7 +61,7 @@ The [Xcode project](../apple/Lauder.xcodeproj/project.pbxproj) synchronises `app
 2. **Capture:** a recipe freezes camera, lighting, scale, direction basis, clips and sampling. It consumes saved assets and the [capture contract](reviews/p0-visual-comparison/capture-contract.md); the current Blender review camera is not a sprite bake camera. Start with the bounded mannequin pilot, not all thirteen clips or historical character assets.
 3. **Pack:** produce bounded colour/alpha pages and one generated manifest in a temporary directory. Validate the complete set before replacing the committed runtime outputs together. Preserve fixed pose-union canvases per clip and heading with shared pixels-per-world-unit and ground origin; record every frame's pivot and rectangle. Keep gameplay travel outside the bake; normalise/reject horizontal root motion without erasing vertical body motion.
 4. **Validate/package:** check committed pages/metadata without launching Blender, then use the existing Apple build and resource audit. The [preflight](../apple/scripts/preflight.py), [contracts](../apple/scripts/contracts.py) and mutation tests now enumerate PNG payloads and manifest references; the native Bundle test requires preserved encoded bytes and dimensions. Both app configurations disable PNG compression and text stripping after actual build evidence showed either default could rewrite the validated payload; the [P1 record](reviews/p1-sprite-bake.md#validation-and-packaging) preserves the failed and successful packaging gates. Verify the built app contains exactly the intended assets and no scratch/source files.
-5. **Present:** a later P2 presenter reads resolved actor displacement, facing and accepted action phase. It selects a frame/UV rectangle and shares loaded atlas pages. It does not control collision, stairs, floor membership, hit timing or damage. Avoid a second animation clock, per-frame image loading, a SpriteKit layer or a generic renderer framework.
+5. **Present:** SpriteAtlas/SpritePilot read resolved actor displacement, facing and accepted action phase. It selects a frame/UV rectangle and shares loaded atlas pages. It does not control collision, stairs, floor membership, hit timing or damage. Avoid a second animation clock, per-frame image loading, a SpriteKit layer or a generic renderer framework.
 
 The manifest should record schema version; relative source/recipe/tool hashes; Blender and dependency versions; asset attribution/licence references; camera/axes/unit conversion; directions and actor-forward convention; world scale; page dimensions; pixel/alpha format; filtering/mip intent; frame rectangles/pivots; loops; and action-phase samples. Validate finite values, ranges, page bounds, missing/pointer payloads and input/output hashes. Reuse the existing Python validation approach rather than introducing a schema framework. A stored Blender version is provenance; byte-identical PNG regeneration across different Blender versions is not promised. Strict pixel-input hashes are separate from historical app-code provenance. Hosted bake-assembly tests compare every captured sample with the actual Stage, including bone/socket transforms, proxy geometry/materials and equipment. This catches semantic drift without forcing a new render for unrelated app comments; actual card raster/depth/colour acceptance remains P2.
 
@@ -68,7 +71,7 @@ The [research proposal](research/hybrid-sprite-rendering-proposal.md) retains th
 
 Keep runtime page resolution proportionate to measured screen footprint, rather than packaging high-resolution authoring masters. The initial fixed-footprint no-mip proposal needs filtering/edge tests; raw pixel byte counts exclude padding, decoding copies and GPU allocation. Measure actual texture residency, frame time and alpha overdraw before calling it mobile-safe.
 
-P1 must first prove numeric capture registration, pivots, alpha, bounded pages and provenance. Actual card-versus-mesh registration belongs to P2. P2 must compare actual sprite frames against the same 3D house/mannequin, preserve the existing routes and expose unsupported composed states rather than hiding a 3D fallback. It must pass the action/weapon-contact gate without quantising gameplay or weakening hit rules. Keep the existing 3D control until a decision is made. P3 still requires separately authorised physical-phone measurements and visual acceptance; Simulator routes or TestFlight availability do not replace those checks. Review each stage independently through the existing GitHub issues before expanding it.
+P1 must first prove numeric capture registration, pivots, alpha, bounded pages and provenance. Actual card-versus-mesh registration belongs to P2. P2 must compare actual sprite frames against the same 3D house/mannequin, preserve the existing routes and expose unsupported composed states rather than hiding a 3D fallback. It must pass the action/weapon-contact gate without quantising gameplay or weakening hit rules. The maintainer assigned the bounded review-branch phone preview; retain the Debug 3D control. Physical-phone measurements and visual acceptance remain unverified; Simulator routes or TestFlight availability do not replace those checks. Review each stage independently through the existing GitHub issues before expanding it.
 
 ## P1 canvas refinement
 

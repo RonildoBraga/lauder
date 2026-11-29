@@ -29,6 +29,133 @@ final class DuelStage {
   var environmentCutWallCount: Int { environment.cutWallCount }
 
   private let hero: Figure
+  private(set) var spritePilot: SpritePilot?
+  private var spriteRejected = false
+  var spriteEnabled: Bool { spritePilot?.isEnabled == true }
+  var spriteUnsupported: [String] { spritePilot?.unsupported ?? [] }
+  #if DEBUG
+    private var spriteCaptureVisibility: [(Entity, Bool)]?
+    var spritePresentation: SpritePresentation? { spritePilot?.presentation }
+  #endif
+
+  func enableSpritePilot() async throws {
+    guard spritePilot == nil else { return }
+    guard WorldCamera.pitchDegrees == 35, WorldCamera.projectionKind == "orthographic" else {
+      throw SpriteAtlas.Failure.invalid("the pilot requires the fixed 35° orthographic camera")
+    }
+    let resources = try await SpritePilot.shared()
+    guard spritePilot == nil else { return }
+    let pilot = SpritePilot(resources: resources)
+    hero.body.addChild(pilot.root)
+    spritePilot = pilot
+  }
+
+  private func presentSprite(_ fighter: DuelFighter) {
+    guard let spritePilot else {
+      if spriteRejected { hideHeroForInvalidSpritePilot() }
+      return
+    }
+    #if DEBUG
+      let reference = spriteReferenceLandmarks()
+    #else
+      let reference: [String: SIMD3<Float>] = [:]
+    #endif
+    spritePilot.present(
+      fighter: fighter, clip: hero.mannequin.selectedClip,
+      time: hero.mannequin.sampledPoseTime, reference: reference,
+      relativeTo: root)
+    // The disabled mesh continues sampling only as a reference, never as a visual fallback.
+    hero.drawnFacing.isEnabled = false
+    hero.weapon.isEnabled = false
+    hero.shield.isEnabled = false
+  }
+
+  func hideHeroForInvalidSpritePilot() {
+    spriteRejected = true
+    hero.drawnFacing.isEnabled = false
+    hero.weapon.isEnabled = false
+    hero.shield.isEnabled = false
+  }
+
+  #if DEBUG
+    func spriteReferenceLandmarks() -> [String: SIMD3<Float>] {
+      var result: [String: SIMD3<Float>] = [
+        "ground": hero.body.convert(position: .zero, to: root),
+        "hilt": hero.weapon.convert(position: .zero, to: root),
+        "bladeTip": hero.weapon.convert(position: [0, 0, -hero.bladeLength], to: root),
+        "rightGrip": hero.weapon.convert(position: [0, 0, 0.08], to: root),
+        "handR": hero.mannequin.rightHand.position(relativeTo: root),
+        "handL": hero.mannequin.leftHand.position(relativeTo: root),
+        "shieldGrip": hero.shield.convert(position: [0, 0, 0.08], to: root),
+      ]
+      for (key, bone) in [("root", "ROOT"), ("footL", "foot.L"), ("footR", "foot.R")] {
+        if let entity = hero.mannequin.root.findEntity(named: "hero.bone.\(bone)") {
+          result[key] = entity.position(relativeTo: root)
+        }
+      }
+      return result
+    }
+
+    /// Immutable calibration sample, not a run transition or independently advancing clock.
+    func presentSpriteFixture(_ fighter: DuelFighter, frame: SpriteAtlas.Frame) {
+      guard let spritePilot else { preconditionFailure("Sprite fixture requires loaded pages") }
+      hero.mannequin.resetMotion()
+      spritePilot.overrideFrame = frame
+      var sampled = fighter
+      let elevation = fighter.location.elevation(at: fighter.position)
+      if frame.clip == "slash" {
+        var action = DuelAction(kind: .slash, direction: Movement.facing(yaw: fighter.yaw))
+        let progress = frame.phaseProgress!
+        let p = action.profile
+        switch frame.phase! {
+        case "windup": action.elapsed = progress * p.windup
+        case "active": action.elapsed = p.windup + progress * p.active
+        default: action.elapsed = p.windup + p.active + progress * p.recovery
+        }
+        sampled.action = action
+        pose(hero, fighter: sampled, deltaTime: 0, elevation: elevation)
+      } else if frame.clip == "run" {
+        let clip = MannequinLibrary.shared.clips["run"]!
+        let seconds = frame.poseTime == 0 ? clip.duration : frame.poseTime
+        var before = sampled
+        before.position -= Movement.facing(yaw: sampled.yaw) * clip.nominalSpeed * seconds
+        pose(hero, fighter: before, deltaTime: 0, elevation: elevation)
+        pose(hero, fighter: sampled, deltaTime: seconds, elevation: elevation)
+      } else {
+        pose(hero, fighter: sampled, deltaTime: 0, elevation: elevation)
+      }
+      presentSprite(sampled)
+    }
+
+    func setSpriteFixtureVisibility(environmentVisible: Bool, cardVisible: Bool) {
+      if spriteCaptureVisibility == nil {
+        spriteCaptureVisibility = root.children.map { ($0, $0.isEnabled) }
+      }
+      for (entity, enabled) in spriteCaptureVisibility! {
+        let authoredLight = entity.components[DirectionalLightComponent.self] != nil
+        entity.isEnabled =
+          environmentVisible ? enabled : entity === hero.body || (authoredLight && enabled)
+      }
+      spritePilot?.root.isEnabled = cardVisible
+      for visual in enemies.values {
+        visual.figure.body.isEnabled = false
+        hideWarning(visual)
+      }
+      focusRing.isEnabled = false
+    }
+
+    func presentSpriteFixtureContext(_ fighter: DuelFighter, projection: CameraProjection) {
+      environment.presentCalibration(
+        fighter: fighter, projection: projection,
+        points: spritePilot?.visualPoints(relativeTo: root) ?? [])
+    }
+
+    func showSpriteFixtureReference(_ visible: Bool) {
+      hero.drawnFacing.isEnabled = visible
+      hero.weapon.isEnabled = visible
+      hero.shield.isEnabled = visible
+    }
+  #endif
   private var enemies: [Int: EnemyVisual] = [:]
   private var primaryEnemyID = 0
   var visualStyle: MannequinStyle { hero.mannequin.style }
@@ -175,6 +302,7 @@ final class DuelStage {
     presentFighters(
       hero: simulation.hero, opponents: [.init(id: 0, fighter: simulation.enemy)],
       deltaTime: deltaTime)
+    presentSprite(simulation.hero)
     let visual = enemyVisual(for: 0)
     visual.key = nil
     let fighter = simulation.enemy
@@ -194,11 +322,14 @@ final class DuelStage {
         offset: WorldCamera.offset, fieldOfView: WorldCamera.fieldOfView, over: run.hero.position,
         orthographicHeight: WorldCamera.orthographicHeight, elevation: run.heroElevation
       ).projection(aspect: 1)
-    environment.present(run, projection: view, deltaTime: deltaTime)
     let visible = run.visibleEnemies
     primaryEnemyID = run.activeEncounter ?? visible.first?.id ?? 0
     _ = enemyVisual(for: primaryEnemyID)
     presentFighters(hero: run.hero, opponents: visible, deltaTime: deltaTime)
+    presentSprite(run.hero)
+    environment.present(
+      run, projection: view, deltaTime: deltaTime,
+      heroVisualPoints: spritePilot?.visualPoints(relativeTo: root))
     focusRing.isEnabled = false
     if run.isFocused, let target = visible.first(where: { $0.id == run.activeEncounter }) {
       let fighter = target.fighter
@@ -252,6 +383,7 @@ final class DuelStage {
 
   func resetMotion() {
     hero.mannequin.resetMotion()
+    spritePilot?.reset()
     for visual in enemies.values {
       visual.figure.mannequin.resetMotion()
       visual.key = nil
