@@ -21,7 +21,9 @@ Authorise no production replacement yet. Seek approval for a small comparison in
 3. Try a small world-space sprite presenter at DuelStage's existing presentation seam, using shared page textures/UVs and existing resolved phase/displacement.
 4. Validate depth/occlusion, weapon/contact honesty, composed-state coverage and measured phone cost before adoption.
 
-Claude reviewed the proposal with no blocker in [#277](https://github.com/RonildoBraga/lauder/issues/277#issuecomment-7251133813). The maintainer then explicitly assigned P0 after addressing that feedback. P0 freezes the selected 35° camera and compares continuous 3D with eight drawn headings/12 Hz held base poses, keeping continuous props/live grip fitting and the same house/materials/lights. It does not assign sprite export/runtime, new art, phone delivery or merge. The [review disposition](../research/hybrid-sprite-rendering-proposal.md#claude-review-disposition-before-p0-implementation) records later upright-card, no-mip, per-clip-canvas and colour choices as proposals.
+Claude reviewed the proposal with no blocker in [#277](https://github.com/RonildoBraga/lauder/issues/277#issuecomment-7251133813). The maintainer then explicitly assigned P0 after addressing that feedback. P0 freezes the selected 35° camera and compares continuous 3D with eight drawn headings/12 Hz held base poses, keeping continuous props/live grip fitting and the same house/materials/lights. It does not change the production camera or assign art, phone delivery or merge. The [review disposition](../research/hybrid-sprite-rendering-proposal.md#claude-review-disposition-before-p0-implementation) records later upright-card, no-mip, per-clip-canvas and colour choices as proposals.
+
+Claude subsequently recorded a [relayed maintainer approval of the bounded P0–P2 pilot](https://github.com/RonildoBraga/lauder/issues/277#issuecomment-7251169768), quoting “Approve it” from the separate maintainer session (no public permalink). This is distinct from reviewer advice. Current work starts with P0; later stages depend on passing its gates and each keeps a separate PR/review. A failed gate stops dependent work. New art, merge, phone and TestFlight remain outside the pilot.
 
 ## Alternatives and trade-offs
 
@@ -54,7 +56,7 @@ The mannequin comparison establishes technical feasibility, not the eventual art
 
 - [x] Maintainer assigns P0 after Claude independently challenges the proposal in [#277](https://github.com/RonildoBraga/lauder/issues/277).
 - [x] Maintainer assigned [P0 camera/3D comparison #278](https://github.com/RonildoBraga/lauder/issues/278).
-- [ ] If warranted, assign [P1 bake/metadata #279](https://github.com/RonildoBraga/lauder/issues/279), then [P2 presentation #280](https://github.com/RonildoBraga/lauder/issues/280).
+- [ ] After prior gates pass, implement the relayed bounded pilot’s [P1 bake/metadata #279](https://github.com/RonildoBraga/lauder/issues/279), then [P2 presentation #280](https://github.com/RonildoBraga/lauder/issues/280).
 - [ ] Use [P3 phone/decision #281](https://github.com/RonildoBraga/lauder/issues/281) for measured adoption evidence, with Codex/Claude cross-review of code and results.
 
 Proposed phone targets/budgets in the research document are limits to agree, not measured achievements. No camera default, art replacement, source deletion, merge or TestFlight release follows automatically from this record.

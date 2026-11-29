@@ -165,7 +165,7 @@ Use the same camera, route, actor size and warm-up for comparisons. Match or rec
 
 ## Incremental work and stop gates
 
-Claude reviewed the proposal with no blocker in [#277](https://github.com/RonildoBraga/lauder/issues/277#issuecomment-7251133813). The maintainer has now assigned **P0 only**; its explicit task authorises that bounded comparison. P1/P2 sprite code and P3 phone/release remain outside this assignment. A later assignment may cover multiple PRs with agreed stop gates; no duplicate permission is needed within that assigned scope.
+Claude reviewed the proposal with no blocker in [#277](https://github.com/RonildoBraga/lauder/issues/277#issuecomment-7251133813). The maintainer directly assigned P0 after review. Claude subsequently recorded a [relayed maintainer approval of the bounded P0–P2 pilot](https://github.com/RonildoBraga/lauder/issues/277#issuecomment-7251169768), quoting “Approve it” from the separate maintainer session (no public permalink). This is distinct from reviewer advice. Current work starts with P0; later stages depend on passing its gates and each keeps a separate PR/review. A failed gate stops dependent work. New art, merge, phone and TestFlight remain outside the pilot.
 
 | Stage | Task | Evidence needed before continuing |
 | --- | --- | --- |
@@ -196,7 +196,7 @@ Future static props can use the same capture metadata with one pose. Keep walls,
 | No mips; clip-sized canvases | Adopt as the initial fixed-footprint sprite candidate, with shared scale/pivot and actual page/CPU/GPU measurements. The reviewer’s approximately 21 MiB raw-cell example excludes padding/page occupancy/duplicates; it is not a residency result or proof that 32 MiB fits. |
 | Bake weapons; optionally add attack headings | Later P1/P2 preferred test, not P0. Keep continuous 3D props/IK in P0. If eight baked views fail the sword/mark gate, a bounded 16-view attack trial may be proposed only within measured budget; do not silently raise budget or alter hit rules. |
 | Unsupported sprite states use a declared nearest sample | Diagnostic-only P2 approximation; no invisible 3D fallback. Log unsupported states and stop full-replacement acceptance if they misrepresent combat. P0 retains all current 3D clip composition. |
-| One bounded P0–P2 approval | Maintainer chose to start with P0. Proceed without asking again for P0; P1/P2 are not inferred from reviewer advice. Future explicit multi-stage approval can cover multiple PRs. P3/phone/release remain separate. |
+| One bounded P0–P2 approval | Direct P0 assignment plus the separately relayed bounded P0–P2 approval are recorded above. Start with P0, stop on failed gates, and keep separate reviewed PRs. P3/phone/release remain separate. |
 | Registration, occlusion, weapon and real-art gates | Retain. P0 proves its own live visual behaviour and identical rules; card registration, texture residency and sprite gates belong to P1/P2. Plain mannequin results establish technical behaviour, not the eventual art’s charm. |
 
 ## Review and evidence status
