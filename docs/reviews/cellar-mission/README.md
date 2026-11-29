@@ -1,6 +1,6 @@
 # Cellar mission — Simulator review
 
-Application/test/tooling source: **04cd61e6d21a89f275f91f5e02910bea2fd62292**. [PR #274](https://github.com/RonildoBraga/lauder/pull/274), tracked in [#272](https://github.com/RonildoBraga/lauder/issues/272). The complete standard check and all seven fresh rendered routes pass. Later documentation/images change no application, tests, tooling or resources. This mission is not included in TestFlight build 51.
+Application/test/tooling source: **04cd61e6d21a89f275f91f5e02910bea2fd62292**. [PR #274](https://github.com/RonildoBraga/lauder/pull/274), tracked in [#272](https://github.com/RonildoBraga/lauder/issues/272). The complete standard check and all seven fresh rendered routes pass. [Check 263](https://github.com/RonildoBraga/lauder/actions/runs/46218511681) passes on documentation checkpoint `93328d4`, whose application, tests, tooling and resources match that verified source. Later documentation/images change no application, tests, tooling or resources. This mission is delivered in [internal TestFlight 0.1.0 (52)](../../prototype-plan.md#internal-testflight-build-52--available); build 51 retains the previous house objectives.
 
 | Route | Result | Wind-up cues |
 | --- | --- | --- |
@@ -34,8 +34,16 @@ The outdoor exit completes the package mission even with both reset sentries unc
 
 ![Mission complete after the quiet route](mission-complete.jpg)
 
+## Build 52 recovery and visible version
+
+Frozen release source `06bf5d75eff4d267e19f5cc9dcfe3bd12620caaf` changes only build **51 → 52** above mission checkpoint `93328d4`; application, tests, tooling and resources otherwise match verified `04cd61e`. [Exact-source Check 264](https://github.com/RonildoBraga/lauder/actions/runs/46218992750) passes. Its additional recovery recording passes **4/4, 2.5 s, 146 frames**, including native Pause, released-input resume and Restart. The frame below is copied unchanged from the actual recording at 5.5 seconds and visibly shows **Lauder 0.1.0 (52)**. It is an original app capture under the project's MIT licence, stored as an 82,749-byte JPEG in ordinary Git.
+
+![Build 52 Pause version and mission objective](pause-build52.jpg)
+
+The [build 52 delivery record](../../prototype-plan.md#internal-testflight-build-52--available) verifies signed archive/audits, source CI, completed Apple processing, exact testing notes and unchanged existing-tester access. The image establishes Simulator identity, not physical phone installation or acceptance.
+
 ## Limits and next review
 
 Marked screenshots are asynchronous and are not exact simulation timestamps. Video, traces, summaries, full check logs and source fingerprints remain private; these selected JPEGs are ordinary Git review evidence. This is still one resident greybox house, one active local encounter, proximity interactions and a per-life package flag. The rear corridor is an authored quiet activation route, not a stealth system. No new inventory, enemy pathfinding, art or input is claimed.
 
-Independent implementation review found no blocker. Claude is requested to challenge whether the optional upstairs detour is worth its travel, the rear route reads fairly, healing remains independent and death persistence is understandable. Posting a request is not completed review. Simulator proof does not establish physical touch/controller comfort, sustained iPhone performance or enjoyment. Main/the stack remain unmerged; no mission release has occurred.
+Independent and hosted implementation/release reviews found no blocker. Claude is requested to challenge whether the optional upstairs detour is worth its travel, the rear route reads fairly, healing remains independent and death persistence is understandable. Posting a request is not completed review. Simulator proof does not establish physical touch/controller comfort, sustained iPhone performance or enjoyment. Main/the stack remain unmerged. Internal TestFlight build 52 is available, with release evidence recorded separately; physical mission acceptance and Claude’s requested response remain open.
