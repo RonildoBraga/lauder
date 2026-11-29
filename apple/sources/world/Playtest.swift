@@ -6,13 +6,14 @@
   /// Native command routes through the actual dungeon; never inject damage, poses or progress.
   @MainActor
   final class PlaytestRunner {
-    enum Route: Sendable { case journey, defence, recovery, focus, sprint, lunge }
+    enum Route: Sendable { case journey, defence, recovery, focus, sprint, lunge, shortcut }
     private nonisolated static let journey = Route.journey
     private nonisolated static let defence = Route.defence
     private nonisolated static let recovery = Route.recovery
     private nonisolated static let focus = Route.focus
     private nonisolated static let sprint = Route.sprint
     private nonisolated static let lunge = Route.lunge
+    private nonisolated static let shortcut = Route.shortcut
     nonisolated static let scenarios: [(String, Route)] = [
       ("outdoor-journey", journey),
       ("outdoor-defence", defence),
@@ -20,6 +21,7 @@
       ("outdoor-focus", focus),
       ("outdoor-sprint", sprint),
       ("outdoor-lunge", lunge),
+      ("outdoor-shortcut", shortcut),
     ]
     nonisolated static var scenarioNames: [String] { scenarios.map(\.0) }
 
@@ -71,6 +73,7 @@
       let encountersCleared: [Int]
       let shortcutOpen: Bool
       let healingUsed: Bool
+      let suppliesRecovered: Bool
       let marks: [Mark]
       let levelsVisited: [Int]
       let minimumElevation: Float
@@ -123,12 +126,13 @@
     }
     private var steps: Int {
       switch route {
-      case .journey: 9
+      case .journey: 8
       case .defence: 3
       case .recovery: 4
       case .focus: 5
       case .sprint: 5
       case .lunge: 4
+      case .shortcut: 8
       }
     }
 
@@ -143,7 +147,7 @@
           do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try
-              "seconds,heroX,heroZ,enemyX,enemyZ,heroHealth,enemyHealth,stamina,mode,focused,heroYaw,encounter,cleared,shortcut,healing,enemyAction,enemyPhase,warningVisible,warningTriangles,level,elevation,roofVisible,cutWalls,sprinting\n"
+              "seconds,heroX,heroZ,enemyX,enemyZ,heroHealth,enemyHealth,stamina,mode,focused,heroYaw,encounter,cleared,shortcut,healing,supplies,enemyAction,enemyPhase,warningVisible,warningTriangles,level,elevation,roofVisible,cutWalls,sprinting\n"
               .write(
                 to: folder.appendingPathComponent("trace.csv"), atomically: true, encoding: .utf8)
             try "".write(
@@ -158,7 +162,7 @@
     func input(world: GameWorld) -> InputRules.Raw {
       guard !isFinished else { return .init() }
       if frames < 3 { return .init() }
-      if world.run.outcome == .lost {
+      if world.run.outcome == .lost && !(route == .shortcut && stage == 4) {
         fail("The route lost its only attempt", world: world)
         return .init()
       }
@@ -169,6 +173,7 @@
       case .focus: return focusInput(world)
       case .sprint: return sprintInput(world)
       case .lunge: return lungeInput(world)
+      case .shortcut: return shortcutInput(world)
       }
     }
 
@@ -264,38 +269,22 @@
         if let input = walk(
           world,
           through: [
-            [-11.8, -1.8], [-8.5, -1.8], [-4, -1.8], [0.8, 0.1], [0.8, -4.55],
-            [-3.5, -4.55], [-3.5, -1.5], [-3.5, -4.55], [0.8, -4.55], [0.8, 0.1], [-4, 0.1],
-            [-4, -1.8],
-          ])
-        {
-          return input
-        }
-        guard world.run.visitedLevels.contains(.upper), world.run.currentLevel == .ground else {
-          fail("Upstairs discovery and stair return did not complete", world: world)
-          return .init()
-        }
-        completed = 5
-        mark("upstairs explored and returned")
-        advance()
-      case 5:
-        if let input = walk(
-          world,
-          through: [
-            [-8.5, -1.8], [-11.8, -1.8], [-12.5, 0.3], [-15, 0.3], [-15, -5.65], [-12.5, -5.65],
+            [-11.8, -1.8], [-12.5, 0.3], [-15, 0.3], [-15, -5.65], [-12.5, -5.65],
             [-12.5, -4],
           ])
         {
           return input
         }
-        guard world.run.currentLevel == .cellar, world.run.healingUsed else {
-          fail("The cellar find did not heal the real injury", world: world)
+        guard world.run.currentLevel == .cellar, world.run.healingUsed,
+          world.run.suppliesRecovered
+        else {
+          fail("The cellar did not recover supplies and heal the real injury", world: world)
           return .init()
         }
-        completed = 6
-        mark("cellar recovery discovered")
+        completed = 5
+        mark("cellar supplies recovered and injury healed")
         advance()
-      case 6:
+      case 5:
         if let input = walk(
           world,
           through: [
@@ -308,30 +297,144 @@
           fail("Cellar return or service shortcut did not open", world: world)
           return .init()
         }
-        completed = 7
+        completed = 6
         mark("cellar returned and service door opened")
         advance()
-      case 7:
+      case 6:
         if let input = walk(
           world, through: [[-19, -3], [-20, 5], [5, 5], DungeonLayout.heroSpawn])
         {
           return input
         }
-        completed = 8
+        completed = 7
         mark("outdoor shortcut returned to checkpoint")
         advance()
       default:
         if world.run.outcome != .won {
           return walk(world, through: [[6, 5], [6, -9.5], [-22.5, -9.5]]) ?? .init()
         }
-        guard world.run.clearedEncounters.count == 2, world.run.healingUsed, world.run.shortcutOpen,
-          levelsVisited == Set([-1, 0, 1]), minimumElevation <= -2.99, maximumElevation >= 2.99
+        guard world.run.clearedEncounters.count == 2, world.run.healingUsed,
+          world.run.suppliesRecovered, world.run.shortcutOpen,
+          levelsVisited == Set([-1, 0]), minimumElevation <= -2.99
         else {
-          fail("The exit did not retain the completed house journey", world: world)
+          fail("The direct supply mission did not finish without requiring upstairs", world: world)
           return .init()
         }
-        completed = 9
-        mark("outdoor exit reached")
+        completed = 8
+        mark("supplies brought to outdoor exit")
+        finish(world)
+      }
+      return .init()
+    }
+
+    /// Earn the optional upstairs shortcut, lose a real attempt, then use its quieter rear route.
+    private func shortcutInput(_ world: GameWorld) -> InputRules.Raw {
+      switch stage {
+      case 0:
+        if let input = enterFirstRoom(world) { return input }
+        completed = 1
+        mark("workshop entered for optional detour")
+        advance()
+      case 1:
+        if !world.run.clearedEncounters.contains(0) { return combatInput(world) }
+        completed = 2
+        mark("workshop cleared for upstairs access")
+        advance()
+      case 2:
+        if let input = walk(
+          world,
+          through: [
+            [-4, -1.8], [0.8, 0.1], [0.8, -4.55], [-3.5, -4.55], [-3.5, -1.5],
+            [-3.5, -4.55], [0.8, -4.55], [0.8, 0.1], [-4, 0.1], [-4, -1.8],
+          ])
+        {
+          return input
+        }
+        guard world.run.shortcutOpen, !world.run.suppliesRecovered,
+          world.run.clearedEncounters == [0], world.run.visitedLevels.contains(.upper),
+          world.run.currentLevel == .ground
+        else {
+          fail("The optional upstairs control did not open the rear entrance early", world: world)
+          return .init()
+        }
+        completed = 3
+        mark("upstairs control opens service entrance early")
+        advance()
+      case 3:
+        if world.run.activeEncounter != 1 {
+          return walk(world, through: [[-8.5, -1.8], [-11.8, -1.8]]) ?? .init()
+        }
+        advance()
+      case 4:
+        guard world.run.outcome == .lost else { return .init() }
+        completed = 4
+        mark("real combat death after earning shortcut")
+        advance()
+        return .init(keyboardAction: true)
+      case 5:
+        guard stageSeconds > 0.2, !world.controls.needsNeutralInput else { return .init() }
+        guard world.retries == 1, world.run.shortcutOpen, !world.run.suppliesRecovered,
+          !world.run.healingUsed, world.run.clearedEncounters.isEmpty,
+          world.run.visitedLevels == [.ground], world.run.hero.health == 100,
+          simd_distance(world.run.hero.position, DungeonLayout.heroSpawn) < 0.001
+        else {
+          fail("Death Retry did not retain only the earned shortcut", world: world)
+          return .init()
+        }
+        completed = 5
+        mark("death Retry retains shortcut and resets supplies")
+        advance()
+      case 6:
+        guard world.run.activeEncounter == nil else {
+          fail("The rear service route triggered a front-room encounter", world: world)
+          return .init()
+        }
+        if let input = walk(
+          world,
+          through: [
+            [5, 5], [-20, 5], [-20, -3], [-17, -3], [-17, 0.8], [-15, 0.8], [-15, 0.3],
+            [-15, -5.65], [-12.5, -5.65], [-12.5, -4],
+          ])
+        {
+          return input
+        }
+        guard world.run.currentLevel == .cellar, world.run.suppliesRecovered,
+          !world.run.healingUsed, world.run.hero.health == 100,
+          world.run.clearedEncounters.isEmpty
+        else {
+          fail(
+            "The shortcut did not reach supplies at full health without mandatory kills",
+            world: world)
+          return .init()
+        }
+        completed = 6
+        mark("quiet rear route recovers supplies and leaves medical reserve")
+        advance()
+      case 7:
+        if let input = walk(
+          world,
+          through: [
+            [-12.5, -5.65], [-15, -5.65], [-15, 0.3], [-15, 0.8], [-17, 0.8], [-17, -3], [-20, -3],
+          ])
+        {
+          return input
+        }
+        completed = 7
+        mark("supplies returned through service entrance")
+        advance()
+      default:
+        if world.run.outcome != .won {
+          return walk(world, through: [[-22.5, -9.5]]) ?? .init()
+        }
+        guard world.run.suppliesRecovered, world.run.clearedEncounters.isEmpty,
+          world.run.shortcutOpen, !world.run.healingUsed, world.run.hero.health == 100,
+          world.retries == 1
+        else {
+          fail("The earned shortcut did not finish a quieter retried mission", world: world)
+          return .init()
+        }
+        completed = 8
+        mark("shortcut mission exits without mandatory combat")
         finish(world)
       }
       return .init()
@@ -643,7 +746,7 @@
       default:
         guard stageSeconds > 0.15 else { return .init() }
         guard world.retries == 1, world.run.clearedEncounters.isEmpty,
-          !world.run.shortcutOpen, !world.run.healingUsed,
+          !world.run.shortcutOpen, !world.run.healingUsed, !world.run.suppliesRecovered,
           world.run.hero.health == DuelSimulation.heroMaxHealth,
           world.run.hero.action == nil,
           simd_distance(world.run.hero.position, DungeonLayout.heroSpawn) < 0.001
@@ -712,7 +815,7 @@
         append(
           "\(seconds),\(hero.position.x),\(hero.position.y),\(enemy.position.x),\(enemy.position.y),"
             + "\(hero.health),\(enemy.health),\(hero.stamina),\(world.session.mode),\(world.run.isFocused),\(hero.yaw),"
-            + "\(world.run.activeEncounter ?? -1),\(world.run.clearedEncounters.count),\(world.run.shortcutOpen),\(world.run.healingUsed),"
+            + "\(world.run.activeEncounter ?? -1),\(world.run.clearedEncounters.count),\(world.run.shortcutOpen),\(world.run.healingUsed),\(world.run.suppliesRecovered),"
             + "\(kind),\(phase),\(warningVisible),\(world.warningTriangleCount),"
             + "\(world.run.currentLevel.rawValue),\(world.run.heroElevation),\(world.environmentRoofVisible),"
             + "\(world.environmentCutWallCount),\(world.simulation.isSprinting)\n",
@@ -768,7 +871,8 @@
         warningsShown: seenWarnings.sorted(),
         windupsObserved: windupsObserved, windupsWarned: windupsWarned,
         encountersCleared: world.run.clearedEncounters.sorted(),
-        shortcutOpen: world.run.shortcutOpen, healingUsed: world.run.healingUsed, marks: marks,
+        shortcutOpen: world.run.shortcutOpen, healingUsed: world.run.healingUsed,
+        suppliesRecovered: world.run.suppliesRecovered, marks: marks,
         levelsVisited: levelsVisited.sorted(), minimumElevation: minimumElevation,
         maximumElevation: maximumElevation, roofHiddenFrames: roofHiddenFrames,
         cutawayFrames: cutawayFrames)

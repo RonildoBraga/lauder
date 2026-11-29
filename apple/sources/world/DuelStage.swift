@@ -36,9 +36,16 @@ final class DuelStage {
   private let thrustWarning = DuelStage.warning(kind: .thrust)
   private let reachableWarning = Entity()
   private let shortcutDoor = Entity()
+  private let suppliesAvailable = Entity()
+  private let suppliesRecovered = Entity()
   private let healingAvailable = Entity()
   private let healingSpent = Entity()
-  private let upperLookout = Entity()
+  private let upperControl = Entity()
+  private let upperControlLocked = Entity()
+  private let upperControlOpen = Entity()
+  private let exitMarker = Entity()
+  private let exitLocked = Entity()
+  private let exitReady = Entity()
   private var doorwayFrames: [Entity] = []
   private var clearedMarkers: [(Int, Entity)] = []
   private struct WarningKey: Equatable {
@@ -168,9 +175,16 @@ final class DuelStage {
     }
     shortcutDoor.isEnabled = !run.shortcutOpen && run.visibilityLevel != .cellar
     let atHealingLevel = run.currentLevel == DungeonLayout.healingLevel
+    suppliesAvailable.isEnabled = !run.suppliesRecovered && atHealingLevel
+    suppliesRecovered.isEnabled = run.suppliesRecovered && atHealingLevel
     healingAvailable.isEnabled = !run.healingUsed && atHealingLevel
     healingSpent.isEnabled = run.healingUsed && atHealingLevel
-    upperLookout.isEnabled = run.currentLevel == .upper
+    upperControl.isEnabled = run.currentLevel == .upper
+    upperControlLocked.isEnabled = !run.shortcutOpen
+    upperControlOpen.isEnabled = run.shortcutOpen
+    exitMarker.isEnabled = run.currentLevel == DungeonLayout.exitLevel && !run.isOnStairs
+    exitLocked.isEnabled = !run.suppliesRecovered
+    exitReady.isEnabled = run.suppliesRecovered
     for frame in doorwayFrames { frame.isEnabled = run.visibilityLevel != .cellar }
     for (id, marker) in clearedMarkers {
       marker.isEnabled = run.clearedEncounters.contains(id) && run.visibilityLevel != .cellar
@@ -253,12 +267,33 @@ final class DuelStage {
           color: UIColor(red: 0.38, green: 0.31, blue: 0.21, alpha: 1)))
     }
     root.addChild(shortcutDoor)
-    let cache = DungeonLayout.healingPosition
+    // Both finds use the same rule-owned proximity area, but separate silhouettes and
+    // states keep a full-health mission pickup from looking like a consumed medical reserve.
+    let cache = DungeonLayout.healingPosition + SIMD2<Float>(0.34, 0)
+    let package = DungeonLayout.healingPosition - SIMD2<Float>(0.34, 0)
+    suppliesAvailable.name = "dungeon.supplies.available"
+    suppliesRecovered.name = "dungeon.supplies.recovered"
+    suppliesAvailable.addChild(
+      Self.box(
+        size: [0.5, 0.3, 0.48], position: [package.x, 0.15, package.y],
+        color: UIColor(red: 0.68, green: 0.51, blue: 0.22, alpha: 1)))
+    suppliesAvailable.addChild(
+      Self.lamp(
+        size: [0.12, 0.025, 0.48], position: [package.x, 0.313, package.y],
+        color: UIColor(red: 0.97, green: 0.82, blue: 0.46, alpha: 1)))
+    suppliesRecovered.addChild(
+      Self.box(
+        size: [0.5, 0.035, 0.48], position: [package.x, 0.0175, package.y],
+        color: UIColor(red: 0.23, green: 0.22, blue: 0.18, alpha: 1)))
+    suppliesAvailable.position.y = DungeonLayout.level(DungeonLayout.healingLevel).elevation
+    suppliesRecovered.position.y = suppliesAvailable.position.y
+    root.addChild(suppliesAvailable)
+    root.addChild(suppliesRecovered)
     healingAvailable.name = "dungeon.healing.available"
     healingSpent.name = "dungeon.healing.spent"
     healingSpent.isEnabled = false
     let supply = Self.box(
-      size: [0.55, 0.12, 0.55], position: [cache.x, 0.06, cache.y],
+      size: [0.5, 0.12, 0.48], position: [cache.x, 0.06, cache.y],
       color: UIColor(red: 0.22, green: 0.46, blue: 0.4, alpha: 1))
     healingAvailable.addChild(supply)
     for size: SIMD3<Float> in [[0.12, 0.035, 0.38], [0.38, 0.035, 0.12]] {
@@ -269,22 +304,38 @@ final class DuelStage {
     }
     healingSpent.addChild(
       Self.box(
-        size: [0.55, 0.055, 0.55], position: [cache.x, 0.027, cache.y],
+        size: [0.5, 0.055, 0.48], position: [cache.x, 0.0275, cache.y],
         color: UIColor(red: 0.12, green: 0.18, blue: 0.17, alpha: 1)))
     healingAvailable.position.y = DungeonLayout.level(DungeonLayout.healingLevel).elevation
     healingSpent.position.y = healingAvailable.position.y
     root.addChild(healingAvailable)
     root.addChild(healingSpent)
-    upperLookout.name = "environment.upper-discovery"
-    upperLookout.addChild(
+    upperControl.name = "environment.upper-door-control"
+    upperControl.position = [
+      DungeonLayout.upperDiscovery.x, DungeonLayout.level(.upper).elevation,
+      DungeonLayout.upperDiscovery.y,
+    ]
+    upperControl.addChild(
+      Self.box(
+        size: [0.48, 0.55, 0.38], position: [0, 0.275, 0],
+        color: UIColor(red: 0.22, green: 0.24, blue: 0.25, alpha: 1)))
+    upperControlLocked.name = "environment.upper-door-control.locked"
+    upperControlLocked.addChild(
       Self.lamp(
-        size: [0.75, 0.025, 0.75],
-        position: [
-          DungeonLayout.upperDiscovery.x, DungeonLayout.level(.upper).elevation + 0.015,
-          DungeonLayout.upperDiscovery.y,
-        ],
+        size: [0.75, 0.025, 0.75], position: [0, 0.015, 0],
         color: UIColor(red: 0.78, green: 0.7, blue: 0.42, alpha: 1)))
-    root.addChild(upperLookout)
+    upperControlOpen.name = "environment.upper-door-control.open"
+    upperControlOpen.addChild(
+      Self.lamp(
+        size: [0.75, 0.025, 0.75], position: [0, 0.015, 0],
+        color: UIColor(red: 0.42, green: 0.82, blue: 0.65, alpha: 1)))
+    upperControlOpen.addChild(
+      Self.lamp(
+        size: [0.3, 0.035, 0.2], position: [0, 0.57, 0],
+        color: UIColor(red: 0.65, green: 0.95, blue: 0.77, alpha: 1)))
+    upperControl.addChild(upperControlLocked)
+    upperControl.addChild(upperControlOpen)
+    root.addChild(upperControl)
     for encounter in DungeonLayout.encounters {
       let marker = Self.lamp(
         size: [0.42, 0.025, 0.42], position: [encounter.home.x, 0.015, encounter.home.y],
@@ -301,11 +352,24 @@ final class DuelStage {
     checkpoint.name = "dungeon.checkpoint"
     root.addChild(checkpoint)
     let exit = DungeonLayout.exitPosition
-    let destination = Self.lamp(
-      size: [0.9, 0.025, 0.9], position: [exit.x, 0.016, exit.y],
-      color: UIColor(red: 0.72, green: 0.61, blue: 0.38, alpha: 1))
-    destination.name = "dungeon.exit"
-    root.addChild(destination)
+    exitMarker.name = "dungeon.exit"
+    exitLocked.name = "dungeon.exit.locked"
+    exitLocked.addChild(
+      Self.lamp(
+        size: [0.9, 0.025, 0.9], position: [exit.x, 0.016, exit.y],
+        color: UIColor(red: 0.28, green: 0.28, blue: 0.24, alpha: 1)))
+    exitReady.name = "dungeon.exit.ready"
+    exitReady.addChild(
+      Self.lamp(
+        size: [0.9, 0.025, 0.9], position: [exit.x, 0.016, exit.y],
+        color: UIColor(red: 0.45, green: 0.87, blue: 0.68, alpha: 1)))
+    exitReady.addChild(
+      Self.lamp(
+        size: [0.12, 0.04, 0.55], position: [exit.x, 0.045, exit.y],
+        color: UIColor(red: 0.85, green: 0.98, blue: 0.86, alpha: 1)))
+    exitMarker.addChild(exitLocked)
+    exitMarker.addChild(exitReady)
+    root.addChild(exitMarker)
   }
 
   private func addDoorway(name: String, centre: SIMD2<Float>, width: Float, alongX: Bool) {

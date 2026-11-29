@@ -12,7 +12,7 @@ final class GameWorld {
   let session = GameSession()
   private(set) var run = DungeonRun()
   var simulation: DuelSimulation { run.simulation }
-  private(set) var observation = "Explore the courtyard. Find a way through the house."
+  private(set) var observation = "Recover the cellar supplies and bring them outside."
   private(set) var retries = 0
   private(set) var hasReceivedInput = false
 
@@ -72,12 +72,13 @@ final class GameWorld {
 
   func retry() {
     run.retry()
-    resetPresentation(message: "Back at the checkpoint. An opened shortcut stays open.")
+    resetPresentation(message: "Supplies reset. An opened service entrance stays open.")
   }
 
   func restart() {
     run.restart()
-    resetPresentation(message: "A fresh journey. The shortcut and healing find are reset.")
+    resetPresentation(
+      message: "Fresh mission. Supplies and medical reserve restored; service door closed.")
   }
 
   private func resetPresentation(message: String) {
@@ -230,9 +231,12 @@ final class GameWorld {
         observation = "An opening earned."
       case .encounterStarted: observation = "An enemy guards the room. Keep a retreat route."
       case .encounterCleared: observation = "Passage clear. Explore before moving on."
-      case .healed: observation = "Recovered health. This find is spent until your next life."
-      case .shortcutOpened: observation = "Shortcut opened. The checkpoint is close again."
-      case .finished(.won): observation = "The route is clear. You found the way through."
+      case .healed: observation = "Medical reserve used. Health recovered for this attempt."
+      case .suppliesRecovered:
+        observation = "Cellar supplies secured. Return to the southwest street exit."
+      case .shortcutOpened:
+        observation = "West service door opened. The rear route reaches the cellar."
+      case .finished(.won): observation = "Supplies brought safely outside. Mission complete."
       case .finished(.lost): observation = "Return to the checkpoint and try another approach."
       default: break
       }

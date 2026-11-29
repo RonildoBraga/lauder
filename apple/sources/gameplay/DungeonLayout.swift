@@ -125,7 +125,7 @@ enum DungeonLayout {
       id: 0, level: .ground, home: [-2, -1.5], activation: box(-5.6, -4.6, 1.6, 1.6),
       leash: 5.5, firstAttack: .sweep),
     Encounter(
-      id: 1, level: .ground, home: [-12.75, -3], activation: box(-17.6, -6.6, -11.4, 0.6),
+      id: 1, level: .ground, home: [-12.75, -3], activation: box(-14, -6.6, -11.4, 0.6),
       leash: 5.5, firstAttack: .thrust),
   ]
 

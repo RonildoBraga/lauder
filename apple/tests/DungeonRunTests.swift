@@ -64,7 +64,7 @@ struct DungeonRunTests {
     try #require(run.currentLevel == .upper && !run.isOnStairs)
     #expect(run.heroElevation == 3 && run.visitedLevels == [.ground, .upper])
     try walk(&run, to: DungeonLayout.upperDiscovery)
-    #expect(run.upperSurveyed)
+    #expect(run.shortcutOpen)
     for _ in 0..<120 {
       run.step(.init(attackPressed: true, focusPressed: true), deltaTime: 1 / 120)
     }
@@ -166,7 +166,8 @@ struct DungeonRunTests {
     try walk(&run, to: DungeonLayout.secondEntry)
     try walk(&run, to: DungeonLayout.healingPosition)
     #expect(
-      !run.healingUsed && run.hero.health == injuredHealth, "no supply pickup through a floor")
+      !run.healingUsed && !run.suppliesRecovered && run.hero.health == injuredHealth,
+      "no package or healing pickup through a floor")
     for point: SIMD2<Float> in [[-12.5, 0.4], [-15, 0.4], [-15, -5.45]] {
       try walk(&run, to: point)
     }
@@ -174,7 +175,8 @@ struct DungeonRunTests {
     #expect(run.enemy == nil && run.visibleEnemy == nil)
     _ = run.takeEvents()
     try walk(&run, to: DungeonLayout.healingPosition)
-    #expect(run.healingUsed && run.hero.health == min(100, injuredHealth + 40))
+    #expect(
+      run.suppliesRecovered && run.healingUsed && run.hero.health == min(100, injuredHealth + 40))
     #expect(run.takeEvents().contains { if case .healed = $0 { true } else { false } })
     try walk(&run, to: [-15, -5.45])
     try walk(&run, to: [-15, 0.4])
@@ -184,7 +186,7 @@ struct DungeonRunTests {
     #expect(run.shortcutOpen)
     run.retry()
     #expect(run.shortcutOpen && run.currentLevel == .ground && run.heroElevation == 0)
-    #expect(run.visitedLevels == [.ground] && !run.upperSurveyed && !run.healingUsed)
+    #expect(run.visitedLevels == [.ground] && !run.suppliesRecovered && !run.healingUsed)
     #expect(run.clearedEncounters.isEmpty && run.hero.health == 100)
     run.restart()
     #expect(!run.shortcutOpen && run.visitedLevels == [.ground])

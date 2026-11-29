@@ -213,11 +213,11 @@ struct GameView: View {
 
   private var outcomePanel: some View {
     VStack(spacing: 12) {
-      Text(world.run.outcome == .won ? "Route cleared" : "Try another approach")
+      Text(world.run.outcome == .won ? "Mission complete" : "Try another approach")
         .font(.title3.bold())
       Text(
         world.run.outcome == .won
-          ? "You found the way through. Start again to try a different approach."
+          ? "Supplies delivered. Start again to try a different approach."
           : "Return to the checkpoint. An opened shortcut stays open."
       )
       .font(.caption)

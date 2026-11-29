@@ -67,15 +67,17 @@ Enable **Capture Keyboard** in Device Hub before playing. Tap Escape for Pause/R
 ```
 
 ```bash
-./apple/scripts/playtest outdoor-journey outdoor-defence outdoor-recovery outdoor-focus outdoor-sprint
+./apple/scripts/playtest outdoor-journey outdoor-defence outdoor-recovery outdoor-focus outdoor-sprint outdoor-lunge outdoor-shortcut
 ```
 
 It builds the Debug app, launches it with `-LauderPlaytest <scenario>`, records the screen and reports pass/fail with reasons, frame/simulation times, health/stamina, actual contacts, blocks, evasions and Retry. Summaries also report actual camera projection, pitch, offset, optional orthographic vertical span and observed attack-warning kinds. It saves marked screenshots, video, traces and summaries under `.local/playtest/<time>/`, which Git ignores, or under `--output`.
 
 Use `./apple/scripts/playtest --list` for the current scenario names. The scenario families cover:
 
-- The complete outdoor/house journey: native fights, upstairs discovery, cellar recovery, continuous stairs, a service-door return shortcut and the real exit.
+- The direct cellar-package mission: native fights, real injury/healing, continuous stairs, inside-latch return and the real exit, without an upstairs requirement.
+- The optional upstairs control, real combat death and native Retry, then the retained rear entrance reaching supplies/exit without mandatory kills or consumed medicine.
 - Faster sprint travel, actual stamina expenditure, exhaustion and release/recovery.
+- A committed thrust, perpendicular sidestep and manually requested recovery counter.
 - First-room directional blocking and timed dodge contact; native stage/world tests verify warning phase disappearance and interruption/reset cleanup.
 - Pause/release/resume, fresh movement and native Restart.
 - Active-enemy focus, backpedal/strafe, focus reset and exploration continuing after the first kill.
@@ -100,7 +102,7 @@ To record comparable defensive and boundary/focus moments:
 
 Both scripts accept only `perspective` or `orthographic`, forwarding the Debug-only `-LauderCameraProjection` argument. They also retain `--camera-pitch 30.5`, `35` or `40`, forwarding `-LauderCameraPitch`. Release ignores both overrides and uses the working preview's fixed orthographic 35° view. The perspective comparison uses a 24° vertical FOV; orthographic uses a full vertical world span of approximately 14.998 m at 35°. Both retain 45° yaw, matching follow/focus behaviour and centred actor size. Projection selection changes no input or combat rule. Compare corresponding marked phases with their recorded timestamps: screenshot capture is asynchronous, so separate runs do not promise identical poses. The projection comparison adds no orbit, user zoom or alternate playable scene.
 
-The small outdoor/house route is the only playable scene. Pause offers **Resume** and **Restart**; the outcome panel offers immediate Retry. There is no level selector, party switch or weapon bench. Room kills continue exploration; death Retry retains an opened shortcut, while Pause Restart resets the entire run. Test-only historical collision geometry is retained without the removed bridge policy. The [prototype plan](docs/prototype-plan.md) records current scope and verification; [bridge history](docs/bridge-prototype-plan.md) retains the earlier evidence.
+The small outdoor/house route is the only playable scene. Pause offers **Resume** and **Restart**; the outcome panel offers immediate Retry. There is no level selector, party switch or weapon bench. Room kills continue exploration; recover the cellar package and reach the outdoor exit to finish. Death Retry resets the package/medical reserve/encounters while retaining an opened shortcut; Pause Restart also closes it. Test-only historical collision geometry is retained without the removed bridge policy. The [prototype plan](docs/prototype-plan.md) records current scope and verification; [bridge history](docs/bridge-prototype-plan.md) retains the earlier evidence.
 
 If the Simulator keeps crashing in Apple's **PosterBoard** at startup, before Lauder launches, create a new Simulator device rather than looking for the cause in Lauder.
 

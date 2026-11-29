@@ -35,11 +35,20 @@
       case "outdoor-journey":
         #expect(summary.outcome == "won" && summary.heroHits >= 10 && summary.heroHealth > 0)
         #expect(summary.encountersCleared == [0, 1])
-        #expect(summary.shortcutOpen && summary.healingUsed)
+        #expect(summary.shortcutOpen && summary.healingUsed && summary.suppliesRecovered)
         #expect(summary.retries == 0)
+        #expect(summary.levelsVisited == [-1, 0])
+        #expect(summary.minimumElevation < -2.99 && summary.maximumElevation == 0)
+        #expect(summary.roofHiddenFrames > 0 && summary.cutawayFrames > 0)
+      case "outdoor-shortcut":
+        #expect(summary.outcome == "won" && summary.heroHealth == 100)
+        #expect(summary.encountersCleared.isEmpty && summary.heroHits == 0)
+        #expect(summary.shortcutOpen && summary.suppliesRecovered && !summary.healingUsed)
+        #expect(summary.retries == 1)
         #expect(summary.levelsVisited == [-1, 0, 1])
         #expect(summary.minimumElevation < -2.99 && summary.maximumElevation > 2.99)
         #expect(summary.roofHiddenFrames > 0 && summary.cutawayFrames > 0)
+        #expect(summary.marks.contains { $0.name == "real combat death after earning shortcut" })
       case "outdoor-sprint":
         #expect(summary.heroHealth == 100 && summary.heroHits == 0)
         #expect(summary.stamina > 0 && summary.stamina < 60)

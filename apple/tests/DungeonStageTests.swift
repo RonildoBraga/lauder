@@ -7,6 +7,92 @@ import simd
 @MainActor
 struct DungeonStageTests {
   @Test
+  func missionMarkersKeepFullHealthSuppliesSeparateFromMedicalAndRestoreOnRetry() throws {
+    var run = try MissionTestRoute.unlockedRun()
+    let stage = DuelStage()
+    let supplies = try #require(stage.root.findEntity(named: "dungeon.supplies.available"))
+    let recovered = try #require(stage.root.findEntity(named: "dungeon.supplies.recovered"))
+    let medical = try #require(stage.root.findEntity(named: "dungeon.healing.available"))
+    let spent = try #require(stage.root.findEntity(named: "dungeon.healing.spent"))
+    let door = try #require(stage.root.findEntity(named: "dungeon.shortcut.closed"))
+    let control = try #require(stage.root.findEntity(named: "environment.upper-door-control"))
+    let lockedControl = try #require(
+      control.findEntity(named: "environment.upper-door-control.locked"))
+    let openControl = try #require(control.findEntity(named: "environment.upper-door-control.open"))
+    let exit = try #require(stage.root.findEntity(named: "dungeon.exit"))
+    let lockedExit = try #require(exit.findEntity(named: "dungeon.exit.locked"))
+    let readyExit = try #require(exit.findEntity(named: "dungeon.exit.ready"))
+
+    stage.present(run, deltaTime: 0)
+    #expect(control.isEnabled && openControl.isEnabled && !lockedControl.isEnabled)
+    #expect(!door.isEnabled && !supplies.isEnabled && !medical.isEnabled && !exit.isEnabled)
+    run.retry()
+    stage.present(run, deltaTime: 0)
+    #expect(!control.isEnabled && openControl.isEnabled && !door.isEnabled)
+    #expect(exit.isEnabled && lockedExit.isEnabled && !readyExit.isEnabled)
+
+    try MissionTestRoute.enterCellar(&run)
+    try #require(run.hero.health == DuelSimulation.heroMaxHealth && !run.suppliesRecovered)
+    stage.present(run, deltaTime: 0)
+    #expect(supplies.isEnabled && !recovered.isEnabled)
+    #expect(medical.isEnabled && !spent.isEnabled && !exit.isEnabled)
+    try #require(walk(&run, to: DungeonLayout.healingPosition))
+    try #require(run.suppliesRecovered && !run.healingUsed)
+    let hero = run.hero
+    let minimums = run.obstacles.map(\.minimum)
+    let maximums = run.obstacles.map(\.maximum)
+    for _ in 0..<3 { stage.present(run, deltaTime: DuelSimulation.fixedStep) }
+    #expect(!supplies.isEnabled && recovered.isEnabled)
+    #expect(medical.isEnabled && !spent.isEnabled, "full-health mission pickup preserves medicine")
+    #expect(run.hero == hero, "markers do not award healing or move the hero")
+    #expect(run.obstacles.map(\.minimum) == minimums && run.obstacles.map(\.maximum) == maximums)
+
+    try MissionTestRoute.returnOutside(&run)
+    stage.present(run, deltaTime: 0)
+    #expect(run.outcome == .won && exit.isEnabled && readyExit.isEnabled && !lockedExit.isEnabled)
+    #expect(!supplies.isEnabled && !recovered.isEnabled && !medical.isEnabled && !spent.isEnabled)
+    run.retry()
+    stage.resetMotion()
+    stage.present(run, deltaTime: 0)
+    #expect(exit.isEnabled && lockedExit.isEnabled && !readyExit.isEnabled)
+    #expect(!door.isEnabled && openControl.isEnabled)
+    try MissionTestRoute.enterCellar(&run)
+    stage.present(run, deltaTime: 0)
+    #expect(supplies.isEnabled && !recovered.isEnabled && medical.isEnabled && !spent.isEnabled)
+    run.restart()
+    stage.resetMotion()
+    stage.present(run, deltaTime: 0)
+    #expect(door.isEnabled && lockedControl.isEnabled && !openControl.isEnabled)
+    #expect(exit.isEnabled && lockedExit.isEnabled && !readyExit.isEnabled)
+  }
+
+  @Test
+  func packageAndMedicalGeometryAreDistinctInsideTheSharedTriggerAndNeverSolid() throws {
+    let stage = DuelStage()
+    let package = try #require(stage.root.findEntity(named: "dungeon.supplies.available"))
+    let medical = try #require(stage.root.findEntity(named: "dungeon.healing.available"))
+    let packageBounds = package.visualBounds(relativeTo: stage.root)
+    let medicalBounds = medical.visualBounds(relativeTo: stage.root)
+    for bounds in [packageBounds, medicalBounds] {
+      #expect(DungeonLayout.healingArea.contains([bounds.min.x, bounds.min.z]))
+      #expect(DungeonLayout.healingArea.contains([bounds.max.x, bounds.max.z]))
+      #expect(abs(bounds.min.y - DungeonLayout.level(.cellar).elevation) < 0.0001)
+    }
+    #expect(packageBounds.max.x + 0.1 < medicalBounds.min.x)
+    #expect(packageBounds.extents.y > medicalBounds.extents.y)
+    for name in [
+      "dungeon.supplies.available", "dungeon.supplies.recovered", "dungeon.healing.available",
+      "dungeon.healing.spent", "environment.upper-door-control", "dungeon.exit",
+    ] {
+      let marker = try #require(stage.root.findEntity(named: name))
+      for entity in descendants(of: marker) {
+        #expect(entity.components[CollisionComponent.self] == nil)
+        #expect(entity.components[InputTargetComponent.self] == nil)
+      }
+    }
+  }
+
+  @Test
   func buildingWallsRetainSharedFootprintsWhileOnlyTheirVisualTopsCutAway() throws {
     let stage = DuelStage()
     for storey in DungeonLayout.levels {
@@ -208,5 +294,9 @@ struct DungeonStageTests {
       if run.outcome != .fighting { return false }
     }
     return false
+  }
+
+  private func descendants(of root: Entity) -> [Entity] {
+    [root] + root.children.flatMap { descendants(of: $0) }
   }
 }
