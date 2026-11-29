@@ -97,7 +97,11 @@ struct GameView: View {
     HStack(alignment: .top, spacing: 12) {
       VStack(alignment: .leading, spacing: 4) {
         if world.spriteEnabled {
-          Text("Sprite preview · enemies and world are 3D").font(.caption2)
+          Text(
+            world.houseTexturesEnabled
+              ? "Sprite preview · baked workshop · 3D world"
+              : "Sprite preview · enemies and world are 3D"
+          ).font(.caption2)
         }
         HStack(spacing: 10) {
           meter(

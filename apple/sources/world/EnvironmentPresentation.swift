@@ -19,26 +19,30 @@ final class EnvironmentPresentation {
   private var presented = false
   private(set) var cutWallCount = 0
   var roofVisible: Bool { roof.isEnabled }
+  private var textureBoxes: [HouseTexturePilot.Tracked] = []
+  private var textureTask: Task<Void, Error>?
+  private(set) var houseTexturesEnabled = false
   #if DEBUG
-    private var textureBoxes: [HouseTexturePilot.Tracked] = []
-    private var textureTask: Task<Void, Error>?
     var houseTextureSnapshot: HouseTexturePilot.Snapshot {
       HouseTexturePilot.snapshot(textureBoxes)
     }
 
-    func enableHouseTextures() async throws {
-      if let textureTask {
-        try await textureTask.value
-        return
-      }
-      let task = Task { try await HouseTexturePilot.apply(textureBoxes) }
-      textureTask = task
-      do { try await task.value } catch {
-        textureTask = nil
-        throw error
-      }
-    }
   #endif
+  func enableHouseTextures() async throws {
+    if let textureTask {
+      try await textureTask.value
+      return
+    }
+    let task = Task {
+      try await HouseTexturePilot.apply(textureBoxes)
+      houseTexturesEnabled = true
+    }
+    textureTask = task
+    do { try await task.value } catch {
+      textureTask = nil
+      throw error
+    }
+  }
 
   struct Appearance {
     var opacity: Float = 1
@@ -481,14 +485,12 @@ final class EnvironmentPresentation {
       mesh: .generateBox(size: size),
       materials: [SimpleMaterial(color: color, roughness: 1, isMetallic: false)])
     model.position = position
-    #if DEBUG
-      var r: CGFloat = 0
-      var g: CGFloat = 0
-      var b: CGFloat = 0
-      var a: CGFloat = 0
-      color.getRed(&r, green: &g, blue: &b, alpha: &a)
-      textureBoxes.append(.init(entity: model, size: size, colour: [Float(r), Float(g), Float(b)]))
-    #endif
+    var r: CGFloat = 0
+    var g: CGFloat = 0
+    var b: CGFloat = 0
+    var a: CGFloat = 0
+    color.getRed(&r, green: &g, blue: &b, alpha: &a)
+    textureBoxes.append(.init(entity: model, size: size, colour: [Float(r), Float(g), Float(b)]))
     return model
   }
 
