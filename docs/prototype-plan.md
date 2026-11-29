@@ -22,7 +22,7 @@ The earlier normal-main source `e97e91b` / build54 archive passed its bound chec
 
 The complete source and archive-bound checks, exact-source CI and actual Simulator evidence are recorded above. Signing, archive and matching symbols are verified. Coordinator pre/post audits pass **227 / 398 assertions**; independent pre/post audits also pass **227 / 398 assertions**. The archive fingerprint remains unchanged after upload and the independent post audit completed at **09:36:51 UTC on 29 November 2026**. Private archives, symbols, receipts, full readbacks and recordings remain outside Git.
 
-The single API-authenticated upload succeeded at **09:33:25 UTC on 29 November 2026**. Fresh Apple readback at **09:36:13 UTC** confirms **COMPLETE**, zero upload errors, **VALID**, unexpired, **INTERNAL_ONLY**, **IN_BETA_TESTING** and availability to the existing intended testers. Actual app/build and group/build/tester relationships are verified; original group and tester membership are unchanged. This verifies processing and access, not only upload-command success.
+The single API-authenticated upload succeeded at **09:33:02 UTC on 29 November 2026**. Fresh Apple readback at **09:36:13 UTC** confirms **COMPLETE**, zero upload errors, **VALID**, unexpired, **INTERNAL_ONLY**, **IN_BETA_TESTING** and availability to the existing intended testers. Actual app/build and group/build/tester relationships are verified; original group and tester membership are unchanged. This verifies processing and access, not only upload-command success.
 
 Exact **en-AU** testing notes were read back at **09:36:19 UTC**, with locale, actual related build **54** and availability verified again at **09:36:20 UTC**:
 
