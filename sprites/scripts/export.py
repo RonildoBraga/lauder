@@ -51,21 +51,35 @@ def canvases(frames, recipe, ppm):
 
 def layout(frames, canvas, maximum):
     pages, positions = [], {}
-    page, x, y, row = 0, 0, 0, 0
-    for frame in sorted(frames, key=lambda f: (-canvas[f["id"]][1], f["clip"], f["direction"], f["sample"])):
+    # First-fit shelves reuse transparent-margin space left in earlier rows and pages.
+    # Heights descend, so an existing shelf never grows or shifts a placed frame.
+    ordered = sorted(frames, key=lambda f: (-canvas[f["id"]][1], f["clip"], f["direction"], f["sample"]))
+    for frame in ordered:
         width, height = canvas[frame["id"]]
-        if width > maximum or height > maximum:
+        if not (0 < width <= maximum and 0 < height <= maximum):
             raise ValueError("A fixed-scale packed frame exceeds the bounded page")
-        if x + width > maximum:
-            x, y, row = 0, y + row, 0
-        if y + height > maximum:
-            page, x, y, row = page + 1, 0, 0, 0
-        while len(pages) <= page:
-            pages.append([0, 0])
-        positions[frame["id"]] = page, [x, y, width, height]
-        pages[page] = [max(pages[page][0], x + width), max(pages[page][1], y + height)]
-        x, row = x + width, max(row, height)
-    return [[math.ceil(value / 4) * 4 for value in size] for size in pages], positions
+        placement = None
+        for index, page in enumerate(pages):
+            for shelf in page["shelves"]:
+                if height <= shelf["height"] and shelf["x"] + width <= maximum:
+                    placement = index, shelf["x"], shelf["y"]
+                    shelf["x"] += width
+                    break
+            if placement is None and page["height"] + height <= maximum:
+                placement = index, 0, page["height"]
+                page["shelves"].append({"x": width, "y": page["height"], "height": height})
+                page["height"] += height
+            if placement is not None:
+                break
+        if placement is None:
+            placement = len(pages), 0, 0
+            pages.append({"width": 0, "height": height,
+                          "shelves": [{"x": width, "y": 0, "height": height}]})
+        index, x, y = placement
+        pages[index]["width"] = max(pages[index]["width"], x + width)
+        positions[frame["id"]] = index, [x, y, width, height]
+    sizes = [[math.ceil(page[key] / 4) * 4 for key in ("width", "height")] for page in pages]
+    return sizes, positions
 
 
 def crop_bounds(bounds, size, gutter):

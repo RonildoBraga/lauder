@@ -67,6 +67,15 @@ def atomic(path, value):
     os.replace(temporary, path)
 
 
+def append_capture(path, capture):
+    """Persist each large public-buffer report once; partial runs retain their evidence."""
+    with path.open("a") as output:
+        json.dump(capture, output, sort_keys=True, separators=(",", ":"))
+        output.write("\n")
+        output.flush()
+        os.fsync(output.fileno())
+
+
 def command(args, timeout=30):
     result = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, timeout=timeout)
     if COMMAND_LOG:
@@ -156,7 +165,7 @@ def main():
                          "apple", "sprites", "scripts/check"]).splitlines()
         inputs = {name: sha(ROOT / name) for name in names if (ROOT / name).is_file()}
         status = command(["git", "status", "--porcelain", "--untracked-files=all"])
-        atomic(output / "owner.json", {"tool": "lauder-sprite-probe", "version": 1,
+        atomic(output / "owner.json", {"tool": "lauder-sprite-probe", "version": 2,
             "createdAt": now(), "probeName": args.name, "sourceCommit": source, "sourceTree": tree,
             "sourceStatus": status, "cleanCheckout": not status,
             "appExecutableSHA256": sha(executable), "inputs": inputs,
@@ -194,13 +203,15 @@ def main():
             command(["xcrun", "simctl", "io", args.device, "screenshot", "--type=png", str(image)])
             if (probe / "ready.json").read_bytes() != payload:
                 raise ValueError("Ready state changed during screenshot capture")
-            captures.append({"ready": ready, "png": str(image), "sha256": sha(image)})
-            atomic(output / "capture-index.json", captures)
+            capture = {"ready": ready, "png": str(image), "sha256": sha(image)}
+            append_capture(output / "capture-index.jsonl", capture)
+            captures.append(capture)
             if epoch % pass_count == pass_count - 1:
                 report = verifier.verify_fixture(atlas, captures[-pass_count:], helper,
                     output / f"fixture-{epoch // pass_count:03d}")
                 reports.append(report)
             atomic(probe / "ack.json", {"epoch": epoch})
+        atomic(output / "capture-index.json", captures)
         while not (probe / "summary.json").exists() and time.monotonic() < deadline:
             time.sleep(0.05)
         summary = json.loads((probe / "summary.json").read_text())

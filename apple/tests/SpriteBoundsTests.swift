@@ -34,6 +34,12 @@
       stage.presentSpriteFixtureContext(fighter, projection: projection)
       let wall = try #require(stage.root.findEntity(named: "environment.wall-top.ground.12"))
       #expect(!wall.isEnabledInHierarchy)
+      // The white 3D control hides the sprite. Its cutaway inputs must remain identical.
+      pilot.root.isEnabled = false
+      #expect(pilot.visualPoints(relativeTo: stage.root).isEmpty)
+      #expect(pilot.visualPoints(relativeTo: stage.root, includingHidden: true) == points)
+      stage.presentSpriteFixtureContext(fighter, projection: projection)
+      #expect(!wall.isEnabledInHierarchy)
     }
   }
 #endif

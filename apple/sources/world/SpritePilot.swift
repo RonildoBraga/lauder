@@ -457,8 +457,8 @@ final class SpritePilot {
     }
   #endif
 
-  func visualPoints(relativeTo owner: Entity) -> [SIMD3<Float>] {
-    guard card.isEnabledInHierarchy else { return [] }
+  func visualPoints(relativeTo owner: Entity, includingHidden: Bool = false) -> [SIMD3<Float>] {
+    guard includingHidden || card.isEnabledInHierarchy else { return [] }
     return localVisualBounds.map { card.convert(position: $0, to: owner) }
   }
 

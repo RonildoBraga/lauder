@@ -213,7 +213,7 @@ def validate(root=ROOT, output=None, runtime=True):
     require(recipe["camera"] == {"pitchDegrees": 35, "yawDegrees": 45, "referenceHeightMetres": 1.85},
             "Fixed capture camera/footprint changed")
     require(recipe["canvasPaddingPixels"] == 4 and recipe["colourBleedPixels"] == 2
-            and data["packingGutterPixels"] == recipe["packingGutterPixels"] == 2,
+            and data["packingGutterPixels"] == recipe["packingGutterPixels"] == 1,
             "Capture padding/packing gutter contract changed")
     tier = data["tier"]
     require(tier in (recipe["runtimeTier"], recipe["comparisonTier"]), "Unsupported reference tier")

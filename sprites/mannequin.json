@@ -157,7 +157,7 @@
   "runtimeTier": 128,
   "comparisonTier": 256,
   "canvasPaddingPixels": 4,
-  "packingGutterPixels": 2,
+  "packingGutterPixels": 1,
   "colourBleedPixels": 2,
   "maximumPageDimension": 2048,
   "maximumRuntimeRGBABytes": 33554432,

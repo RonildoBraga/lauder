@@ -17,7 +17,7 @@ struct SpriteAssetTests {
     let manifest = try #require(
       Bundle.main.url(forResource: "mannequin-atlas", withExtension: "json"))
     let atlas = try JSONDecoder().decode(Atlas.self, from: Data(contentsOf: manifest))
-    #expect(atlas.version == 1 && !atlas.pages.isEmpty)
+    #expect(atlas.version == 2 && !atlas.pages.isEmpty)
     for (index, page) in atlas.pages.enumerated() {
       #expect(page.file == "mannequin-atlas-\(index).png")
       let name = (page.file as NSString).deletingPathExtension

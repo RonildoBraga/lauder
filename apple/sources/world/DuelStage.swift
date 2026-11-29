@@ -154,7 +154,9 @@ final class DuelStage {
       for frame in doorwayFrames { frame.isEnabled = fighter.location.level != .cellar }
       environment.presentCalibration(
         fighter: fighter, projection: projection,
-        points: spritePilot?.visualPoints(relativeTo: root) ?? [])
+        // Both depth arms must use the same selected-pose cutaway bounds, including
+        // the reference pass where only the real source assembly is visible.
+        points: spritePilot?.visualPoints(relativeTo: root, includingHidden: true) ?? [])
     }
 
     func showSpriteFixtureReference(_ visible: Bool) {

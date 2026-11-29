@@ -81,6 +81,7 @@
       case "outdoor-defence":
         #expect(summary.blocks > 0 && summary.evasions > 0)
         #expect(summary.heroHealth == DuelSimulation.heroMaxHealth)
+        #expect(Set(summary.heroClips).isSuperset(of: ["walk", "guard", "dodge"]))
       case "outdoor-recovery":
         #expect(summary.retries == 1 && summary.heroHits == 0)
       case "outdoor-focus":

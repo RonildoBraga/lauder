@@ -133,6 +133,32 @@ class PackingTests(unittest.TestCase):
         sizes[frames[0]["id"]] = [17, 7]
         with self.assertRaises(ValueError): packing.layout(frames, sizes, 16)
 
+    def test_first_fit_reuses_an_earlier_shelf_instead_of_allocating_another_page(self):
+        frames = [{"id": f"walk.d0.s{i}", "clip": "walk", "direction": 0, "sample": i}
+                  for i in range(4)]
+        sizes = {frame["id"]: size for frame, size in zip(frames, ([10, 10], [10, 6], [6, 5], [6, 5]))}
+        pages, placed = packing.layout(frames, sizes, 16)
+        self.assertEqual(pages, [[16, 16]])
+        self.assertEqual(placed[frames[2]["id"]], (0, [10, 0, 6, 5]))
+        self.assertEqual(placed[frames[3]["id"]], (0, [10, 10, 6, 5]))
+
+    def test_one_transparent_texel_per_frame_separates_neighboring_opaque_pixels(self):
+        pixels = bytearray(8 * 8 * 4)
+        for y in range(2, 6):
+            for x in range(2, 6):
+                at = (y * 8 + x) * 4
+                pixels[at:at + 4] = bytes([240, 80, 20, 255])
+        crop = packing.crop_bounds(png.alpha_bounds(8, 8, pixels), [8, 8], 1)
+        self.assertEqual(crop, [1, 1, 6, 6])
+        raw = packing.crop_pixels(pixels, 8, crop)
+        bled = png.bleed(6, 6, raw, 2)
+        self.assertEqual(bled[3::4], raw[3::4])
+        self.assertEqual(png.alpha_bounds(6, 6, bled), [1, 1, 5, 5])
+        for y in range(6):
+            for x in range(6):
+                if x in (0, 5) or y in (0, 5):
+                    self.assertEqual(bled[(y * 6 + x) * 4 + 3], 0)
+
     def test_depth_geometry_retains_quaternion_rotation_and_all_assembly_parts(self):
         self.assertEqual(validate.rotate([0, 0, 0, 1], [1, 2, 3]), [1, 2, 3])
         q = 2 ** -0.5
