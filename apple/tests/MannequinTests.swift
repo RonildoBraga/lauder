@@ -138,6 +138,42 @@ struct MannequinTests {
     #expect(simd_distance(mannequin.rightHand.position(relativeTo: mannequin.root), target) < 0.001)
   }
 
+  @Test(arguments: ["slash", "sweep", "thrust"])
+  func owedActionRecoilUsesFortyPercentOfTheAuthoredRotation(name: String) {
+    let library = MannequinLibrary.shared
+    let neutral = library.sample("idle", time: 0)
+    let before = library.sample(name, time: 0.25)
+    let affected = [library.index("spine"), library.index("head")]
+    for remaining: Float in [0.12, 0.10] {
+      let hit = library.sample(
+        "hit",
+        time: library.hitTime(remaining: remaining, duration: DuelSimulation.hitFlashDuration))
+      var after = before
+      library.recoil(&after, remainingFlash: remaining)
+      for index in before.indices {
+        #expect(after[index].position == before[index].position)
+        if affected.contains(index) {
+          // Measure angular distance independently of slerp, so a normalised full-strength
+          // delta cannot pass merely because it still looks like a valid unit quaternion.
+          let authored =
+            2
+            * acos(
+              min(1, abs(simd_dot(hit[index].rotation.vector, neutral[index].rotation.vector))))
+          let applied =
+            2
+            * acos(
+              min(1, abs(simd_dot(before[index].rotation.vector, after[index].rotation.vector))))
+          #expect(authored > 0.01, "the test must exercise a non-neutral authored reaction")
+          #expect(abs(applied - authored * 0.4) < 0.0001)
+          #expect(abs(simd_length(after[index].rotation.vector) - 1) < 0.00001)
+        } else {
+          #expect(
+            after[index] == before[index], "recoil must not overwrite the owed action's limbs")
+        }
+      }
+    }
+  }
+
   @Test func interpolatedFootBoxesStayAboveTheFlatFloor() {
     let library = MannequinLibrary.shared
     for (name, clip) in library.clips {
@@ -200,7 +236,9 @@ struct MannequinTests {
     fighter.action = action
     mannequin.pose(fighter: fighter, deltaTime: 0)
     #expect(mannequin.selectedClip == "dodge")
-    #expect(mannequin.root.orientation.vector == simd_quatf().vector)
+    #expect(mannequin.root.orientation.vector == SIMD4<Float>(0, 0, 0, 1))
+    #expect(mannequin.root.orientation.act([0, 1, 0]) == SIMD3<Float>(0, 1, 0))
+    #expect(mannequin.root.transform.matrix == matrix_identity_float4x4)
   }
 
   private func fighter() -> DuelFighter {

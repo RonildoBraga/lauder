@@ -201,7 +201,7 @@ struct MannequinLibrary: Decodable, Sendable {
       let bone = index(name)
       let delta = hit[bone].rotation * neutral[bone].rotation.inverse
       local[bone].rotation = simd_normalize(
-        local[bone].rotation * simd_slerp(simd_quatf(), delta, 0.4))
+        local[bone].rotation * simd_slerp(simd_quatf(ix: 0, iy: 0, iz: 0, r: 1), delta, 0.4))
     }
   }
 

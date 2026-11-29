@@ -175,7 +175,7 @@ final class Mannequin {
     root.position = fighter.health > 0 ? .zero : [0, 0.25, 0]
     root.orientation =
       fighter.health > 0
-      ? .init() : simd_quatf(angle: -.pi / 2, axis: [1, 0, 0])
+      ? simd_quatf(ix: 0, iy: 0, iz: 0, r: 1) : simd_quatf(angle: -.pi / 2, axis: [1, 0, 0])
     for proxy in proxies {
       proxy.entity.model?.materials = [fighter.hitFlash > 0 ? flash : proxy.material]
     }

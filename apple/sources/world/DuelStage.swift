@@ -168,7 +168,7 @@ final class DuelStage {
         // Vertices are already certified in world space. Do not re-transform rounded edge
         // vertices afterwards; this also freezes the cue to the accepted attack, not the hero.
         attackWarning.position = [0, run.enemyElevation + 0.004, 0]
-        attackWarning.orientation = .init()
+        attackWarning.orientation = simd_quatf(ix: 0, iy: 0, iz: 0, r: 1)
         reachableWarning.isEnabled = preparedTriangleCount > 0
         if preparedTriangleCount == 0 { hideWarning() }
       } else {
@@ -545,7 +545,7 @@ final class DuelStage {
     figure.weapon.isEnabled = fighter.health > 0
     figure.shield.isEnabled = figure.hasShield && fighter.health > 0
     figure.shield.position = [-0.18, 1.05, -0.52]
-    figure.shield.orientation = .init()
+    figure.shield.orientation = simd_quatf(ix: 0, iy: 0, iz: 0, r: 1)
     let rightHand = figure.weapon.position + direction.act([0, 0, 0.08])
     let leftHand =
       figure.shield.isEnabled && fighter.guarding

@@ -6,6 +6,30 @@ import simd
 
 @MainActor
 struct DungeonStageTests {
+  @Test(arguments: [MannequinStyle.continuous, .held], [Float(0), 0.37, 1.8])
+  func guardedShieldKeepsItsActualBackGripReachableDuringTravel(
+    style: MannequinStyle, yaw: Float
+  ) throws {
+    var duel = DuelSimulation(heroPosition: .zero, heroYaw: yaw, obstacles: [], enemyEnabled: false)
+    let stage = DuelStage(style: style)
+    let body = try #require(stage.root.findEntity(named: "duel.hero"))
+    let shield = try #require(body.findEntity(named: "hero.shield"))
+    let hand = try #require(body.findEntity(named: "hero.socket.hand.L"))
+    let directions: [SIMD2<Float>] = [[0, -1], [1, 0], [0, 1], [-1, 0]]
+    let intendedGrip = SIMD3<Float>(-0.18, 1.05, -0.44)
+    for frame in 0..<180 {
+      duel.step(.init(movement: directions[frame / 45], guardHeld: true), deltaTime: 1 / 120)
+      stage.present(duel, deltaTime: 1 / 120)
+      #expect(duel.hero.guarding && shield.isEnabledInHierarchy)
+      #expect(shield.orientation.vector == SIMD4<Float>(0, 0, 0, 1))
+      #expect(shield.orientation.act([0, 0, 0.08]) == SIMD3<Float>(0, 0, 0.08))
+      let actualGrip = shield.convert(position: [0, 0, 0.08], to: body)
+      #expect(simd_distance(actualGrip, intendedGrip) < 0.00001)
+      #expect(simd_distance(hand.position(relativeTo: body), actualGrip) < 0.001)
+      #expect(stage.heroPresentation.leftGripGap < 0.001)
+    }
+  }
+
   @Test
   func missionMarkersKeepFullHealthSuppliesSeparateFromMedicalAndRestoreOnRetry() throws {
     var run = try MissionTestRoute.unlockedRun()
@@ -223,16 +247,22 @@ struct DungeonStageTests {
     let obstacles = DungeonLayout.obstacles(shortcutOpen: run.shortcutOpen)
     for index in stride(from: 0, to: indices.count, by: 3) {
       let points = (index..<(index + 3)).map { positions[Int(indices[$0])] }
+      let rendered = points.map { fill.convert(position: $0, to: stage.root) }
+      for (point, actual) in zip(points, rendered) {
+        #expect(simd_distance(actual, point + SIMD3(0, run.enemyElevation + 0.004, 0)) < 0.00001)
+      }
       let triangle = AttackWarningGeometry.Triangle(
-        a: [points[0].x, points[0].z], b: [points[1].x, points[1].z],
-        c: [points[2].x, points[2].z])
+        a: [rendered[0].x, rendered[0].z], b: [rendered[1].x, rendered[1].z],
+        c: [rendered[2].x, rendered[2].z])
       #expect(
         AttackWarningGeometry.isReachable(
           triangle, from: enemy.position, floors: DungeonLayout.floors, obstacles: obstacles,
           radius: DuelArena.radius),
         "the actual indexed render geometry retains its interior certificate")
     }
-    #expect(warning.position == [0, 0.004, 0] && warning.orientation == simd_quatf())
+    #expect(warning.position == [0, 0.004, 0])
+    #expect(warning.orientation.vector == SIMD4<Float>(0, 0, 0, 1))
+    #expect(warning.orientation.act([1, 0, 0]) == SIMD3<Float>(1, 0, 0))
     let generation = stage.warningGenerationCount
     let hero = run.hero
     for _ in 0..<30 { stage.present(run, deltaTime: 0) }

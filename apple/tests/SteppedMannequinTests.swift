@@ -83,7 +83,8 @@ struct SteppedMannequinTests {
     mannequin.pose(fighter: fighter, deltaTime: 0)
     #expect(mannequin.basePoseRevision == revision + 1)
     #expect(mannequin.root.position == SIMD3<Float>(0, 0.25, 0))
-    #expect(mannequin.root.orientation.vector != simd_quatf().vector)
+    #expect(abs(simd_length(mannequin.root.orientation.vector) - 1) < 0.00001)
+    #expect(simd_distance(mannequin.root.orientation.act([0, 1, 0]), [0, 0, -1]) < 0.00001)
   }
 
   @Test(arguments: [MannequinStyle.stepped, .held])
@@ -139,7 +140,9 @@ struct SteppedMannequinTests {
     mannequin.pose(fighter: fighter, deltaTime: 0)
     #expect(mannequin.basePoseRevision == 1 && mannequin.selectedClip == "idle")
     #expect(
-      mannequin.root.position == .zero && mannequin.root.orientation.vector == simd_quatf().vector)
+      mannequin.root.position == .zero
+        && mannequin.root.orientation.vector == SIMD4<Float>(0, 0, 0, 1))
+    #expect(mannequin.root.transform.matrix == matrix_identity_float4x4)
   }
 
   @Test func stageSnapsOnlyTheMannequinAndMeasuresActualEntities() throws {
