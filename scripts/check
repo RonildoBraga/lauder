@@ -60,6 +60,9 @@ def main():
             [sys.executable, "-I", "-B", "blender/animations/mannequin/verify.py"],
             output / "mannequin.log",
         )
+        print("Checking bounded sprite capture payloads and provenance.", flush=True)
+        run([sys.executable, "-I", "-B", "sprites/scripts/validate.py"], output / "sprites.log")
+        run([sys.executable, "-I", "-B", "sprites/scripts/test-validate.py"], output / "sprite-tests.log")
         print("Checking TestFlight release contracts.", flush=True)
         run(
             [sys.executable, "-I", "-B", "apple/scripts/test-testflight-release.py"],
@@ -88,8 +91,8 @@ def main():
         print("Checking Swift formatting.", flush=True)
         run(
             [
-                "xcrun", "swift", "format", "lint", "--strict", "--recursive",
-                "apple/sources", "apple/tests",
+                "xcrun", "swift", "format", "lint", "--configuration", "apple/.swift-format", "--strict", "--recursive",
+                "apple/sources", "apple/tests", "sprites/scripts/Sample.swift",
             ],
             output / "format.log",
         )

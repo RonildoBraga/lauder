@@ -6,7 +6,7 @@ An open-source Apple game exploring deliberate close combat in a fully 3D world.
 
 **TestFlight 0.1.0 (54) is available** to the existing Lauder testers from merged main source `a1145b8`. Open **TestFlight → Lauder → Update**. [PR #294](https://github.com/RonildoBraga/lauder/pull/294) keeps stairs and paths open during combat; two persistent guards can follow between floors and attack together. Landing threats, warnings and supporting floors remain visible through stair crossings. Checks, reviews and all ten Simulator routes pass; [the delivery record](docs/prototype-plan.md#internal-testflight-build-54) verifies signing/audits, completed Apple processing, exact testing notes and unchanged tester access. The maintainer tested it and reported it worked; this is positive gameplay feedback, not measured phone-performance or exhaustive control evidence. World rendering remains fully 3D.
 
-**Post-test follow-up:** completed prototype/review trackers are closed with their review and delivery receipts. The [#295](https://github.com/RonildoBraga/lauder/issues/295) two-guard landing fix passes the full check and all ten recorded Simulator routes, retaining real body clearance and unrestricted player traversal; review/CI and integration remain separate gates. The maintainer explicitly resumed the bounded sprite pilot: [P1 #279](https://github.com/RonildoBraga/lauder/issues/279) owns the bake/metadata, then [P2 #280](https://github.com/RonildoBraga/lauder/issues/280) compares a Debug sprite presenter against the existing 3D control. The [current follow-up](docs/prototype-plan.md#post-test-follow-up) records exact scope, evidence and limits.
+**Post-test follow-up:** six completed prototype/review trackers are closed with their evidence. [PR #297](https://github.com/RonildoBraga/lauder/pull/297) fixes the two-guard landing deadlock on main, with full checks, all ten recorded routes, source reviews and CI290 passing. The resumed [P1 #279](https://github.com/RonildoBraga/lauder/issues/279) has captured 208 existing-mannequin/equipment frames into two validated atlas pages; [capture and packaging evidence](docs/reviews/p1-sprite-bake.md) distinguishes logical page bytes from unmeasured GPU residency. Full native P1 validation remains pending. [P2 #280](https://github.com/RonildoBraga/lauder/issues/280) follows after that gate and compares a Debug sprite presenter with the existing 3D control. The [current follow-up](docs/prototype-plan.md#post-test-follow-up) owns exact status; no sprite is rendered in the game yet.
 
 Earlier delivery records below describe their source and review state at the time; they do not override the integrated status above.
 
@@ -74,11 +74,13 @@ Simulator keyboard/pointer iteration is the everyday path. Live controller forwa
         interface/    Shared input, touch capture and SwiftUI HUD
         world/        Collision, camera, primitive presentation and DEBUG scenarios
         content/      Checked mannequin poses and three generated combat sounds
+          sprites/    Canonical generated pilot atlas pages and manifest
       tests/          Combat, input, lifecycle, projection and collision regressions
       scripts/        Simulator, verification and TestFlight tools
     blender/
       animations/     Basic body armature, mannequin poses and reproducible export
       scripts/        Active source-privacy helper and its tests
+    sprites/          Sprite capture recipe, sampler, headless baker and offline validation
     docs/             Current contracts, research and historical records
     scripts/check     Shared full verification command
 
@@ -86,7 +88,7 @@ Keep one app/module and one hosted Swift Testing target. [Architecture](docs/arc
 
 ## Design and history
 
-- [Sprite production proposal](docs/sprite-asset-pipeline.md): actual rendering today and future asset ownership, without starting a sprite implementation.
+- [Sprite asset pipeline](docs/sprite-asset-pipeline.md) and [capture tools](sprites/README.md): current rendering, generated atlas ownership and bounded experiment gates.
 - [Legacy cleanup record](docs/legacy-cleanup-review.md): approved removals, retained animation inputs and historical asset recovery.
 - [Prototype plan](docs/prototype-plan.md): active scope, checks and next gates.
 - [Gameplay walkthrough](docs/gameplay-script.md): the dungeon route from the player's perspective.

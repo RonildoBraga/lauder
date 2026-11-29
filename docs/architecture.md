@@ -26,7 +26,7 @@ Swift 6 language mode, RealityKit rendering, SwiftUI interface and Swift Testing
 
 ## Rendering and asset ownership
 
-The active world is entirely 3D, including the rigid mannequin limbs, separate weapons, scenery and warnings. SwiftUI supplies the screen interface. The Release preview holds idle/travel poses at 12 Hz while facing and contact actions stay continuous; this is pose sampling, not sprite rendering. No sprite atlas, card or playback system is packaged. [Sprite asset organisation](sprite-asset-pipeline.md) proposes a separate production folder and one canonical runtime output location for a later assigned experiment; it does not change the current architecture. [The cleanup inventory](legacy-cleanup-review.md) distinguishes retained authoring history from active dependencies.
+The active world is entirely 3D, including the rigid mannequin limbs, separate weapons, scenery and warnings. SwiftUI supplies the screen interface. The Release preview holds idle/travel poses at 12 Hz while facing and contact actions stay continuous; this is pose sampling, not sprite rendering. The resumed P1 experiment adds two generated atlas pages and their manifest as checked bundle resources, without loading or rendering them yet. [Sprite asset organisation](sprite-asset-pipeline.md) and [capture tools](../sprites/README.md) separate editable Blender sources, recipe/tooling and one canonical output set. P2's bounded presenter and its visual gates remain separate from production adoption. [The cleanup inventory](legacy-cleanup-review.md) distinguishes retained authoring history from active dependencies.
 
 ## Swift conventions
 

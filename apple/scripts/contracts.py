@@ -6,6 +6,7 @@ Blender/Xcode. Asset payloads and export fingerprints have their own existing ch
 """
 
 import ast
+import json
 from pathlib import Path
 import re
 import sys
@@ -75,12 +76,31 @@ def problems(root=ROOT):
     same("Python playtest scenarios/order versus Swift", python_scenarios, swift_scenarios(root),
          ordered=True)
 
+    project = (root / "apple/Lauder.xcodeproj/project.pbxproj").read_text()
+    configurations = re.findall(
+        r"^\t\t[A-F0-9]+ /\* (Debug|Release) \*/ = \{\n"
+        r"\t\t\tisa = XCBuildConfiguration;\n\t\t\tbuildSettings = \{(.*?)\n\t\t\t\};",
+        project, re.MULTILINE | re.DOTALL)
+    app = [(name, settings) for name, settings in configurations
+           if "PRODUCT_BUNDLE_IDENTIFIER = com.ronildo.lauder;" in settings]
+    same("App PNG-preservation configurations", [name for name, _ in app], ["Debug", "Release"])
+    for name, settings in app:
+        for flag in ("COMPRESS_PNG_FILES", "STRIP_PNG_TEXT"):
+            if not re.search(rf"^\s*{flag} = NO;\s*$", settings, re.MULTILINE):
+                failures.append(f"App {name}: {flag} must remain NO to preserve validated atlas bytes.")
+
     content = root / "apple/sources/content"
     packaged = [str(path.relative_to(root)) for path in (root / "apple/sources").rglob("*")
-                if path.is_file() and (path.suffix in (".usdz", ".wav")
+                if path.is_file() and (path.suffix in (".usdz", ".wav", ".png")
                     or (path.suffix == ".json" and path.is_relative_to(content)))]
     same("Preflight assets versus packaged resources",
          literal(root, "apple/scripts/preflight.py", "ASSETS"), packaged)
+
+    atlas = content / "sprites/mannequin-atlas.json"
+    if atlas.exists():
+        pages = json.loads(atlas.read_text())["pages"]
+        same("Sprite manifest pages versus PNG resources", [page["file"] for page in pages],
+             [path.name for path in atlas.parent.glob("*.png")])
 
     wavs = [path.stem for path in (content / "sounds").glob("*.wav")]
     same("CombatSound raw names versus WAV resources",

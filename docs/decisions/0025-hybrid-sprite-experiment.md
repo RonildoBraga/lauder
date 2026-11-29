@@ -1,6 +1,6 @@
 # ADR 0025 — proposed hybrid sprite experiment over the existing 3D game
 
-**Date:** 29 November 2026. **Status:** P0 pose-only preview verified/delivered; production sprite architecture remains proposed.
+**Date:** 29 November 2026. **Status:** P0 pose-only preview delivered; bounded P1 resumed; production sprite architecture remains proposed.
 **Tracking:** [review #277](https://github.com/RonildoBraga/lauder/issues/277).
 **Decision owner:** maintainer, after independent review and experiment evidence.
 
@@ -70,3 +70,9 @@ Proposed phone targets/budgets in the research document are limits to agree, not
 ## Assigned pose-only follow-up
 
 The maintainer then explicitly assigned stepped poses with continuous facing and phone delivery. [PR #284 / measured delivery](../reviews/p0-continuous-facing/README.md) refines this to held idle/locomotion and continuous facing/contact actions, after all-pose holds still failed reach without heading snapping. Exact-source checks/CI and 14 rendered routes pass; actual weapon-hand contact matches the continuous control, with the inherited shield residual separately reported. Release mode is visibly verified and internal TestFlight 0.1.0 (53) is available to the unchanged testers. Main and the previous build remain preserved. This is a bounded preview, not sprite/art adoption or measured phone acceptance. P1/P2 remain paused pending evaluation of this simpler option.
+
+## Explicit P1 resumption and bounded capture refinement
+
+After successful build 54 testing, the maintainer directly answered “Resume the sprite pilot” (project chat, 29 November 2026; no public permalink). P1 resumes in [#279](https://github.com/RonildoBraga/lauder/issues/279), retaining separate P1/P2 PRs and reviews plus stop gates. This does not assign production art/adoption or P3 phone measurements/releases. The historical P0 results and reasons for its earlier stop above remain intact.
+
+The [P1 packing disposition](https://github.com/RonildoBraga/lauder/issues/279#issuecomment-7254507745) uses a fixed pose-union canvas per clip+heading, with common world scale/ground origin and explicit pivots. The original all-heading union exceeded 32 MiB with the actual continuously present sword. The 24 fixed groups retain all 208 frames at the 128 tier; no per-frame fit, trimming, rotation, lower sample cadence or resolution is substituted. Numeric capture gates precede actual card registration, heading-transition continuity, colour/contact/occlusion and measured residency in P2. [P1 evidence](../reviews/p1-sprite-bake.md) distinguishes performed work from pending gates.
