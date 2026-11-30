@@ -244,7 +244,7 @@ python3 apple/scripts/make-sounds.py
 
 ### App icon
 
-The placeholder app icon, `apple/sources/app/Assets.xcassets/AppIcon.appiconset/AppIcon.png`, is drawn by [`apple/scripts/make-app-icon.py`](apple/scripts/make-app-icon.py) with Python's standard library. Its three-shape motif is retained historical branding, not a statement that the current game has a party. New icon art is not part of the reference cleanup. To reproduce it:
+The placeholder app icon, `apple/sources/app/Assets.xcassets/AppIcon.appiconset/AppIcon.png`, is drawn by [`apple/scripts/make-app-icon.py`](apple/scripts/make-app-icon.py) with Python's standard library: the single hero in simple shapes, with a raised sword and a shield, standing on a warm ring, in the mannequin's colours. It stands in until icon art is assigned. To reproduce it:
 
 ```sh
 python3 apple/scripts/make-app-icon.py
