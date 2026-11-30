@@ -63,6 +63,11 @@
         guardPosition = [1.93, -0.01]
         opening = "house-entrance"
         location = .init()
+      case "door-retained-east":
+        position = [2.42, 0.15]
+        guardPosition = [1.35, 0.15]
+        opening = "house-entrance"
+        location = .init()
       case "door-contact-west":
         position = [-18.6, -4]
         guardPosition = [-17.85, -4.13]
@@ -131,12 +136,10 @@
       contactOpening = opening
       opponents =
         guardPosition.map {
-          [
-            DuelOpponent(
-              id: 0,
-              fighter: DuelFighter(
-                position: $0, yaw: Movement.yaw(towards: position - $0), health: 100))
-          ]
+          var guardFighter = DuelFighter(
+            position: $0, yaw: Movement.yaw(towards: position - $0), health: 100)
+          guardFighter.doorwayExposed = baseView == "door-retained-east"
+          return [DuelOpponent(id: 0, fighter: guardFighter)]
         } ?? []
       fighter = DuelFighter(position: position, location: location, yaw: .pi / 4, health: 100)
       try stage.presentHouseTextureComparison(fighter)
@@ -199,6 +202,7 @@
           return [
             "id": opponent.id, "rendering": "existing-3D-guard", "pose": "static-idle",
             "bodyEnabled": body.isEnabledInHierarchy,
+            "retainedExposure": opponent.fighter.doorwayExposed,
             "position": [position.x, position.y, position.z],
             "visualMinimum": [bounds.min.x, bounds.min.y, bounds.min.z],
             "visualMaximum": [bounds.max.x, bounds.max.y, bounds.max.z],

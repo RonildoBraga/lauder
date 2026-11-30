@@ -223,6 +223,116 @@ struct SealedInteriorTests {
     #expect(!duel.canEngage(duel.enemy) && !duel.canFocusEnemy)
   }
 
+  @Test(arguments: [
+    SIMD2<Float>(2.42, 0.15), [2.39, -0.05], [2.39, 0.35], [-18.57, -2.6],
+  ])
+  func aDoorwayLateralApproachKeepsExposureAndFocusUntilAWarnedHit(
+    heroPosition: SIMD2<Float>
+  ) throws {
+    let guardPosition: SIMD2<Float> =
+      heroPosition.x < 0 ? [-16.8, -0.6] : (heroPosition.x > 2.4 ? [-2, -1.5] : [-1, 0.75])
+    var duel = DuelSimulation(
+      heroPosition: heroPosition, enemyEnabled: false, endsOnEnemyDefeat: false)
+    duel.useHouse(shortcutOpen: heroPosition.x < 0)
+    duel.beginEncounter(at: guardPosition, leash: 5.5, firstAttack: .sweep, id: 7)
+    try #require(!duel.heroInsideBuilding)
+    var visible = duel.canEngage(duel.enemy)
+    var changes = 0
+    var focused = false
+    var warned = false
+    for _ in 0..<1200 where duel.hitsTaken == 0 {
+      let command: DuelCommand =
+        !focused && duel.canFocusEnemy ? .init(focusPressed: true) : .neutral
+      duel.step(command, deltaTime: DuelSimulation.fixedStep)
+      let nowVisible = duel.canEngage(duel.enemy)
+      if nowVisible != visible { changes += 1 }
+      visible = nowVisible
+      if focused { #expect(duel.isFocused, "Doorway lateral motion must not drop Focus") }
+      focused = focused || duel.isFocused
+      if let action = duel.enemy.action, !warned {
+        #expect(nowVisible && action.kind == .sweep && action.phase == .windup)
+        warned = true
+      }
+    }
+    #expect(changes <= 1 && visible && focused && warned)
+    #expect(duel.hitsTaken == 1 && duel.hero.health == 60)
+    #expect(duel.opponents.first?.id == 7 && duel.enemy.health == DuelSimulation.enemyMaxHealth)
+  }
+
+  @Test func doorwayHistoryBelongsToEachGuardAndClearsDeeperInside() throws {
+    var duel = DuelSimulation(
+      heroPosition: [2.42, 0.15], enemyEnabled: false, endsOnEnemyDefeat: false)
+    duel.useHouse(shortcutOpen: false)
+    duel.beginEncounter(at: [1.62, 0.75], leash: 5.5, firstAttack: .sweep, id: 7)
+    duel.beginEncounter(at: [-3, 1.2], leash: 5.5, firstAttack: .sweep, id: 8)
+    let exposed = try #require(duel.opponents.first { $0.id == 7 })
+    let sealed = try #require(duel.opponents.first { $0.id == 8 })
+    #expect(exposed.fighter.doorwayExposed && duel.canEngage(exposed.fighter))
+    #expect(!sealed.fighter.doorwayExposed && !duel.canEngage(sealed.fighter))
+    duel.interrupt()
+    duel.useHouse(shortcutOpen: true)
+    #expect(duel.opponents.first { $0.id == 7 }?.fighter.doorwayExposed == true)
+    duel.setObstacles(DuelArena.obstacles)
+    #expect(duel.opponents.allSatisfy { !$0.fighter.doorwayExposed })
+
+    // Being indoors does not grant an exposure latch: only actual portal history does.
+    var inside = DuelSimulation(
+      heroPosition: [-2, 1.2], enemyEnabled: false, endsOnEnemyDefeat: false)
+    inside.useHouse(shortcutOpen: false)
+    inside.beginEncounter(at: [1.62, 0.75], leash: 5.5, firstAttack: .sweep, id: 9)
+    try #require(inside.heroInsideBuilding && inside.enemy.doorwayExposed)
+    for _ in 0..<240 where inside.enemy.doorwayExposed {
+      inside.step(.neutral, deltaTime: DuelSimulation.fixedStep)
+    }
+    #expect(!inside.enemy.doorwayExposed)
+    #expect(
+      !DungeonLayout.isExposedAtExteriorDoor(
+        inside.enemy.position, level: .ground, retention: DuelSimulation.doorwayExposureClearance))
+    #expect(inside.opponents.first?.id == 9 && inside.enemy.health == DuelSimulation.enemyMaxHealth)
+  }
+
+  @Test func exposureRetentionStaysLocalToRealGroundDoorways() {
+    #expect(DungeonLayout.isExposedAtExteriorDoor([1.62, 0.75], level: .ground))
+    #expect(!DungeonLayout.isExposedAtExteriorDoor([1.4, 0.75], level: .ground))
+    #expect(
+      DungeonLayout.isExposedAtExteriorDoor(
+        [1.4, 0.75], level: .ground, retention: DuelSimulation.doorwayExposureClearance))
+    for point: SIMD2<Float> in [[1.3, 0.75], [1.6, -3], [-17.4, -3]] {
+      #expect(
+        !DungeonLayout.isExposedAtExteriorDoor(
+          point, level: .ground, retention: DuelSimulation.doorwayExposureClearance))
+    }
+    for level in [DungeonLayout.Level.upper, .cellar] {
+      #expect(
+        !DungeonLayout.isExposedAtExteriorDoor(
+          [1.62, 0.75], level: level, retention: DuelSimulation.doorwayExposureClearance))
+    }
+  }
+
+  @Test func touchingOutdoorCornerBodiesCanAttackInBothDirections() throws {
+    let hero = SIMD2<Float>(2.39, 2.35)
+    // The review's centimetre-rounded pair is 3 mm apart. Use the resolver's true contact
+    // separation while preserving that same approach to the outside +Z corner.
+    let guardPosition =
+      hero + simd_normalize(SIMD2<Float>(2.24, 1.60) - hero)
+      * (2 * DuelArena.radius + PartyMotion.skin)
+    try expectWarnedHit(heroPosition: hero, guardPosition: guardPosition)
+    var duel = DuelSimulation(
+      heroPosition: hero, enemyPosition: guardPosition,
+      heroYaw: Movement.yaw(towards: guardPosition - hero), endsOnEnemyDefeat: false)
+    duel.useHouse(shortcutOpen: false)
+    #expect(!DungeonLayout.interiorContains(guardPosition, level: .ground))
+    #expect(!duel.hasClearPath(to: guardPosition))
+    try #require(duel.canFocusEnemy)
+    duel.step(.init(focusPressed: true), deltaTime: DuelSimulation.fixedStep)
+    try #require(duel.isFocused)
+    duel.step(.init(attackPressed: true), deltaTime: DuelSimulation.fixedStep)
+    for _ in 0..<100 where duel.hitsLanded == 0 {
+      duel.step(.neutral, deltaTime: DuelSimulation.fixedStep)
+    }
+    #expect(duel.hitsLanded == 1 && duel.enemy.health == DuelSimulation.enemyMaxHealth - 24)
+  }
+
   private func expectWarnedHit(
     heroPosition: SIMD2<Float>, guardPosition: SIMD2<Float>, shortcutOpen: Bool = false
   ) throws {
