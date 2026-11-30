@@ -23,7 +23,7 @@ Fixed rendering canvases and world scale remain unchanged. Packing removes trans
 
 The unchanged runtime cap is 33,554,432 bytes / 32 MiB, with maximum page dimension 2048 and runtime tier 128. The earlier oversized attempt was not published; the second attempt stopped at an optional-metadata validator error. The successful third capture is a real new bake, not an edited historical fingerprint. Logical page bytes are not measured GPU residency or CPU decoded-copy allocation.
 
-Canonical manifest SHA-256: `b71be86e8fd5bb25d3130cd003f0a41f9f6d0a94310225d36d73f6889ba60c28`. [The committed manifest and pages](../../apple/sources/content/sprites) are the runtime payload; [capture/validation commands](../../sprites/README.md) describe regeneration.
+Canonical manifest SHA-256: `b71be86e8fd5bb25d3130cd003f0a41f9f6d0a94310225d36d73f6889ba60c28`. [The committed manifest and pages](../../sprites/atlas) are the runtime payload; [capture/validation commands](../../sprites/README.md) describe regeneration.
 
 ## Checks and actual paused raster/depth comparison
 

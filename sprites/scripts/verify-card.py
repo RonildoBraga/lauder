@@ -468,7 +468,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("capture_index", type=Path)
     parser.add_argument("--helper", type=Path, required=True)
-    parser.add_argument("--atlas", type=Path, default=ROOT / "apple/sources/content/sprites/mannequin-atlas.json")
+    parser.add_argument("--atlas", type=Path, default=ROOT / "sprites/atlas/mannequin-atlas.json")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     records = json.loads(args.capture_index.read_text())

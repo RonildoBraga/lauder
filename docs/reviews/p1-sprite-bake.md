@@ -10,7 +10,7 @@ The [recorded disposition](https://github.com/RonildoBraga/lauder/issues/279#iss
 
 ## Actual full capture
 
-A fresh headless Blender 5.3.0 process (build `02f0899d78e3`) rendered all **208 frames** against the integrated gameplay source at `25ad66a`: eight idle stills, 96 run samples and 104 slash samples. The generated [manifest](../../apple/sources/content/sprites/mannequin-atlas.json) binds the exact 23 source/tool inputs, dependency hashes, Swift 6.4.2 toolchain, actual render settings and output hashes. The two PNGs contain 823,497 and 610,631 encoded bytes. Their compressed file sizes are separate from texture memory.
+A fresh headless Blender 5.3.0 process (build `02f0899d78e3`) rendered all **208 frames** against the integrated gameplay source at `25ad66a`: eight idle stills, 96 run samples and 104 slash samples. The generated [manifest](../../sprites/atlas/mannequin-atlas.json) binds the exact 23 source/tool inputs, dependency hashes, Swift 6.4.2 toolchain, actual render settings and output hashes. The two PNGs contain 823,497 and 610,631 encoded bytes. Their compressed file sizes are separate from texture memory.
 
 Numeric camera/landmark projection differs by at most **0.000174 px** from the independent world-basis calculation. Every frame is nonempty and has at least three pixels of alpha-free canvas border. The maximum right-grip residual is below 0.000001 m, horizontal ROOT displacement is zero and the lowest proxy corner is within 0.000001 m of the ground. These are sampler/capture checks, not an actual Runtime Stage/card parity measurement.
 

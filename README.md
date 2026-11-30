@@ -52,7 +52,6 @@ apple/
     interface/           Shared input, touch capture and SwiftUI HUD
     world/               Collision, camera, presentation and Debug scenarios
     content/             Checked mannequin poses and generated combat sounds
-      sprites/           Canonical hero atlas pages and manifest
       environment/       Canonical workshop texture and manifest
   tests/                 Combat, input, lifecycle, projection and collision tests
   scripts/               Simulator, verification and TestFlight tools
@@ -61,6 +60,7 @@ blender/
   environments/          Workshop presentation bake and validation
   scripts/               Shared authoring privacy helper
 sprites/                 Capture recipe, sampler, baker and offline validators
+  atlas/                 Canonical hero atlas pages and manifest, packaged by the app
 docs/                    Current contracts, research, decisions and review evidence
   history/               Entry point to preserved project and delivery history
 scripts/check            Shared full verification command

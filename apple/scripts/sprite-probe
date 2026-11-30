@@ -155,7 +155,7 @@ def main():
     for signum in (signal.SIGINT, signal.SIGTERM):
         signal.signal(signum, interrupt)
     try:
-        atlas = ROOT / "apple/sources/content/sprites/mannequin-atlas.json"
+        atlas = ROOT / "sprites/atlas/mannequin-atlas.json"
         bundled_atlas = list(app.rglob("mannequin-atlas.json"))
         if len(bundled_atlas) != 1 or sha(bundled_atlas[0]) != sha(atlas):
             raise ValueError("Supplied app has a stale atlas manifest")

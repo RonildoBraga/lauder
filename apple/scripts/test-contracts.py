@@ -30,15 +30,17 @@ class ContractTests(unittest.TestCase):
             target = self.root / name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(contracts.ROOT / name, target)
-        for source in (contracts.ROOT / "apple/sources").rglob("*"):
-            if source.is_file() and (source.suffix in (".usdz", ".wav", ".png")
-                    or (source.suffix == ".json" and source.is_relative_to(contracts.ROOT / "apple/sources/content"))):
-                target = self.root / source.relative_to(contracts.ROOT)
-                target.parent.mkdir(parents=True, exist_ok=True)
-                if source.name == "mannequin-atlas.json":
-                    shutil.copyfile(source, target)  # Page references are shared declarations.
-                else:
-                    target.touch()  # These tests check declarations; payloads have separate checks.
+        sources = [source for source in (contracts.ROOT / "apple/sources").rglob("*")
+                   if source.is_file() and (source.suffix in (".usdz", ".wav", ".png")
+                       or (source.suffix == ".json" and source.is_relative_to(contracts.ROOT / "apple/sources/content")))]
+        sources += [source for source in (contracts.ROOT / contracts.SPRITE_ATLAS).rglob("*") if source.is_file()]
+        for source in sources:
+            target = self.root / source.relative_to(contracts.ROOT)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if source.name == "mannequin-atlas.json":
+                shutil.copyfile(source, target)  # Page references are shared declarations.
+            else:
+                target.touch()  # These tests check declarations; payloads have separate checks.
 
     def change(self, path, before, after):
         file = self.root / path
@@ -113,13 +115,40 @@ class ContractTests(unittest.TestCase):
         self.refuses("Preflight assets")
 
     def test_sprite_page_references_and_missing_payloads_are_rejected(self):
-        atlas = self.root / "apple/sources/content/sprites/mannequin-atlas.json"
+        atlas = self.root / contracts.SPRITE_ATLAS / "mannequin-atlas.json"
         data = json.loads(atlas.read_text())
         data["pages"][0]["file"] = "missing.png"
         atlas.write_text(json.dumps(data))
         self.refuses("Sprite manifest pages")
         (atlas.parent / "mannequin-atlas-0.png").unlink()
         self.refuses("Preflight assets")
+
+    def test_shared_atlas_folder_packages_registered_payloads_only(self):
+        # Xcode copies every file in the synchronised folder, so notes or tools there would ship.
+        (self.root / contracts.SPRITE_ATLAS / "notes.md").touch()
+        self.refuses("Preflight assets")
+
+    def test_stale_atlas_copy_at_the_old_resource_location_is_rejected(self):
+        for name in ("mannequin-atlas-0.png", "mannequin-atlas.json"):
+            with self.subTest(name=name):
+                old = self.root / "apple/sources/content/sprites" / name
+                old.parent.mkdir(parents=True, exist_ok=True)
+                old.touch()
+                self.refuses("Preflight assets")
+                old.unlink()
+
+    def test_app_must_synchronise_only_the_shared_atlas_folder(self):
+        project = "apple/Lauder.xcodeproj/project.pbxproj"
+        original = (self.root / project).read_text()
+        for before, after in (
+            ("A50000000000000000000002 /* sources */, A50000000000000000000008 /* atlas */);",
+             "A50000000000000000000002 /* sources */);"),
+            ("path = ../sprites/atlas;", "path = ../sprites;"),
+        ):
+            with self.subTest(after=after):
+                (self.root / project).write_text(original)
+                self.change(project, before, after)
+                self.refuses("App synchronised folders")
 
     def test_png_pointer_and_invalid_header_stop_preflight_without_native_tools(self):
         image = self.root / "fixture.png"

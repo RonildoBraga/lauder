@@ -180,7 +180,7 @@ def collect_sprite_trace(source, destination, summary, *, atlas_path=None):
     records = [json.loads(line) for line in source.read_text().splitlines() if line.strip()]
     headers = [r for r in records if r.get("record") == "resources"]
     frames = [r for r in records if r.get("record") == "frame"]
-    atlas = json.loads(Path(atlas_path or ROOT / "apple/sources/content/sprites/mannequin-atlas.json").read_text())
+    atlas = json.loads(Path(atlas_path or ROOT / "sprites/atlas/mannequin-atlas.json").read_text())
     pages = atlas["pages"]
     if summary.get("renderer") != "sprite-pilot" or summary.get("gripMeasurement") != "hidden-3D-reference-only":
         raise SystemExit("Requested sprite pilot ran the wrong renderer or grip measurement.")
