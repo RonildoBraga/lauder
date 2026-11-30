@@ -4,7 +4,7 @@
 
 ## Platform and boundaries
 
-Swift 6 language mode, RealityKit rendering, SwiftUI interface and Swift Testing remain accepted. Keep one app/module and one hosted test target, with ordinary lowercase folders. There are no third-party runtime dependencies, new packages, generic combat framework or custom ECS. The iPhone target remains iOS 27 or later with Xcode 27.2; 60 fps on the baseline iPhone is a target, not a verified result.
+Swift 6 language mode, RealityKit rendering, SwiftUI interface and Swift Testing remain accepted. Keep one app/module and one hosted test target, with ordinary lowercase folders. There are no third-party runtime dependencies, new packages, generic combat framework or custom ECS. The iPhone target remains iOS 27 or later with Xcode 27.2; 60 fps remains the baseline target. Claude's [build 57 phone record](https://github.com/RonildoBraga/lauder/issues/281#issuecomment-7264847539) reports a bounded 60 fps playtest with explicit thermal and residency limits; it does not establish new-preview performance.
 
 | Owner | Responsibility | Boundary |
 | --- | --- | --- |
