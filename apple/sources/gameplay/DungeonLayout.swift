@@ -9,8 +9,10 @@ enum DungeonLayout {
   }
 
   struct Wall: Sendable {
+    enum Role: Sendable { case shell, partition, perimeter }
     let bounds: PartyMotion.Box
     let height: Float
+    var role: Role = .shell
   }
 
   struct Storey: Sendable {
@@ -80,10 +82,32 @@ enum DungeonLayout {
     let centre: SIMD2<Float>
     let width: Float
     let alongX: Bool
+    var spaces: [String] = []
   }
 
   static let siteBounds = box(-24, -12, 10, 14)
   static let buildingBounds = box(-18, -7, 2, 2)
+  /// Interior membership is spatial and per floor; an outdoor upper walkway is not a room.
+  static let interiorVolumes: [(level: Level, bounds: PartyMotion.Box)] = [
+    (.ground, buildingBounds), (.upper, box(-6, -5, 2, 2)), (.cellar, box(-18, -7, -11, 1)),
+  ]
+
+  static func interiorContains(_ position: SIMD2<Float>, level: Level) -> Bool {
+    interiorVolumes.contains { $0.level == level && $0.bounds.contains(position) }
+  }
+
+  /// A doorway-exposed body is visible before it can start a new attack from the threshold.
+  static func isExposedAtExteriorDoor(_ position: SIMD2<Float>, level: Level) -> Bool {
+    guard level == .ground else { return false }
+    return doorways.contains { doorway in
+      guard doorway.spaces.contains("outdoors") else { return false }
+      let offset = position - doorway.centre
+      let across = doorway.alongX ? offset.x : offset.y
+      let depth = doorway.alongX ? offset.y : offset.x
+      return abs(across) <= doorway.width / 2 - DuelArena.radius
+        && abs(depth) <= DuelArena.radius + PartyMotion.skin
+    }
+  }
   static let heroSpawn = SIMD2<Float>(5, 9)
   static let firstEntry = SIMD2<Float>(0, 1.2)
   static let secondEntry = SIMD2<Float>(-11.5, -1.8)
@@ -132,25 +156,32 @@ enum DungeonLayout {
 
   static let groundWalls: [Wall] = [
     // The site has open routes around both sides of the house, bounded by low perimeter walls.
-    wall(-24.3, -12.3, -24, 14.3, height: 0.6),
-    wall(10, -12.3, 10.3, 14.3, height: 0.6),
-    wall(-24, -12.3, 10, -12, height: 0.6),
-    wall(-24, 14, 10, 14.3, height: 0.6),
+    wall(-24.3, -12.3, -24, 14.3, height: 0.6, role: .perimeter),
+    wall(10, -12.3, 10.3, 14.3, height: 0.6, role: .perimeter),
+    wall(-24, -12.3, 10, -12, height: 0.6, role: .perimeter),
+    wall(-24, 14, 10, 14.3, height: 0.6, role: .perimeter),
     // A realistic outer shell with an east entrance and west service door.
     wall(-18, -7.3, 2, -7), wall(-18, 2, 2, 2.3),
     wall(2, -7, 2.3, -0.5),
     wall(-18.3, -7, -18, -4.5), wall(-18.3, -1.5, -18, 2),
     // Three broad rooms connected through generous openings, not a maze corridor.
-    wall(-6.3, -7, -6, -3), wall(-6.3, -0.5, -6, 2),
-    wall(-11, -7, -10.7, -3), wall(-11, -0.5, -10.7, 2),
+    wall(-6.3, -7, -6, -3, role: .partition), wall(-6.3, -0.5, -6, 2, role: .partition),
+    wall(-11, -7, -10.7, -3, role: .partition), wall(-11, -0.5, -10.7, 2, role: .partition),
   ]
 
   static let shortcutGate = Wall(bounds: box(-18.3, -4.5, -18, -1.5), height: 2.3)
   static let doorways: [Doorway] = [
-    Doorway(name: "house-entrance", centre: [2, 0.75], width: 2.5, alongX: false),
-    Doorway(name: "hall", centre: [-6.15, -1.75], width: 2.5, alongX: false),
-    Doorway(name: "living-room", centre: [-10.85, -1.75], width: 2.5, alongX: false),
-    Doorway(name: "service-shortcut", centre: [-18.15, -3], width: 3, alongX: false),
+    Doorway(
+      name: "house-entrance", centre: [2, 0.75], width: 2.5, alongX: false,
+      spaces: ["outdoors", "workshop"]),
+    Doorway(
+      name: "hall", centre: [-6.15, -1.75], width: 2.5, alongX: false, spaces: ["workshop", "hall"]),
+    Doorway(
+      name: "living-room", centre: [-10.85, -1.75], width: 2.5, alongX: false,
+      spaces: ["hall", "service"]),
+    Doorway(
+      name: "service-shortcut", centre: [-18.15, -3], width: 3, alongX: false,
+      spaces: ["service", "outdoors"]),
   ]
 
   static func obstacles(shortcutOpen: Bool, level id: Level = .ground) -> [PartyMotion.Box] {
@@ -188,8 +219,9 @@ enum DungeonLayout {
   }
 
   private static func wall(
-    _ x0: Float, _ z0: Float, _ x1: Float, _ z1: Float, height: Float = 2.8
+    _ x0: Float, _ z0: Float, _ x1: Float, _ z1: Float, height: Float = 2.8,
+    role: Wall.Role = .shell
   ) -> Wall {
-    Wall(bounds: box(x0, z0, x1, z1), height: height)
+    Wall(bounds: box(x0, z0, x1, z1), height: height, role: role)
   }
 }

@@ -36,6 +36,9 @@ final class DuelStage {
   var houseTexturesEnabled: Bool { environment.houseTexturesEnabled }
   func enableHouseTextures() async throws { try await environment.enableHouseTextures() }
   #if DEBUG
+    var cutawayLevels: [String: Float] { environment.cutawayLevels }
+    var interiorVisible: Bool { environment.interiorVisible }
+    var sectionValidationErrors: [String] { environment.sectionValidationErrors }
     private var spriteCaptureVisibility: [(Entity, Bool)]?
     private var spriteReferenceMaterials: [(ModelEntity, [any Material])] = []
     var spritePresentation: SpritePresentation? { spritePilot?.presentation }
@@ -157,7 +160,9 @@ final class DuelStage {
       focusRing.isEnabled = false
     }
 
-    func presentSpriteFixtureContext(_ fighter: DuelFighter, projection: CameraProjection) {
+    func presentSpriteFixtureContext(
+      _ fighter: DuelFighter, projection: CameraProjection, forceFullExterior: Bool = false
+    ) {
       // Match normal gameplay's storey policy; the old calibration restored ground bars
       // over the cellar even though the live game hides them.
       for frame in doorwayFrames { frame.isEnabled = fighter.location.level != .cellar }
@@ -165,7 +170,7 @@ final class DuelStage {
         fighter: fighter, projection: projection,
         // Both depth arms must use the same selected-pose cutaway bounds, including
         // the reference pass where only the real source assembly is visible.
-        points: spritePilot?.visualPoints(relativeTo: root, includingHidden: true) ?? [])
+        points: [], forceFullExterior: forceFullExterior)
     }
 
     func showSpriteFixtureReference(_ visible: Bool) {
@@ -363,9 +368,7 @@ final class DuelStage {
     _ = enemyVisual(for: primaryEnemyID)
     presentFighters(hero: run.hero, opponents: visible, deltaTime: deltaTime)
     presentSprite(run.hero)
-    environment.present(
-      run, projection: view, deltaTime: deltaTime,
-      heroVisualPoints: spritePilot?.visualPoints(relativeTo: root))
+    environment.present(run, projection: view, deltaTime: deltaTime)
     focusRing.isEnabled = false
     if run.isFocused, let target = visible.first(where: { $0.id == run.activeEncounter }) {
       let fighter = target.fighter
@@ -544,6 +547,7 @@ final class DuelStage {
           color: UIColor(red: 0.38, green: 0.31, blue: 0.21, alpha: 1)))
     }
     root.addChild(shortcutDoor)
+    environment.registerCrossing(shortcutDoor)
     // Both finds use the same rule-owned proximity area, but separate silhouettes and
     // states keep a full-health mission pickup from looking like a consumed medical reserve.
     let cache = DungeonLayout.healingPosition + SIMD2<Float>(0.34, 0)

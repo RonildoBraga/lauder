@@ -1,0 +1,45 @@
+#if DEBUG
+  import RealityKit
+  import Testing
+
+  @testable import Lauder
+
+  @MainActor
+  struct HouseSectionTests {
+    @Test func authoredGeometryAndBakedChildrenRetainExactlyOneSectionOwner() async throws {
+      let stage = DuelStage()
+      #expect(stage.sectionValidationErrors.isEmpty)
+      try await stage.enableHouseTextures()
+      #expect(stage.sectionValidationErrors.isEmpty)
+      #expect(stage.root.findEntity(named: "environment.section.house.cap") != nil)
+    }
+
+    @Test func aPermittedDoorwayGuardIsVisibleBeforeItsFirstAttack() throws {
+      for (hero, guardPosition, opening): (SIMD2<Float>, SIMD2<Float>, String) in [
+        ([2.5, 0.75], [1.65, 0.75], "house-entrance"),
+        ([-18.8, -3], [-17.8, -3], "service-shortcut"),
+      ] {
+        var duel = DuelSimulation(heroPosition: hero, enemyEnabled: false, endsOnEnemyDefeat: false)
+        duel.useHouse(shortcutOpen: true)
+        duel.beginEncounter(at: guardPosition, leash: 5.5, firstAttack: .sweep, id: 8)
+        let enemy = try #require(duel.opponents.first?.fighter)
+        try #require(duel.canEngage(enemy))
+        let environment = EnvironmentPresentation()
+        let view = CameraRig(
+          offset: WorldCamera.offset, fieldOfView: WorldCamera.fieldOfView,
+          over: hero, orthographicHeight: WorldCamera.orthographicHeight
+        ).projection(aspect: 2)
+        environment.presentCalibration(
+          fighter: duel.hero, projection: view, points: [],
+          threats: [.init(at: [enemy.position.x, 0, enemy.position.y])])
+        let shroud = try #require(
+          environment.root.findEntity(named: "environment.section.house.opening.\(opening).parent"))
+        #expect(!shroud.isEnabledInHierarchy)
+        #expect(!environment.interiorVisible)
+        #expect(
+          environment.root.findEntity(named: "environment.workshop-mark")?.isEnabledInHierarchy
+            == false)
+      }
+    }
+  }
+#endif

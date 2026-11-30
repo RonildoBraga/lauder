@@ -169,8 +169,9 @@ struct DungeonStageTests {
           where top.name.hasPrefix("environment.wall-top.") && top.isEnabled {
             let bounds = top.visualBounds(relativeTo: environment)
             #expect(
-              !EnvironmentVisibility.obstructs(
-                minimum: bounds.min, maximum: bounds.max, points: [point], projection: view),
+              !SectionCutaway.obstructs(
+                minimum: bounds.min, maximum: bounds.max,
+                body: .init(minimum: point, maximum: point), projection: view),
               "\(top.name) must not hide the hero or visible nearby threat")
           }
         }
@@ -188,7 +189,8 @@ struct DungeonStageTests {
     try #require(run.activeEncounter != nil)
     try #require(!DungeonLayout.buildingBounds.contains(run.hero.position))
     try #require(
-      run.visibleEnemies.contains { DungeonLayout.buildingBounds.contains($0.fighter.position) })
+      run.enemies.contains { DungeonLayout.buildingBounds.contains($0.fighter.position) })
+    #expect(run.visibleEnemies.allSatisfy { run.simulation.canEngage($0.fighter) })
     let stage = DuelStage()
     stage.present(run, deltaTime: 0)
     #expect(stage.environmentRoofVisible)

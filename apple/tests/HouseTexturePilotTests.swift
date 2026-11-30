@@ -246,19 +246,20 @@
           }
         }
       }
-      var resources: Set<ObjectIdentifier> = []
+      var resources: [TextureResource] = []
       for node in once {
         #expect(node.components[CollisionComponent.self] == nil)
         #expect(node.components[PhysicsBodyComponent.self] == nil)
         if let model = node as? ModelEntity, let value = model.model {
           for material in value.materials {
             if let texture = (material as? UnlitMaterial)?.color.texture?.resource {
-              resources.insert(ObjectIdentifier(texture))
+              resources.append(texture)
             }
           }
         }
       }
-      #expect(resources.count == 1, "Every painted surface shares the same loaded page")
+      let shared = try #require(resources.first)
+      #expect(resources.allSatisfy { $0 == shared }, "Painted surfaces share one native page")
       let camera = WorldCamera()
       for level in DungeonLayout.Level.allCases {
         let position: SIMD2<Float> = level == .cellar ? [-12.5, -4] : [-2, -1.5]

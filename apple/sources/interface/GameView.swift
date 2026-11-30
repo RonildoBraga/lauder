@@ -111,7 +111,7 @@ struct GameView: View {
             "Stamina", value: world.simulation.hero.stamina,
             maximum: DuelSimulation.maxStamina, tint: HUDStyle.stamina)
         }
-        if let enemy = world.run.enemy {
+        if let enemy = world.run.visibleEnemy {
           meter(
             world.run.enemies.count > 1 ? "Enemy · \(world.run.enemies.count) alerted" : "Enemy",
             value: enemy.health,
@@ -191,7 +191,7 @@ struct GameView: View {
   }
 
   private var enemyIntent: String {
-    guard let enemy = world.run.enemy else { return "Passage clear" }
+    guard let enemy = world.run.visibleEnemy else { return "Passage clear" }
     guard let action = enemy.action else {
       return "Watch the enemy's weapon"
     }

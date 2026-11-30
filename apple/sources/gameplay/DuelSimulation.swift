@@ -276,7 +276,19 @@ struct DuelSimulation: Sendable {
   private func focusEligible(_ opponent: Opponent) -> Bool {
     opponent.enabled && opponent.fighter.health > 0 && outcome == .fighting
       && (isHouse || simd_distance(hero.position, opponent.home) <= opponent.leash)
+      && canEngage(opponent.fighter)
       && space.canContact(from: hero, to: opponent.fighter)
+  }
+
+  /// A cut exterior never grants combat access to a sealed room. An alerted guard still
+  /// pursues normally, becoming exposed through a real doorway before its next wind-up.
+  func canEngage(_ fighter: DuelFighter) -> Bool {
+    guard isHouse,
+      !DungeonLayout.interiorContains(hero.position, level: hero.location.level),
+      DungeonLayout.interiorContains(fighter.position, level: fighter.location.level)
+    else { return true }
+    return DungeonLayout.isExposedAtExteriorDoor(fighter.position, level: fighter.location.level)
+      && space.canContact(from: hero, to: fighter)
   }
 
   func hasClearPath(to point: SIMD2<Float>) -> Bool {
@@ -525,7 +537,9 @@ struct DuelSimulation: Sendable {
     opponent.cooldown = max(0, opponent.cooldown - dt)
     let offset = hero.position - opponent.fighter.position
     let distance = simd_length(offset)
-    let connected = space.canContact(from: opponent.fighter, to: hero)
+    let connected =
+      canEngage(opponent.fighter)
+      && space.canContact(from: opponent.fighter, to: hero)
     if !isHouse, opponent.returning,
       simd_distance(opponent.fighter.position, opponent.home) < 0.1
     {
@@ -641,7 +655,9 @@ struct DuelSimulation: Sendable {
       if var action = opponent.fighter.action {
         let travel =
           action.lungeTravel(at: action.elapsed + dt) - action.lungeTravel(at: action.elapsed)
-        if travel > 0 { moveEnemy(&opponent, delta: action.direction * travel, sliding: false) }
+        if travel > 0, canEngage(opponent.fighter) {
+          moveEnemy(&opponent, delta: action.direction * travel, sliding: false)
+        }
         action.previousElapsed = action.elapsed
         action.elapsed += dt
         if action.previousElapsed < action.profile.windup, action.elapsed >= action.profile.windup {
@@ -731,6 +747,7 @@ struct DuelSimulation: Sendable {
     from attacker: DuelFighter, to target: DuelFighter, ignorePreviousHit: Bool = false
   ) -> Bool {
     guard let action = attacker.action, action.kind != .dodge,
+      canEngage(attacker), canEngage(target),
       !action.contacted || ignorePreviousHit,
       action.elapsed >= action.profile.windup,
       action.previousElapsed < action.profile.windup + action.profile.active

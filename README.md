@@ -14,6 +14,8 @@ The [prototype plan](docs/prototype-plan.md) holds current scope, verification a
 
 **Colour comparison — intended 0.1.0 (58).** The maintainer assigned the shared hero/workshop +0.63-stop correction in [#304](https://github.com/RonildoBraga/lauder/issues/304#issuecomment-7264739840). The [colour report](docs/reviews/sprite-colour-calibration.md) separates re-bake measurements and Simulator checks from review, upload, processing and human acceptance. Build 57 remains the earlier control; [PR #313](https://github.com/RonildoBraga/lauder/pull/313) owns current delivery/processing/access proof for this source. The build label alone is not delivery evidence. The reviewed single-hero icon is included.
 
+**Cutaway pilot ([#318](https://github.com/RonildoBraga/lauder/issues/318)).** A focused candidate tests sealed exterior reductions for the house, a tall section and a narrow passage. Outside interiors remain ineligible; normal outdoor character/world depth is retained. Implementation checks, rendered comparisons and Claude review precede any merge or delivery. The phone and TestFlight are unchanged by this pilot.
+
 ## Play and contribute
 
 Use Xcode 27.2 with an iOS 27 or later iPhone Simulator. Read [CONTRIBUTING.md](CONTRIBUTING.md) for setup, capture, asset regeneration and TestFlight procedures.

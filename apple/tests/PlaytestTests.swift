@@ -19,9 +19,10 @@
         let visible = Set(world.run.visibleEnemies.map(\.id))
         let space = DuelSpace.house(shortcutOpen: world.run.shortcutOpen)
         for opponent in world.run.enemies {
-          if space.canContact(from: opponent.fighter, to: world.run.hero)
-            || world.run.isOnStairs && opponent.fighter.location.stair == nil
-              && world.run.hero.location.connectedLevels.contains(opponent.fighter.location.level)
+          if world.run.simulation.canEngage(opponent.fighter),
+            space.canContact(from: opponent.fighter, to: world.run.hero)
+              || world.run.isOnStairs && opponent.fighter.location.stair == nil
+                && world.run.hero.location.connectedLevels.contains(opponent.fighter.location.level)
           {
             #expect(
               visible.contains(opponent.id),
@@ -40,6 +41,9 @@
                 (floor.components[OpacityComponent.self]?.opacity ?? 1) <= 0.22001,
                 "an overhead support cannot conceal the controlled actor")
             }
+          }
+          if !world.run.simulation.canEngage(opponent.fighter) {
+            #expect(!visible.contains(opponent.id), "A sealed room cannot grant x-ray visibility")
           }
         }
         if world.run.currentLevel == .upper, !world.run.isOnStairs {
