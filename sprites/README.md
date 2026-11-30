@@ -26,7 +26,7 @@ python3 -I -B sprites/scripts/test-validate.py
 ./scripts/check
 ```
 
-The two Python commands validate committed outputs without Blender/GPU/Swift compilation. Existing preflight/contracts enumerate PNG payloads and manifest page references. Both app configurations disable PNG compression and text stripping so Xcode preserves the validated encoded payload; the native Bundle test checks its SHA and dimensions. `./scripts/check` additionally builds the app and runs hosted tests. Per-stage review and source-bound evidence remain required.
+The two Python commands validate committed outputs without Blender/GPU/Swift compilation. Existing preflight/contracts enumerate PNG payloads and manifest page references. Both app configurations disable PNG compression and text stripping so Xcode preserves the validated encoded payload; the native Bundle test checks its SHA and dimensions. `./scripts/check` additionally compiles the sampler from the recipe's `runtimeSources`, as an export does, so a source missing from that list fails the check rather than the next bake. It then builds the app and runs hosted tests. Per-stage review and source-bound evidence remain required.
 
 ## Capture contract
 
