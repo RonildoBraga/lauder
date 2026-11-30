@@ -31,13 +31,15 @@ final class GameWorld {
   private(set) var spriteFailure: String?
   var spriteEnabled: Bool { stage.spriteEnabled }
   var spriteUnsupported: [String] { stage.spriteUnsupported }
+  private(set) var houseTexturesEnabled = false
   #if DEBUG
     @ObservationIgnored private(set) var playtest: PlaytestRunner?
     @ObservationIgnored private(set) var spriteProbe: SpriteProbe?
     @ObservationIgnored private var spriteViewport: [Float] = [0, 0, 0, 0]
     @ObservationIgnored private var spriteDisplayScale: Float = 1
+    @ObservationIgnored private var houseComparison: HouseTextureComparison?
     var spritePresentation: SpritePresentation? { stage.spritePresentation }
-    var isSpriteCapture: Bool { spriteProbe != nil }
+    var isSpriteCapture: Bool { spriteProbe != nil || houseComparison != nil }
 
     func setSpriteViewport(rect: CGRect, displayScale: CGFloat) {
       spriteViewport = [Float(rect.minX), Float(rect.minY), Float(rect.width), Float(rect.height)]
@@ -76,6 +78,14 @@ final class GameWorld {
       } else {
         try await stage.enableSpritePilot()
       }
+      #if DEBUG
+        if UserDefaults.standard.bool(forKey: "LauderHouseTextures") {
+          try await stage.enableHouseTextures()
+        }
+      #else
+        try await stage.enableHouseTextures()
+      #endif
+      houseTexturesEnabled = stage.houseTexturesEnabled
       spriteFailure = nil
       #if DEBUG
         if let name {
@@ -85,6 +95,12 @@ final class GameWorld {
             name: name,
             documents: FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0],
             stage: stage, camera: camera, owner: root, ruleClock: simulation.elapsed)
+        } else if let view = UserDefaults.standard.string(forKey: "LauderHouseView") {
+          if session.mode != .paused { session.togglePause() }
+          cancelPending()
+          houseComparison = try HouseTextureComparison(
+            view: view, stage: stage, camera: camera,
+            ruleClock: simulation.elapsed)
         } else {
           stage.present(run, deltaTime: 0, projection: camera.projection(aspect: 1))
         }
@@ -92,7 +108,12 @@ final class GameWorld {
         stage.present(run, deltaTime: 0, projection: camera.projection(aspect: 1))
       #endif
     } catch {
-      spriteFailure = "Character sprites could not load. Please close and reopen Lauder."
+      spriteFailure = "Scene assets could not load. Please close and reopen Lauder."
+      #if DEBUG
+        if UserDefaults.standard.bool(forKey: "LauderHouseTextures") {
+          spriteFailure = "House texture comparison failed: \(error)"
+        }
+      #endif
       // A failed sprite preview must neither silently fall back nor run an invisible hero.
       stage.hideHeroForInvalidSpritePilot()
       cancelPending()
@@ -184,6 +205,13 @@ final class GameWorld {
   func step(deltaTime: TimeInterval) {
     guard isActive else { return }
     #if DEBUG
+      if let houseComparison {
+        houseComparison.tick(
+          stage: stage, camera: camera,
+          aspect: spriteViewport[3] > 0 ? spriteViewport[2] / spriteViewport[3] : 1,
+          ruleClock: simulation.elapsed)
+        return
+      }
       if let spriteProbe {
         spriteProbe.tick(
           ruleClock: simulation.elapsed, viewport: spriteViewport,

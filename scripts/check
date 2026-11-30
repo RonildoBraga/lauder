@@ -64,6 +64,9 @@ def main():
         run([sys.executable, "-I", "-B", "sprites/scripts/validate.py"], output / "sprites.log")
         run([sys.executable, "-I", "-B", "sprites/scripts/test-validate.py"], output / "sprite-tests.log")
         run([sys.executable, "-I", "-B", "sprites/scripts/test-verify-card.py"], output / "sprite-probe-tests.log")
+        print("Checking the bounded workshop texture pilot.", flush=True)
+        run([sys.executable, "-I", "-B", "blender/environments/house-pilot/validate.py"], output / "house-textures.log")
+        run([sys.executable, "-I", "-B", "blender/environments/house-pilot/test-validate.py"], output / "house-texture-tests.log")
         print("Checking TestFlight release contracts.", flush=True)
         run(
             [sys.executable, "-I", "-B", "apple/scripts/test-testflight-release.py"],

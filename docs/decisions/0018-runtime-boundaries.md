@@ -1,5 +1,7 @@
 # ADR 0018 — Smaller runtime responsibilities and shared contract checks
 
+> Historical bridge architecture. Its general separation and contract-check principles remain useful; the named bridge owners below are superseded. Use the current [architecture](../architecture.md) for runtime responsibilities.
+
 **Status:** Accepted, implemented in [PR #125](https://github.com/RonildoBraga/lauder/pull/125) and [PR #126](https://github.com/RonildoBraga/lauder/pull/126), and delivered in TestFlight 0.1.0 (28); tracked in [issue #124](https://github.com/RonildoBraga/lauder/issues/124)
 
 **Date:** 22 November 2026

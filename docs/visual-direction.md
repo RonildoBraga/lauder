@@ -1,8 +1,18 @@
 # Visual direction
 
-**Status:** A minimalist low-poly frozen world, chosen by the maintainer on 20 November 2026 to replace Death's Door as the reference. The bridge moves to it in small steps from today's greybox, keeping gameplay readable throughout, and the colours, angles and sizes below are starting values, tuned in the Simulator and on the phone.
+## Current prototype
 
-**Historical bridge reference:** the assets linked below now point to their immutable checkpoint after the [approved cleanup](legacy-cleanup-review.md). These source-bound design notes do not describe a new active scene or authorise art production.
+The current experiment seeks the nostalgic readability of classic isometric games using Blender-rendered sprites over a 3D world. The working camera is orthographic at 35° downward pitch and 45° yaw. The anonymous mannequin hero and its baked sword/shield use eight picture directions while movement and combat facing remain continuous. Enemies, buildings, elevations, collision and navigation retain their 3D owners.
+
+The [house preview](reviews/house-texture-phone-preview.md) applies one shared baked colour texture to the existing workshop surfaces and stair. Other rooms remain live-lit greybox geometry. It tests a reusable production method, not a finished environment style or approval for a wider art pass. The [architecture](architecture.md#rendering-and-asset-ownership) and [sprite pipeline](sprite-asset-pipeline.md) describe the actual renderer and production boundaries.
+
+Prioritise readable silhouettes, visible ground contact, clear attack preparation and a coherent character/environment colour match. Current captures cover idle, walking, running, slash, held Guard and Dodge; composed motion, terrain-aware feet, colour calibration and phone performance retain their separate gates in the [current plan](prototype-plan.md). No new character design, frozen-world palette or finished story is established by this rendering experiment.
+
+## Historical bridge reference
+
+**Original decision:** A minimalist low-poly frozen world, chosen by the maintainer on 20 November 2026 to replace Death's Door as the reference. The bridge moves to it in small steps from today's greybox, keeping gameplay readable throughout, and the colours, angles and sizes below are starting values, tuned in the Simulator and on the phone.
+
+All sections below preserve that bridge-era direction, including its palette, camera, pawns and budgets. Their present-tense language describes the original prototype, not the current house. Linked assets remain at their immutable checkpoint after the [approved cleanup](legacy-cleanup-review.md); the [history index](history/README.md) explains recovery. These notes do not authorize restoring retired systems or starting art production.
 
 ## The direction
 

@@ -1,5 +1,7 @@
 # ADR 0020 — Lock-on
 
+> Historical bridge targeting implementation. Current Focus uses the single-hero [input and combat rules](../architecture.md#input-and-interruption); these earlier firearm, party and target-selection details are not current requirements.
+
 **Status:** Accepted, with starting values to tune in play; implemented in the [controls pass](../bridge-prototype-plan.md#controls-pass), [PR #156](https://github.com/RonildoBraga/lauder/pull/156). Played on the phone in TestFlight build 32, where the maintainer said the weapons and controls feel right ([playtest](../bridge-prototype-plan.md#build-32-playtest)).
 
 **Date:** 26 November 2026

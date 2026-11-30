@@ -4,7 +4,7 @@
 **Date:** 17 November 2026
 
 
-**Current scope:** The bridge-only reset retired the non-bridge experiments described here. Shared rules remain only where the bridge uses them; this record preserves the earlier decisions and measurements, not an assignment to restore deleted systems. See [ADR 0017](0017-bridge-only-reset.md) and the current [architecture](../architecture.md).
+**Historical scope:** The bridge-only reset retired the earlier non-bridge experiments; [ADR 0022](0022-single-hero-graybox-duel.md) later replaced the active bridge/squad runtime. This record preserves those decisions and measurements. Retained shared rules follow the current [architecture](../architecture.md), not an assignment to restore this system.
 
 **Control revision, 26 November 2026:** The maintainer's [explicit Attack/Defend direction](../companion-autonomy.md#attack-and-defend) supersedes the original up/down position bindings below. D-pad/arrow Up orders Attack and Down orders Defend, which stops companion fire and recalls them via nearby cover. Left/right retain individual positioning; keyboard G/H and the touch menu retain Both/Hold. The squad defaults to Defend. The [current input contract](../bridge-prototype-plan.md#input-and-interaction-contract) owns the complete mapping.
 

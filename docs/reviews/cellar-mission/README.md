@@ -1,6 +1,6 @@
 # Cellar mission — Simulator review
 
-Application/test/tooling source: **04cd61e6d21a89f275f91f5e02910bea2fd62292**. [PR #274](https://github.com/RonildoBraga/lauder/pull/274), tracked in [#272](https://github.com/RonildoBraga/lauder/issues/272). The complete standard check and all seven fresh rendered routes pass. [Check 263](https://github.com/RonildoBraga/lauder/actions/runs/46218511681) passes on documentation checkpoint `93328d4`, whose application, tests, tooling and resources match that verified source. Later documentation/images change no application, tests, tooling or resources. This mission is delivered in [internal TestFlight 0.1.0 (52)](../../prototype-plan.md#internal-testflight-build-52--available); build 51 retains the previous house objectives.
+Application/test/tooling source: **04cd61e6d21a89f275f91f5e02910bea2fd62292**. [PR #274](https://github.com/RonildoBraga/lauder/pull/274), tracked in [#272](https://github.com/RonildoBraga/lauder/issues/272). The complete standard check and all seven fresh rendered routes pass. [Check 263](https://github.com/RonildoBraga/lauder/actions/runs/46218511681) passes on documentation checkpoint `93328d4`, whose application, tests, tooling and resources match that verified source. Later documentation/images change no application, tests, tooling or resources. This mission is delivered in [internal TestFlight 0.1.0 (52)](../../history/prototype-plan-through-build-57.md#internal-testflight-build-52--available); build 51 retains the previous house objectives.
 
 | Route | Result | Wind-up cues |
 | --- | --- | --- |
@@ -40,7 +40,7 @@ Frozen release source `06bf5d75eff4d267e19f5cc9dcfe3bd12620caaf` changes only bu
 
 ![Build 52 Pause version and mission objective](pause-build52.jpg)
 
-The [build 52 delivery record](../../prototype-plan.md#internal-testflight-build-52--available) verifies signed archive/audits, source CI, completed Apple processing, exact testing notes and unchanged existing-tester access. The image establishes Simulator identity, not physical phone installation or acceptance.
+The [build 52 delivery record](../../history/prototype-plan-through-build-57.md#internal-testflight-build-52--available) verifies signed archive/audits, source CI, completed Apple processing, exact testing notes and unchanged existing-tester access. The image establishes Simulator identity, not physical phone installation or acceptance.
 
 ## Limits and next review
 

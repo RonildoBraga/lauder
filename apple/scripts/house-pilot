@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""Export actual house boxes or capture matched live/baked workshop views in Simulator."""
+import argparse
+import datetime
+import importlib.machinery
+import importlib.util
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import time
+import uuid
+
+ROOT = Path(__file__).resolve().parents[2]
+loader = importlib.machinery.SourceFileLoader("house_play", str(ROOT / "apple/scripts/play"))
+spec = importlib.util.spec_from_loader(loader.name, loader)
+play = importlib.util.module_from_spec(spec)
+loader.exec_module(play)
+VIEWS = ("workshop", "entrance", "stairs", "ramp", "upper", "cellar")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--export-layout", action="store_true")
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--app", type=Path, help="existing Debug app; otherwise build")
+    args = parser.parse_args()
+    folder = (args.output or ROOT / ".local/house-pilot" / datetime.datetime.now().strftime("%Y%m%d-%H%M%S")).resolve()
+    if not folder.is_relative_to((ROOT / ".local").resolve()) or folder.exists():
+        parser.error("Use a fresh output directory under .local to preserve evidence")
+    folder.mkdir(parents=True)
+    tools = play.playtest()
+    device = tools.simulator()
+    app = args.app or tools.build(device, ROOT / ".local/play/DerivedData")
+    tools.boot(device)
+    subprocess.run(["xcrun", "simctl", "install", device, str(app)], check=True, capture_output=True)
+    docs = tools.documents(device).parent
+    play.show_simulator()
+    if args.export_layout:
+        source = docs / "house-pilot-geometry.json"
+        before = source.stat().st_mtime_ns if source.exists() else 0
+        subprocess.run(["xcrun", "simctl", "launch", "--terminate-running-process", device, tools.BUNDLE,
+                        "-LauderSpritePilot", "YES", "-LauderHouseExport", "YES"], check=True, capture_output=True)
+        for _ in range(100):
+            if source.exists() and source.stat().st_mtime_ns != before:
+                shutil.copy2(source, folder / "geometry.json")
+                print("Exported actual presentation geometry.")
+                return
+            time.sleep(.2)
+        raise SystemExit("Layout export timed out")
+    captures = []
+    for view in VIEWS:
+        for baked in (False, True):
+            token = str(uuid.uuid4())
+            command = ["xcrun", "simctl", "launch", "--terminate-running-process", device, tools.BUNDLE,
+                       "-LauderSpritePilot", "YES", "-LauderHouseView", view,
+                       "-LauderHouseTextures", "YES" if baked else "NO",
+                       "-LauderHouseCaptureToken", token]
+            subprocess.run(command, check=True, capture_output=True)
+            ready = docs / "house-pilot-comparison.json"
+            for _ in range(150):
+                record = json.loads(ready.read_text()) if ready.exists() else {}
+                if record.get("token") == token:
+                    break
+                time.sleep(.2)
+            else:
+                raise SystemExit("Comparison failed to become ready: " + view)
+            time.sleep(.3)
+            name = view + ("-baked" if baked else "-live")
+            subprocess.run(["xcrun", "simctl", "io", device, "screenshot", "--type=png", str(folder / (name + ".png"))],
+                           check=True, capture_output=True)
+            captures.append({**record, "image": name + ".png"})
+            print("Captured " + name, flush=True)
+    (folder / "result.json").write_text(json.dumps({"captures": captures}, indent=2) + "\n")
+    print("Completed 12 matched static captures; these do not replace ordinary gameplay routes.")
+
+
+if __name__ == "__main__":
+    main()
