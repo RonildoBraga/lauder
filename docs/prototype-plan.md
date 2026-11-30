@@ -22,7 +22,7 @@ The fixed camera uses orthographic projection, 35° downward pitch and 45° yaw.
 | Collision, stairs, floors, Focus and damage | Plain Swift rules and spatial state | No sprite or material authority |
 | Warnings, HUD and sound | Existing 3D cues, SwiftUI and three generated samples | Resolved state/events |
 
-The hero's logical RGBA page budget is 31.85 MiB under the fixed 32 MiB cap. The workshop adds 3,769,920 logical RGBA bytes across 26 pieces / 156 face charts. These are decoded pixel budgets, not measured GPU residency. [ADR 0026](decisions/0026-capture-matched-sprite-depth.md), [ADR 0027](decisions/0027-workshop-texture-pilot.md) and the [pipeline](sprite-asset-pipeline.md) define ownership and remaining visual limits.
+The colour-preview hero pages use 33,482,368 logical RGBA bytes (31.93 MiB), leaving 72,064 bytes under the fixed 32 MiB cap; the previous build 57 uses 31.85 MiB. The workshop adds 3,769,920 logical RGBA bytes across 26 pieces / 156 face charts. These are decoded pixel budgets, not measured GPU residency. [ADR 0026](decisions/0026-capture-matched-sprite-depth.md), [ADR 0027](decisions/0027-workshop-texture-pilot.md) and the [pipeline](sprite-asset-pipeline.md) define ownership and remaining visual limits.
 
 ## Delivery status
 
@@ -31,6 +31,10 @@ The hero's logical RGBA page budget is 31.85 MiB under the fixed 32 MiB cap. The
 The build is installed and launched on the baseline iPhone, and the maintainer reports “it worked”. Apple processing is COMPLETE/VALID with unchanged existing internal-tester access verified. The direct install updated the existing app without uninstalling or changing saved Documents/preferences. This is positive gameplay feedback, not measured phone frame pacing or complete physical-control acceptance. The integration preserves the original source branches, signed archives and the [build 56 delivery report](reviews/sprite-depth-testflight-56.md); it does not replace either delivered binary.
 
 Build 56 is the previous sprite/depth comparison; build 54 is the older fully 3D control. Older delivery statements remain in the dated [history](history/prototype-plan-through-build-57.md), not interleaved with current instructions.
+
+## Colour preview preparation
+
+The maintainer assigns the +0.63-stop shared hero/workshop correction and a reviewed phone build in [#304](https://github.com/RonildoBraga/lauder/issues/304#issuecomment-7264739840). Lauder-specific discovery identifies unused candidate **0.1.0 (58)**; the reservation is refreshed before archive/upload. The [colour report](reviews/sprite-colour-calibration.md) owns the source-bound bake/Simulator evidence. Source review, exact-head CI, archive-bound checking/signing, one upload, Apple processing, existing-tester access and exact notes remain delivery gates. No new binary or colour acceptance is claimed by preparation. The original build 57 source/archive remains intact.
 
 ## Input and interaction contract
 

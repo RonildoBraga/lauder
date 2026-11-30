@@ -12,6 +12,8 @@ The camera is orthographic at 35° downward pitch and 45° yaw. The hero and bak
 
 The [prototype plan](docs/prototype-plan.md) holds current scope, verification and next gates. [Issue #310](https://github.com/RonildoBraga/lauder/issues/310) tracks removal of misleading old-project references. The retired bridge/squad/shooting game is preserved as [history](docs/history/README.md); its story and combat designs are not current implementation instructions.
 
+**Colour preview preparation — 0.1.0 (58).** The maintainer assigned the shared hero/workshop +0.63-stop correction in [#304](https://github.com/RonildoBraga/lauder/issues/304#issuecomment-7264739840). The [colour report](docs/reviews/sprite-colour-calibration.md) separates re-bake measurements and Simulator checks from review, upload, processing and human acceptance. Build 57 remains the available control; this paragraph does not claim build 58 is delivered.
+
 ## Play and contribute
 
 Use Xcode 27.2 with an iOS 27 or later iPhone Simulator. Read [CONTRIBUTING.md](CONTRIBUTING.md) for setup, capture, asset regeneration and TestFlight procedures.
