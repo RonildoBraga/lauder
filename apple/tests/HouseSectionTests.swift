@@ -14,6 +14,22 @@
       #expect(stage.root.findEntity(named: "environment.section.house.cap") != nil)
     }
 
+    @Test func cellarComparisonHidesGroundGateAndRestoresItOnReturn() throws {
+      let stage = DuelStage()
+      let gate = try #require(stage.root.findEntity(named: "dungeon.shortcut.closed"))
+      for level: DungeonLayout.Level in [.cellar, .ground] {
+        let fighter = DuelFighter(
+          position: DungeonLayout.healingPosition, location: .init(level: level), yaw: 0,
+          health: 100)
+        let projection = CameraRig(
+          offset: WorldCamera.offset, fieldOfView: WorldCamera.fieldOfView,
+          over: fighter.position, orthographicHeight: WorldCamera.orthographicHeight
+        ).projection(aspect: 2)
+        stage.presentSpriteFixtureContext(fighter, projection: projection)
+        #expect(gate.isEnabledInHierarchy == (level != .cellar))
+      }
+    }
+
     @Test func aPermittedDoorwayGuardIsVisibleBeforeItsFirstAttack() throws {
       for (hero, guardPosition, opening): (SIMD2<Float>, SIMD2<Float>, String) in [
         ([2.5, 0.75], [1.65, 0.75], "house-entrance"),

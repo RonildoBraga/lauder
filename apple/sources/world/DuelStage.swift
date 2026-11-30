@@ -170,6 +170,7 @@ final class DuelStage {
         fighter: fighter, projection: projection,
         // Both depth arms use the same pose-independent body and section visibility.
         points: [], forceFullExterior: forceFullExterior)
+      shortcutDoor.isEnabled = fighter.location.level != .cellar
     }
 
     func showSpriteFixtureReference(_ visible: Bool) {
