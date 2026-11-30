@@ -9,7 +9,7 @@
   final class PlaytestRunner {
     enum Route: Sendable {
       case journey, defence, recovery, focus, sprint, lunge, shortcut, retreat, pursuit, pressure
-      case wallContact
+      case wallContact, occlusion
     }
     private nonisolated static let journey = Route.journey
     private nonisolated static let defence = Route.defence
@@ -22,6 +22,7 @@
     private nonisolated static let pursuit = Route.pursuit
     private nonisolated static let pressure = Route.pressure
     private nonisolated static let wallContact = Route.wallContact
+    private nonisolated static let occlusion = Route.occlusion
     nonisolated static let scenarios: [(String, Route)] = [
       ("outdoor-journey", journey),
       ("outdoor-defence", defence),
@@ -34,6 +35,7 @@
       ("outdoor-pursuit", pursuit),
       ("outdoor-pressure", pressure),
       ("outdoor-wall-contact", wallContact),
+      ("outdoor-occlusion", occlusion),
     ]
     nonisolated static var scenarioNames: [String] { scenarios.map(\.0) }
 
@@ -156,6 +158,7 @@
     private var maximumLeftGripGap: Float = 0
     private var heroEnabledFrames = 0
     private var sawLandingThreat = false
+    private var closedExterior: [Entity] = []
 
     var isFinished: Bool { summary != nil }
     var status: String {
@@ -174,6 +177,7 @@
       case .pursuit: 4
       case .pressure: 4
       case .wallContact: 14
+      case .occlusion: 6
       }
     }
 
@@ -188,7 +192,7 @@
           do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try
-              "seconds,heroX,heroZ,enemyX,enemyZ,heroHealth,enemyHealth,stamina,mode,focused,heroYaw,encounter,cleared,shortcut,healing,supplies,enemyAction,enemyPhase,warningVisible,warningTriangles,level,elevation,roofVisible,cutWalls,sprinting,visualStyle,heroDrawnYaw,heroBodyYaw,heroWeaponYaw,heroClip,heroPoseTime,heroPoseRevision,heroRightGripGap,heroLeftGripGap,heroEnabled,enemyDrawnYaw,enemyBodyYaw,enemyWeaponYaw,enemyClip,enemyPoseTime,enemyPoseRevision,enemyRightGripGap,enemyLeftGripGap,enemyEnabled\n"
+              "seconds,heroX,heroZ,enemyX,enemyZ,heroHealth,enemyHealth,stamina,mode,focused,heroYaw,encounter,cleared,shortcut,healing,supplies,enemyAction,enemyPhase,warningVisible,warningTriangles,level,elevation,roofVisible,cutWalls,sprinting,visualStyle,heroDrawnYaw,heroBodyYaw,heroWeaponYaw,heroClip,heroPoseTime,heroPoseRevision,heroRightGripGap,heroLeftGripGap,heroEnabled,enemyDrawnYaw,enemyBodyYaw,enemyWeaponYaw,enemyClip,enemyPoseTime,enemyPoseRevision,enemyRightGripGap,enemyLeftGripGap,enemyEnabled,heroOccludedOutside,heroOcclusionCueVisible\n"
               .write(
                 to: folder.appendingPathComponent("trace.csv"), atomically: true, encoding: .utf8)
             try "".write(
@@ -225,11 +229,89 @@
       case .pursuit: return pursuitInput(world)
       case .pressure: return pressureInput(world)
       case .wallContact: return wallContactInput(world)
+      case .occlusion: return occlusionInput(world)
       }
     }
 
     private func stick(towards direction: SIMD2<Float>) -> SIMD2<Float> {
       Movement.stick(towards: direction, cameraOffset: WorldCamera.offset)
+    }
+
+    /// Walk around the closed house, revealing only the hero cue when architecture blocks it.
+    private func occlusionInput(_ world: GameWorld) -> InputRules.Raw {
+      let checkpoints: [(path: [SIMD2<Float>], name: String, occluded: Bool)] = [
+        ([[5, 5.2], [3.2, 5.2], [3.2, -3]], "east exterior clear", false),
+        ([[3.2, -8.2], [-8, -8.2]], "north hero cue through closed house", true),
+        ([[-19.2, -8.2], [-19.2, -5.5]], "west hero cue through closed house", true),
+        ([[-19.8, -5.5]], "partial west occlusion keeps hero cue", true),
+        ([[-22.5, -5.5]], "west clearance removes hero cue", false),
+        ([[-22.5, 3.3], [-8, 3.3]], "south exterior clear", false),
+      ]
+      let index = stage / 2
+      let checkpoint = checkpoints[index]
+      if stage.isMultiple(of: 2) {
+        if var input = walk(world, through: checkpoint.path) {
+          if index == 3 { input.stick *= 0.45 }
+          return input
+        }
+        advance()
+      } else {
+        guard stageSeconds >= 0.35 else { return .init() }
+        guard world.heroOccludedOutside == checkpoint.occluded else {
+          fail("Incorrect outside hero occlusion at \(checkpoint.name)", world: world)
+          return .init()
+        }
+        completed = index + 1
+        mark(checkpoint.name)
+        if completed == checkpoints.count {
+          finish(world)
+        } else {
+          advance()
+        }
+      }
+      return .init()
+    }
+
+    private func closedExteriorIsVisible(_ world: GameWorld) -> Bool {
+      guard world.run.currentLevel == .ground,
+        !DungeonLayout.buildingBounds.contains(world.run.hero.position),
+        world.run.activeEncounter == nil
+      else {
+        fail("Occlusion route entered the house or activated an encounter", world: world)
+        return false
+      }
+      if closedExterior.isEmpty {
+        var names = [
+          "environment.roof", "environment.floor.ground", "environment.floor.upper",
+          "environment.walls.ground", "environment.walls.upper",
+        ]
+        for storey in DungeonLayout.levels where storey.id != .cellar {
+          names += storey.walls.indices.map { "environment.wall-top.\(storey.id).\($0)" }
+        }
+        for name in names {
+          guard let entity = world.root.findEntity(named: name) else {
+            fail("Occlusion route cannot find \(name)", world: world)
+            return false
+          }
+          closedExterior.append(entity)
+        }
+      }
+      for entity in closedExterior {
+        var ancestor: Entity? = entity
+        while let current = ancestor {
+          guard current.isEnabled, (current.components[OpacityComponent.self]?.opacity ?? 1) == 1
+          else {
+            fail("Outside occlusion exposed the interior: \(entity.name)", world: world)
+            return false
+          }
+          ancestor = current.parent
+        }
+      }
+      if world.spriteEnabled && world.heroOcclusionCueVisible != world.heroOccludedOutside {
+        fail("Outside hero cue does not match the occlusion signal", world: world)
+        return false
+      }
+      return true
     }
 
     /// Push into the actual solid wall, release and repeat, then slide through changing gaits.
@@ -1079,6 +1161,7 @@
 
     func record(world: GameWorld, deltaTime: Float, milliseconds: Double) {
       guard !isFinished, deltaTime.isFinite, deltaTime > 0 else { return }
+      if route == .occlusion && !closedExteriorIsVisible(world) { return }
       if route == .wallContact {
         guard world.run.currentLevel == .ground,
           !DungeonLayout.buildingBounds.contains(world.run.hero.position),
@@ -1214,7 +1297,8 @@
             + "\(world.run.currentLevel.rawValue),\(world.run.heroElevation),\(world.environmentRoofVisible),"
             + "\(world.environmentCutWallCount),\(world.simulation.isSprinting),"
             + "\(heroPresentation.style.rawValue),"
-            + "\(presentationTrace(heroPresentation)),\(presentationTrace(enemyPresentation))\n",
+            + "\(presentationTrace(heroPresentation)),\(presentationTrace(enemyPresentation)),"
+            + "\(world.heroOccludedOutside),\(world.heroOcclusionCueVisible)\n",
           to: folder.appendingPathComponent("trace.csv"))
       }
       if seconds > 180 { fail("Scenario exceeded its 180-second budget", world: world) }

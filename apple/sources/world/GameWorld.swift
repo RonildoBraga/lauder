@@ -33,6 +33,8 @@ final class GameWorld {
   var spriteUnsupported: [String] { stage.spriteUnsupported }
   private(set) var houseTexturesEnabled = false
   #if DEBUG
+    var heroOccludedOutside: Bool { stage.heroOccludedOutside }
+    var heroOcclusionCueVisible: Bool { stage.heroOcclusionCueVisible }
     @ObservationIgnored private(set) var playtest: PlaytestRunner?
     @ObservationIgnored private(set) var spriteProbe: SpriteProbe?
     @ObservationIgnored private var spriteViewport: [Float] = [0, 0, 0, 0]

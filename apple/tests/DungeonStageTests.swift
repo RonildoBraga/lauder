@@ -198,6 +198,45 @@ struct DungeonStageTests {
     #expect(wall.isEnabledInHierarchy && wall.components[OpacityComponent.self] == nil)
   }
 
+  @Test func outsideArchitectureRemainsOpaqueBehindTheHouse() throws {
+    var run = DungeonRun()
+    for waypoint: SIMD2<Float> in [[3.3, 5.25], [3.3, -8.2], [-8, -8.2]] {
+      try #require(walk(&run, to: waypoint))
+    }
+    try #require(!DungeonLayout.buildingBounds.contains(run.hero.position))
+    let stage = DuelStage()
+    stage.present(run, deltaTime: 0)
+    var hidden: [String] = []
+    for name in [
+      "environment.roof", "environment.wall-top.ground.4",
+      "environment.floor.upper", "environment.walls.upper",
+    ] {
+      let entity = try #require(stage.root.findEntity(named: name))
+      if !entity.isEnabledInHierarchy
+        || (entity.components[OpacityComponent.self]?.opacity ?? 1) != 1
+      {
+        hidden.append(name)
+      }
+    }
+    #expect(hidden.isEmpty, "An outside hero must not reveal the interior: \(hidden)")
+  }
+
+  @Test func leavingRestoresTheOpaqueExteriorOnTheFirstOutsideFrame() throws {
+    var run = DungeonRun()
+    for waypoint: SIMD2<Float> in [[3.25, 5.25], [3.25, 0.75], [0, 1.2]] {
+      try #require(walk(&run, to: waypoint))
+    }
+    let stage = DuelStage()
+    stage.present(run, deltaTime: 0)
+    try #require(!stage.environmentRoofVisible)
+    try #require(walk(&run, to: [3.2, 1.2]))
+    stage.present(run, deltaTime: 1 / 60)
+    for name in ["environment.roof", "environment.floor.upper", "environment.walls.upper"] {
+      let entity = try #require(stage.root.findEntity(named: name))
+      #expect(entity.isEnabledInHierarchy && entity.components[OpacityComponent.self] == nil)
+    }
+  }
+
   @Test
   func blockedDoorwayAngleDoesNotExposeAnOpponentBeforeActualEntry() throws {
     var run = DungeonRun()

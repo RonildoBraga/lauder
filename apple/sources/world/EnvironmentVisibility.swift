@@ -20,7 +20,7 @@ struct EnvironmentVisibility {
   var hidesRoof: Bool { insideBuilding }
 
   /// Outside, moving limbs and equipment must not erase a wall beside the collision body.
-  /// Stable core rays still reveal architecture that genuinely hides the hero behind the house.
+  /// Outside anchors are presentation evidence only; exterior architecture remains opaque.
   func cutawayPoints(at hero: SIMD3<Float>, sprite: [SIMD3<Float>]?) -> [SIMD3<Float>] {
     let core = [hero + [0, 0.95, 0], hero + [0, 1.7, 0]]
     return insideBuilding ? (sprite ?? [hero + [0, 0.15, 0]] + core) : core
@@ -52,6 +52,44 @@ struct EnvironmentVisibility {
         / simd_length_squared(ray.direction)
       return entry < parameter - 0.05
     }
+  }
+
+  /// Exact for parallel rays: can a blocker hide any point of the fixed body envelope?
+  /// The ray through blocker-minus-body is the Minkowski slab test. Normalising the direction
+  /// keeps epsilon in world metres; zero axes require overlap instead of division by zero.
+  static func obstructs(
+    minimum: SIMD3<Float>, maximum: SIMD3<Float>,
+    bodyMinimum: SIMD3<Float>, bodyMaximum: SIMD3<Float>, towardCamera: SIMD3<Float>,
+    epsilon: Float = 0.01
+  ) -> Bool {
+    guard epsilon.isFinite, epsilon >= 0,
+      (0..<3).allSatisfy({ axis in
+        minimum[axis].isFinite && maximum[axis].isFinite
+          && bodyMinimum[axis].isFinite && bodyMaximum[axis].isFinite
+          && towardCamera[axis].isFinite && minimum[axis] <= maximum[axis]
+          && bodyMinimum[axis] <= bodyMaximum[axis]
+      })
+    else { return false }
+    let scale = max(abs(towardCamera.x), max(abs(towardCamera.y), abs(towardCamera.z)))
+    guard scale > 0 else { return false }
+    let direction = simd_normalize(towardCamera / scale)
+    let low = minimum - bodyMaximum
+    let high = maximum - bodyMinimum
+    var near: Float = 0
+    var far = Float.infinity
+    for axis in 0..<3 {
+      guard low[axis].isFinite, high[axis].isFinite else { return false }
+      if direction[axis] == 0 {
+        guard low[axis] <= 0, high[axis] >= 0 else { return false }
+      } else {
+        let first = low[axis] / direction[axis]
+        let last = high[axis] / direction[axis]
+        near = max(near, min(first, last))
+        far = min(far, max(first, last))
+        guard far - near > epsilon else { return false }
+      }
+    }
+    return far - near > epsilon
   }
 
   /// Full-sprite protection between point rays. Cache once per presentation, not once per wall.

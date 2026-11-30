@@ -212,6 +212,7 @@ final class SpritePilot {
   private let colourCard: ModelEntity
   private let whiteCard: ModelEntity
   private var activeWhite = false
+  private(set) var boundFrame: SpriteAtlas.Frame?
   var card: ModelEntity { activeWhite ? whiteCard : colourCard }
   let resources: Resources
   var isEnabled: Bool { card.isEnabledInHierarchy }
@@ -255,6 +256,7 @@ final class SpritePilot {
     whiteCard.isEnabled = false
     unsupported = []
     localVisualBounds = []
+    boundFrame = nil
     heading = SpriteHeading()
     #if DEBUG
       presentation = nil
@@ -375,6 +377,7 @@ final class SpritePilot {
       revision += 1
     }
     localVisualBounds = cachedVisualBounds[flash] ?? []
+    boundFrame = actual
     #if DEBUG
       // Keep the selected-frame diagnostics independent from the actual binding/fault state.
       let material = card.model!.materials[0] as! UnlitMaterial

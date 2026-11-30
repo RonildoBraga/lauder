@@ -15,7 +15,8 @@
       initialClock = ruleClock
       let position: SIMD2<Float>
       let location: DuelLocation
-      switch view {
+      let baseView = view.hasSuffix("-no-cue") ? String(view.dropLast(7)) : view
+      switch baseView {
       case "workshop":
         position = [-2.5, -2]
         location = .init()
@@ -27,6 +28,12 @@
         location = .init()
       case "outside-west":
         position = [-19.2, -5.5]
+        location = .init()
+      case "outside-west-partial":
+        position = [-19.8, -5.5]
+        location = .init()
+      case "outside-corner":
+        position = [-1.5, -9.25]
         location = .init()
       case "outside-north":
         position = [-8, -8.2]
@@ -57,7 +64,9 @@
 
     func tick(stage: DuelStage, camera: WorldCamera, aspect: Float, ruleClock: Float) {
       precondition(ruleClock == initialClock, "A static house comparison cannot advance gameplay")
-      stage.presentSpriteFixtureContext(fighter, projection: camera.projection(aspect: aspect))
+      stage.presentSpriteFixtureContext(
+        fighter, projection: camera.projection(aspect: aspect),
+        showOcclusionCue: !view.hasSuffix("-no-cue"))
       frames += 1
       guard frames == 8 else { return }
       var record: [String: Any] = [
@@ -66,6 +75,10 @@
         "baked": UserDefaults.standard.bool(forKey: "LauderHouseTextures"),
         "staticFixture": true, "ruleClock": ruleClock, "initialRuleClock": initialClock,
         "roofVisible": stage.environmentRoofVisible,
+        "heroOccludedOutside": stage.heroOccludedOutside,
+        "occlusionCueVisible": stage.heroOcclusionCueVisible,
+        "cueFrame": stage.heroOcclusionCueFrame ?? "",
+        "boundFrame": stage.spritePilot?.boundFrame?.id ?? "",
         "cameraPitch": WorldCamera.pitchDegrees, "projection": WorldCamera.projectionKind,
         "hero": [
           fighter.position.x, fighter.location.elevation(at: fighter.position), fighter.position.y,

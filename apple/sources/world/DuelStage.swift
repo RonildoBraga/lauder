@@ -30,12 +30,16 @@ final class DuelStage {
 
   private let hero: Figure
   private(set) var spritePilot: SpritePilot?
+  private var occlusionCue: HeroOcclusionCue?
   private var spriteRejected = false
   var spriteEnabled: Bool { spritePilot?.isEnabled == true }
   var spriteUnsupported: [String] { spritePilot?.unsupported ?? [] }
   var houseTexturesEnabled: Bool { environment.houseTexturesEnabled }
   func enableHouseTextures() async throws { try await environment.enableHouseTextures() }
   #if DEBUG
+    var heroOccludedOutside: Bool { environment.heroOccludedOutside }
+    var heroOcclusionCueVisible: Bool { occlusionCue?.visible ?? false }
+    var heroOcclusionCueFrame: String? { occlusionCue?.frameID }
     private var spriteCaptureVisibility: [(Entity, Bool)]?
     private var spriteReferenceMaterials: [(ModelEntity, [any Material])] = []
     var spritePresentation: SpritePresentation? { spritePilot?.presentation }
@@ -56,6 +60,7 @@ final class DuelStage {
     let resources = try await SpritePilot.shared()
     guard spritePilot == nil else { return }
     let pilot = SpritePilot(resources: resources)
+    occlusionCue = try HeroOcclusionCue(resources: resources)
     hero.body.addChild(pilot.root)
     spritePilot = pilot
   }
@@ -108,6 +113,7 @@ final class DuelStage {
 
     /// Immutable calibration sample, not a run transition or independently advancing clock.
     func presentSpriteFixture(_ fighter: DuelFighter, frame: SpriteAtlas.Frame) {
+      occlusionCue?.reset()
       guard let spritePilot else { preconditionFailure("Sprite fixture requires loaded pages") }
       hero.mannequin.resetMotion()
       spritePilot.overrideFrame = frame
@@ -157,7 +163,9 @@ final class DuelStage {
       focusRing.isEnabled = false
     }
 
-    func presentSpriteFixtureContext(_ fighter: DuelFighter, projection: CameraProjection) {
+    func presentSpriteFixtureContext(
+      _ fighter: DuelFighter, projection: CameraProjection, showOcclusionCue: Bool = false
+    ) {
       // Match normal gameplay's storey policy; the old calibration restored ground bars
       // over the cellar even though the live game hides them.
       for frame in doorwayFrames { frame.isEnabled = fighter.location.level != .cellar }
@@ -166,6 +174,15 @@ final class DuelStage {
         // Both depth arms must use the same selected-pose cutaway bounds, including
         // the reference pass where only the real source assembly is visible.
         points: spritePilot?.visualPoints(relativeTo: root, includingHidden: true) ?? [])
+      if let spritePilot {
+        occlusionCue?.present(
+          spritePilot,
+          hero: [
+            fighter.position.x, fighter.location.elevation(at: fighter.position),
+            fighter.position.y,
+          ],
+          occluded: showOcclusionCue && environment.heroOccludedOutside, in: root)
+      }
     }
 
     func showSpriteFixtureReference(_ visible: Bool) {
@@ -415,9 +432,16 @@ final class DuelStage {
     for (id, marker) in clearedMarkers {
       marker.isEnabled = run.clearedEncounters.contains(id) && run.visibilityLevel != .cellar
     }
+    if let spritePilot {
+      occlusionCue?.present(
+        spritePilot, hero: [run.hero.position.x, run.heroElevation, run.hero.position.y],
+        occluded: environment.heroOccludedOutside, in: root,
+        generation: warningGenerationCount + enemies.count)
+    }
   }
 
   func resetMotion() {
+    occlusionCue?.reset()
     hero.mannequin.resetMotion()
     spritePilot?.reset()
     for visual in enemies.values {

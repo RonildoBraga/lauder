@@ -36,7 +36,7 @@
             stage.root.findEntity(named: "environment.wall-top.ground.\(index)"))
           let boundary = try #require(
             stage.root.findEntity(named: "environment.wall-top.ground.\(perimeter)"))
-          if wall.isEnabledInHierarchy == cutaway
+          if !wall.isEnabledInHierarchy || stage.heroOccludedOutside != cutaway
             || !boundary.isEnabledInHierarchy
             || wall.components[OpacityComponent.self] != nil
           {
@@ -158,7 +158,7 @@
       }
     }
 
-    @Test func outdoorTraversalRestoresWallsAfterRealCutaways() async throws {
+    @Test func outdoorTraversalKeepsWallsClosedAndMarksOnlyTheOccludedHero() async throws {
       let stage = DuelStage()
       try await stage.enableSpritePilot()
       var run = DungeonRun()
@@ -192,16 +192,24 @@
         #expect(simd_distance(run.hero.position, position) < 0.055)
         #expect(run.activeEncounter == nil && run.outcome == .fighting)
         settle()
-        if position == [3.2, -3] { try wall(6, visible: true) }
-        if position == [-8, -8.2] { try wall(4, visible: false) }
+        if position == [3.2, -3] {
+          try wall(6, visible: true)
+          #expect(!stage.heroOccludedOutside && !stage.heroOcclusionCueVisible)
+        }
+        if position == [-8, -8.2] {
+          try wall(4, visible: true)
+          #expect(stage.heroOccludedOutside && stage.heroOcclusionCueVisible)
+        }
         if position == [-19.2, -5.5] {
           try wall(0, visible: true)
-          try wall(7, visible: false)
+          try wall(7, visible: true)
+          #expect(stage.heroOccludedOutside && stage.heroOcclusionCueVisible)
         }
         if position == [-8, 3.3] {
           try wall(3, visible: true)
           try wall(4, visible: true)
           try wall(5, visible: true)
+          #expect(!stage.heroOccludedOutside && !stage.heroOcclusionCueVisible)
         }
       }
     }

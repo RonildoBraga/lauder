@@ -53,7 +53,9 @@
       #expect(summary.stepsCompleted == summary.steps)
       #expect(!summary.marks.isEmpty)
       #expect(summary.windupsWarned == summary.windupsObserved)
-      if name != "outdoor-recovery" && name != "outdoor-sprint" && name != "outdoor-wall-contact" {
+      if name != "outdoor-recovery" && name != "outdoor-sprint" && name != "outdoor-wall-contact"
+        && name != "outdoor-occlusion"
+      {
         #expect(summary.windupsObserved >= 2)
         #expect(summary.warningsShown == ["sweep", "thrust"])
       }
@@ -132,6 +134,20 @@
           summary.marks.contains {
             $0.name == "repeated camera-forward stick presses and slides along wall"
           })
+      case "outdoor-occlusion":
+        #expect(summary.outcome == "fighting" && summary.heroHealth == 100 && summary.heroHits == 0)
+        #expect(summary.maximumActiveEnemies == 0 && summary.encountersCleared.isEmpty)
+        #expect(summary.roofHiddenFrames == 0 && summary.cutawayFrames == 0)
+        #expect(summary.windupsObserved == 0 && summary.retries == 0)
+        #expect(summary.levelsVisited == [0])
+        #expect(Set(summary.heroClips).isSuperset(of: ["idle", "walk", "run"]))
+        for name in [
+          "east exterior clear", "north hero cue through closed house",
+          "west hero cue through closed house", "partial west occlusion keeps hero cue",
+          "west clearance removes hero cue", "south exterior clear",
+        ] {
+          #expect(summary.marks.contains { $0.name == name })
+        }
       default: Issue.record("Unasserted scenario")
       }
     }

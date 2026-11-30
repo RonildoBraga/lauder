@@ -14,6 +14,7 @@ Records retain their original assignments, alternatives and evidence. An old sta
 | [0025 — Hybrid sprite experiment](0025-hybrid-sprite-experiment.md) | Bounded hybrid rendering and independent quality gates; original flat-card results remain historical |
 | [0026 — Capture-matched depth](0026-capture-matched-sprite-depth.md) | Frame-matched geometry and six-state sprite payload; wider pose/terrain/performance limits remain |
 | [0027 — Workshop textures](0027-workshop-texture-pilot.md) | Existing render-box snapshot, exterior-face UVs and shared atlas; the later [phone-preview contract](../reviews/house-texture-phone-preview.md) extends its Debug-only experiment to Release |
+| [0028 — Exterior silhouette](0028-exterior-player-silhouette.md) | Closed outside architecture and a hero-only visibility cue; indoor cutaways remain |
 
 These records have different degrees of retained scope. Their inclusion does not approve additional content, new rendering systems or every proposed follow-up.
 

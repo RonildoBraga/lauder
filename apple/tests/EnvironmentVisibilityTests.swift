@@ -6,6 +6,161 @@ import simd
 
 @MainActor
 struct EnvironmentVisibilityTests {
+  @Test func parallelBodyEnvelopeFindsOcclusionBetweenTheOldAnchors() {
+    let view = CameraProjection(
+      eye: [0, 1, 10], target: [0, 1, 0], fieldOfView: 24, aspect: 1,
+      orthographicHeight: 10)
+    let low = SIMD3<Float>(0.3, 0.6, 2)
+    let high = SIMD3<Float>(0.4, 0.8, 2.2)
+    #expect(
+      !EnvironmentVisibility.obstructs(
+        minimum: low, maximum: high, points: [[0, 0.95, 0], [0, 1.7, 0]], projection: view))
+    #expect(
+      EnvironmentVisibility.obstructs(
+        minimum: low, maximum: high, bodyMinimum: [-0.25, 0, -0.25],
+        bodyMaximum: [0.6, 2, 0.6], towardCamera: [0, 0, 1]))
+  }
+
+  @Test(arguments: [
+    SIMD3<Float>(1, 0, 0), [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1],
+    [1, 1, 1], [-1, -1, -1],
+  ])
+  func parallelBodyEnvelopeHandlesZeroAxesAndRejectsBehindOrSeparateBoxes(
+    direction: SIMD3<Float>
+  ) {
+    let unit = simd_normalize(direction)
+    let front = unit * 3
+    let radius = SIMD3<Float>(repeating: 0.2)
+    let side = abs(unit.y) < 0.9 ? SIMD3<Float>(0, 1, 0) : [1, 0, 0]
+    let separate = front + simd_normalize(simd_cross(unit, side)) * 3
+    for (centre, expected) in [(front, true), (-front, false), (separate, false)] {
+      #expect(
+        EnvironmentVisibility.obstructs(
+          minimum: centre - radius, maximum: centre + radius,
+          bodyMinimum: [-0.5, -0.5, -0.5], bodyMaximum: [0.5, 0.5, 0.5],
+          towardCamera: direction) == expected)
+    }
+  }
+
+  @Test func parallelBodyEnvelopeRejectsRearContactAndZeroWidthGrazing() {
+    let wall = DungeonLayout.groundWalls[6]
+    let hero = SIMD3<Float>(wall.bounds.maximum.x + DuelArena.radius + PartyMotion.skin, 0, -3)
+    let back = DuelArena.radius / sqrt(Float(2))
+    let low = SIMD3<Float>(wall.bounds.minimum.x, 0.28, wall.bounds.minimum.y)
+    let high = SIMD3<Float>(wall.bounds.maximum.x, wall.height, wall.bounds.maximum.y)
+    for reach: Float in [0.6, 0.9] {
+      #expect(
+        !EnvironmentVisibility.obstructs(
+          minimum: low, maximum: high, bodyMinimum: hero + [-back, 0, -back],
+          bodyMaximum: hero + [reach, 2, reach], towardCamera: WorldCamera.offset))
+    }
+    #expect(
+      !EnvironmentVisibility.obstructs(
+        minimum: [-1, 0, 0], maximum: [0, 1, 1], bodyMinimum: .zero,
+        bodyMaximum: [1, 1, 1], towardCamera: [1, 0, 0]))
+    #expect(
+      !EnvironmentVisibility.obstructs(
+        minimum: [2, 0, 0], maximum: [3, 1, 1], bodyMinimum: .zero,
+        bodyMaximum: [1, 1, 1], towardCamera: [1, 1, 0]))
+    for scale: Float in [0.01, 1, 100] {
+      #expect(
+        EnvironmentVisibility.obstructs(
+          minimum: [2, 0, 0], maximum: [3, 1.05, 1], bodyMinimum: .zero,
+          bodyMaximum: [1, 1, 1], towardCamera: SIMD3<Float>(1, 1, 0) * scale))
+    }
+    #expect(
+      !EnvironmentVisibility.obstructs(
+        minimum: [2, 0, 0], maximum: [3, 1.05, 1], bodyMinimum: .zero,
+        bodyMaximum: [1, 1, 1], towardCamera: [1, 1, 0], epsilon: 0.1))
+  }
+
+  @Test func parallelBodyEnvelopeRejectsInvalidInputs() {
+    for direction: SIMD3<Float> in [.zero, [.nan, 0, 1], [0, .infinity, 1]] {
+      #expect(
+        !EnvironmentVisibility.obstructs(
+          minimum: [2, 2, 2], maximum: [3, 3, 3], bodyMinimum: .zero,
+          bodyMaximum: [1, 1, 1], towardCamera: direction))
+    }
+    for (low, high): (SIMD3<Float>, SIMD3<Float>) in [
+      ([3, 2, 2], [2, 3, 3]), ([.nan, 2, 2], [3, 3, 3]),
+      ([2, 2, 2], [3, .infinity, 3]),
+    ] {
+      #expect(
+        !EnvironmentVisibility.obstructs(
+          minimum: low, maximum: high, bodyMinimum: .zero,
+          bodyMaximum: [1, 1, 1], towardCamera: [1, 1, 1]))
+    }
+    #expect(
+      !EnvironmentVisibility.obstructs(
+        minimum: [2, 2, 2], maximum: [3, 3, 3], bodyMinimum: [1, 0, 0],
+        bodyMaximum: .zero, towardCamera: [1, 1, 1]))
+    for epsilon: Float in [-1, .nan, .infinity] {
+      #expect(
+        !EnvironmentVisibility.obstructs(
+          minimum: [2, 2, 2], maximum: [3, 3, 3], bodyMinimum: .zero,
+          bodyMaximum: [1, 1, 1], towardCamera: [1, 1, 1], epsilon: epsilon))
+    }
+  }
+
+  @Test func parallelBodyEnvelopeAgreesWithDenseRandomRayBounds() {
+    let view = CameraProjection(
+      eye: [0, 0, 10], target: .zero, fieldOfView: 24, aspect: 1, orthographicHeight: 10)
+    var samples: [SIMD3<Float>] = []
+    for x in 0...8 {
+      for y in 0...8 {
+        for z in 0...8 {
+          samples.append([Float(x) / 8 - 0.5, Float(y) / 4 - 1, Float(z) / 8 - 0.5])
+        }
+      }
+    }
+    var seed: UInt64 = 0x4C61_7564_6572
+    func random(_ low: Float, _ high: Float) -> Float {
+      seed = seed &* 6_364_136_223_846_793_005 &+ 1
+      return low + (high - low) * Float(seed >> 40) / 16_777_216
+    }
+    var definiteHits = 0
+    var definiteMisses = 0
+    for index in 0..<1000 {
+      var direction = simd_normalize(
+        SIMD3<Float>(random(0.2, 1), random(0.2, 1), random(0.2, 1)))
+      if index.isMultiple(of: 7) { direction = [1, 0, 0] }
+      if index.isMultiple(of: 11) { direction = [0, 1, 0] }
+      if index.isMultiple(of: 13) { direction = [0, 0, -1] }
+      let basis = abs(direction.y) < 0.9 ? SIMD3<Float>(0, 1, 0) : [1, 0, 0]
+      let right = simd_normalize(simd_cross(direction, basis))
+      let up = simd_cross(direction, right)
+      let origin = SIMD3<Float>(random(-8, 8), random(-8, 8), random(-8, 8))
+      let depth = random(3, 7) * (index.isMultiple(of: 2) ? 1 : -1)
+      let centre = origin + direction * depth + right * random(-2, 2) + up * random(-2, 2)
+      let radius = SIMD3<Float>(random(0.2, 0.6), random(0.2, 0.6), random(0.2, 0.6))
+      let low = centre - radius
+      let high = centre + radius
+      let actual = EnvironmentVisibility.obstructs(
+        minimum: low, maximum: high, bodyMinimum: origin + [-0.5, -1, -0.5],
+        bodyMaximum: origin + [0.5, 1, 0.5], towardCamera: direction)
+      func sampledHit(padding: Float) -> Bool {
+        samples.contains { sample in
+          view.entry(
+            along: .init(origin: origin + sample, direction: direction),
+            minimum: low - SIMD3(repeating: padding), maximum: high + SIMD3(repeating: padding)
+          ) != nil
+        }
+      }
+      // An eroded blocker gives a definite positive with more than the 0.01m depth margin.
+      // Expanding by half the grid spacing bounds every unsampled body point. Grid misses
+      // near a boundary therefore cannot be mistaken for an exact negative oracle.
+      if sampledHit(padding: -0.02) {
+        definiteHits += 1
+        #expect(actual, "A dense ray witnesses a hidden body point in case \(index)")
+      }
+      if !sampledHit(padding: 0.125) {
+        definiteMisses += 1
+        #expect(!actual, "No body ray can reach the blocker in case \(index)")
+      }
+    }
+    #expect(definiteHits > 20 && definiteMisses > 400)
+  }
+
   @Test func fullSilhouetteDetectsThinForegroundBetweenRaysButRejectsBehindIt() throws {
     for height: Float? in [nil, 12] {
       let view = CameraProjection(

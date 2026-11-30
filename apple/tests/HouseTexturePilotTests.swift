@@ -246,19 +246,21 @@
           }
         }
       }
-      var resources: Set<ObjectIdentifier> = []
+      var resources: [TextureResource] = []
       for node in once {
         #expect(node.components[CollisionComponent.self] == nil)
         #expect(node.components[PhysicsBodyComponent.self] == nil)
         if let model = node as? ModelEntity, let value = model.model {
           for material in value.materials {
             if let texture = (material as? UnlitMaterial)?.color.texture?.resource {
-              resources.insert(ObjectIdentifier(texture))
+              resources.append(texture)
             }
           }
         }
       }
-      #expect(resources.count == 1, "Every painted surface shares the same loaded page")
+      let shared = try #require(resources.first)
+      // Material readback may bridge a new Swift wrapper for the same native resource.
+      #expect(resources.allSatisfy { $0 == shared }, "Painted surfaces share one loaded page")
       let camera = WorldCamera()
       for level in DungeonLayout.Level.allCases {
         let position: SIMD2<Float> = level == .cellar ? [-12.5, -4] : [-2, -1.5]
@@ -272,23 +274,23 @@
         candidate.presentCalibration(fighter: fighter, projection: projection, points: points)
         compareVisibility(controlNodes, originals)
       }
-      // Restore from the cellar to the outdoor spawn through the real delayed fade.
+      // Leaving restores an opaque exterior immediately, without exposing rooms during a fade.
       let outside = DungeonRun()
       let p = outside.hero.position
       camera.reset(hero: p, enemy: p, isFocused: false, heroElevation: outside.heroElevation)
-      var observedPartialOpacity = false
+      let exterior = originals.filter {
+        $0.name == "environment.roof" || $0.name == "environment.floor.upper"
+          || $0.name == "environment.walls.upper"
+          || $0.name.hasPrefix("environment.wall-top.ground.")
+      }
       for _ in 0..<30 {
         let projection = camera.projection(aspect: 2)
         control.present(outside, projection: projection, deltaTime: 0.025)
         candidate.present(outside, projection: projection, deltaTime: 0.025)
         compareVisibility(controlNodes, originals)
-        observedPartialOpacity =
-          observedPartialOpacity
-          || originals.contains {
-            $0.components[OpacityComponent.self].map { $0.opacity > 0 && $0.opacity < 1 } ?? false
-          }
+        #expect(exterior.allSatisfy { $0.isEnabledInHierarchy })
+        #expect(exterior.allSatisfy { $0.components[OpacityComponent.self] == nil })
       }
-      #expect(observedPartialOpacity, "The test must exercise an actual intermediate fade")
       #expect(control.roofVisible == candidate.roofVisible)
       #expect(control.cutWallCount == candidate.cutWallCount)
     }
