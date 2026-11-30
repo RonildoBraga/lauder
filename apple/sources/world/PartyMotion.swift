@@ -86,6 +86,16 @@ struct PartyMotion {
 
   /// Full straight-segment clearance, with no sliding or start-overlap recovery.
   func canTraverse(from start: SIMD2<Float>, to end: SIMD2<Float>) -> Bool {
+    clear(from: start, to: end, radius: radius)
+  }
+
+  /// A thin sight/contact segment through the same cached scenery. This does not permit
+  /// body travel or change the motion resolver's circular footprint.
+  func hasClearSegment(from start: SIMD2<Float>, to end: SIMD2<Float>) -> Bool {
+    clear(from: start, to: end, radius: Double(Self.skin))
+  }
+
+  private func clear(from start: SIMD2<Float>, to end: SIMD2<Float>, radius: Double) -> Bool {
     guard Self.finite(start), Self.finite(end) else { return false }
     let origin = Self.precise(start)
     let destination = Self.precise(end)

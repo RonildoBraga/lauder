@@ -67,5 +67,59 @@
         #expect(!floor.isEnabledInHierarchy, "A sealed doorway must not leave a floor visible")
       }
     }
+
+    @Test func staticDoorContactsShowTheActualGuardWithoutRevealingTheRoom() throws {
+      for (hero, guardPosition, opening, shortcutOpen):
+        (
+          SIMD2<Float>, SIMD2<Float>, String, Bool
+        ) in [
+          ([2.65, -0.25], [1.93, -0.01], "house-entrance", false),
+          ([-18.6, -4], [-17.85, -4.13], "service-shortcut", true),
+        ]
+      {
+        let fighter = DuelFighter(position: hero, yaw: .pi / 4, health: 100)
+        let guardFighter = DuelFighter(
+          position: guardPosition, yaw: Movement.yaw(towards: hero - guardPosition), health: 100)
+        let motion = DuelSpace.house(shortcutOpen: shortcutOpen).collision(at: fighter.location)
+        for point in [hero, guardPosition] {
+          #expect(motion.canTraverse(from: point, to: point))
+        }
+        #expect(!InteriorMembership(position: hero, level: .ground).inside)
+        let stage = DuelStage()
+        stage.presentHeroSnapshot(fighter, deltaTime: 0)
+        let projection = CameraRig(
+          offset: WorldCamera.offset, fieldOfView: WorldCamera.fieldOfView, over: hero,
+          orthographicHeight: WorldCamera.orthographicHeight
+        ).projection(aspect: 2)
+        let opponent = DuelOpponent(id: 0, fighter: guardFighter)
+        stage.presentSpriteFixtureContext(
+          fighter, projection: projection, opponents: [opponent], shortcutOpen: shortcutOpen)
+        let body = try #require(stage.root.findEntity(named: "duel.enemy"))
+        let weapon = try #require(stage.root.findEntity(named: "enemy.weapon"))
+        #expect(body.isEnabledInHierarchy && weapon.isEnabledInHierarchy)
+        #expect(body.position(relativeTo: stage.root) == [guardPosition.x, 0, guardPosition.y])
+        #expect(stage.enemyPresentation.selectedClip == "idle")
+        #expect(stage.warningIDs.isEmpty)
+        #expect(!stage.interiorVisible && stage.sectionValidationErrors.isEmpty)
+        let shroud = try #require(
+          stage.root.findEntity(named: "environment.section.house.opening.\(opening).parent"))
+        #expect(!shroud.isEnabledInHierarchy)
+        let floor = try #require(stage.root.findEntity(named: "environment.doorstep.\(opening)"))
+        #expect(floor.isEnabledInHierarchy && floor.components[CollisionComponent.self] == nil)
+        let bounds = floor.visualBounds(relativeTo: stage.root)
+        #expect(bounds.min.x <= guardPosition.x && bounds.max.x >= guardPosition.x)
+        #expect(bounds.min.z <= guardPosition.y && bounds.max.z >= guardPosition.y)
+        #expect(bounds.min.y >= 0 && bounds.max.y < 0.01)
+        for name in ["environment.workshop-mark", "environment.service-mark"] {
+          #expect(stage.root.findEntity(named: name)?.isEnabledInHierarchy == false)
+        }
+        let gate = try #require(stage.root.findEntity(named: "dungeon.shortcut.closed"))
+        #expect(gate.isEnabledInHierarchy == !shortcutOpen)
+        stage.presentSpriteFixtureContext(
+          fighter, projection: projection, shortcutOpen: shortcutOpen)
+        #expect(!body.isEnabledInHierarchy && !floor.isEnabledInHierarchy)
+        #expect(shroud.isEnabledInHierarchy)
+      }
+    }
   }
 #endif

@@ -279,7 +279,7 @@ struct DuelSimulation: Sendable {
     opponent.enabled && opponent.fighter.health > 0 && outcome == .fighting
       && (isHouse || simd_distance(hero.position, opponent.home) <= opponent.leash)
       && canEngage(opponent.fighter)
-      && space.canContact(from: hero, to: opponent.fighter)
+      && contactIsClear(from: hero, to: opponent.fighter)
   }
 
   /// A cut exterior never grants combat access to a sealed room. An alerted guard still
@@ -289,8 +289,29 @@ struct DuelSimulation: Sendable {
       !heroInsideBuilding,
       DungeonLayout.interiorContains(fighter.position, level: fighter.location.level)
     else { return true }
-    return DungeonLayout.isExposedAtExteriorDoor(fighter.position, level: fighter.location.level)
-      && space.canContact(from: hero, to: fighter)
+    return touchingAcrossDoor(from: hero, to: fighter)
+      || (DungeonLayout.isExposedAtExteriorDoor(fighter.position, level: fighter.location.level)
+        && space.canContact(from: hero, to: fighter))
+  }
+
+  private func contactIsClear(from actor: DuelFighter, to target: DuelFighter) -> Bool {
+    space.canContact(from: actor, to: target) || touchingAcrossDoor(from: actor, to: target)
+  }
+
+  /// Body contact at a door need not fit another whole body along the centre line. The thin
+  /// segment still respects real walls, closed gates and stair holes; only flat ground pairs
+  /// on opposite sides of the room boundary receive this close-contact exception.
+  private func touchingAcrossDoor(from actor: DuelFighter, to target: DuelFighter) -> Bool {
+    guard isHouse, actor.location.level == .ground, target.location.level == .ground,
+      actor.location.stair == nil, target.location.stair == nil,
+      DungeonLayout.interiorContains(actor.position, level: .ground)
+        != DungeonLayout.interiorContains(target.position, level: .ground)
+    else { return false }
+    // The resolver stops a small fraction before touching; allow 0.1 mm of stored-step error.
+    let reach = 2 * DuelArena.radius + PartyMotion.skin + 0.0001
+    return simd_distance_squared(actor.position, target.position) <= reach * reach
+      && space.collision(at: actor.location).hasClearSegment(
+        from: actor.position, to: target.position)
   }
 
   func hasClearPath(to point: SIMD2<Float>) -> Bool {
@@ -557,9 +578,10 @@ struct DuelSimulation: Sendable {
     opponent.cooldown = max(0, opponent.cooldown - dt)
     let offset = hero.position - opponent.fighter.position
     let distance = simd_length(offset)
+    let touchingAtDoor = touchingAcrossDoor(from: opponent.fighter, to: hero)
     let connected =
       canEngage(opponent.fighter)
-      && space.canContact(from: opponent.fighter, to: hero)
+      && contactIsClear(from: opponent.fighter, to: hero)
     if !isHouse, opponent.returning,
       simd_distance(opponent.fighter.position, opponent.home) < 0.1
     {
@@ -572,6 +594,8 @@ struct DuelSimulation: Sendable {
     if leashed {
       goal = opponent.returnPath.target(
         from: opponent.fighter.position, collision: space.collision(at: opponent.fighter.location))
+    } else if touchingAtDoor {
+      goal = hero.position
     } else if isHouse {
       goal = space.waypoint(from: opponent.fighter, to: hero) ?? opponent.fighter.position
     } else {
@@ -588,6 +612,10 @@ struct DuelSimulation: Sendable {
     if leashed || !connected || distance > attackDistance + 1 {
       opponent.approachSide = 0
       opponent.approachTime = 0
+    } else if touchingAtDoor {
+      opponent.approachSide = 0
+      opponent.approachTime = 0
+      approachReady = true
     } else {
       // Each guard owns its short lateral attempt and committed attack independently.
       opponent.approachTime += dt
@@ -775,7 +803,7 @@ struct DuelSimulation: Sendable {
     let difference = target.position - attacker.position
     let distance = simd_length(difference)
     guard distance <= action.bladeReach + DuelArena.radius,
-      space.canContact(from: attacker, to: target)
+      contactIsClear(from: attacker, to: target)
     else { return false }
     // Include the target disc's silhouette at the edge of the arc, rather than requiring its
     // centre to be inside a visual sword sweep. Close targets still require correct facing.

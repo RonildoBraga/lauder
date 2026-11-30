@@ -1,6 +1,6 @@
 # Lauder architecture
 
-**Scope:** the single-hero outdoor/house prototype, including the sprite hero and the bounded workshop texture preview in [PR #309](https://github.com/RonildoBraga/lauder/pull/309). This describes that preview source; it does not imply its unmerged workshop changes are on main. The [current plan](prototype-plan.md) owns source, review and delivery status. The [decision index](decisions/README.md) separates retained decisions from [historical experiments](history/README.md).
+**Scope:** the single-hero outdoor/house prototype, including the sprite hero, bounded workshop textures and sealed building cutaways. [PR #320](https://github.com/RonildoBraga/lauder/pull/320) records current integration and validation; [PR #309](https://github.com/RonildoBraga/lauder/pull/309) preserves the earlier workshop preview. The [current plan](prototype-plan.md) owns source, review and delivery status. The [decision index](decisions/README.md) separates retained decisions from [historical experiments](history/README.md).
 
 ## Platform and boundaries
 

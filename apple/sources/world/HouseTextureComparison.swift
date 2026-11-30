@@ -10,6 +10,9 @@
     private let initialClock: Float
     private let fixture: CutawayFixture?
     private let forceFullExterior: Bool
+    private let opponents: [DuelOpponent]
+    private let shortcutOpen: Bool
+    private let contactOpening: String?
     private var frames = 0
 
     init(view: String, stage: DuelStage, camera: WorldCamera, ruleClock: Float) throws {
@@ -17,6 +20,8 @@
       initialClock = ruleClock
       let position: SIMD2<Float>
       let location: DuelLocation
+      var guardPosition: SIMD2<Float>?
+      var opening: String?
       var baseView = view
       let control: CutawayFixture.Control
       if baseView.hasSuffix("-closed") {
@@ -52,6 +57,16 @@
         location = .init()
       case "door-jamb":
         position = [2.3, 1.65]
+        location = .init()
+      case "door-contact-east":
+        position = [2.65, -0.25]
+        guardPosition = [1.93, -0.01]
+        opening = "house-entrance"
+        location = .init()
+      case "door-contact-west":
+        position = [-18.6, -4]
+        guardPosition = [-17.85, -4.13]
+        opening = "service-shortcut"
         location = .init()
       case "outside-east":
         position = [3.2, -3]
@@ -112,6 +127,17 @@
       let kind: CutawayFixture.Kind? =
         baseView.hasPrefix("tall-") ? .tall : baseView.hasPrefix("passage-") ? .passage : nil
       fixture = kind.map { CutawayFixture(kind: $0, control: control, uniformCap: uniformCap) }
+      shortcutOpen = opening == "service-shortcut"
+      contactOpening = opening
+      opponents =
+        guardPosition.map {
+          [
+            DuelOpponent(
+              id: 0,
+              fighter: DuelFighter(
+                position: $0, yaw: Movement.yaw(towards: position - $0), health: 100))
+          ]
+        } ?? []
       fighter = DuelFighter(position: position, location: location, yaw: .pi / 4, health: 100)
       try stage.presentHouseTextureComparison(fighter)
       if let fixture {
@@ -131,7 +157,8 @@
           hero: [fighter.position.x, 0, fighter.position.y], projection: projection, deltaTime: 0)
       } else {
         stage.presentSpriteFixtureContext(
-          fighter, projection: projection, forceFullExterior: forceFullExterior)
+          fighter, projection: projection, forceFullExterior: forceFullExterior,
+          opponents: opponents, shortcutOpen: shortcutOpen)
       }
       frames += 1
       guard frames == 8 else { return }
@@ -140,6 +167,7 @@
         "token": UserDefaults.standard.string(forKey: "LauderHouseCaptureToken") ?? "",
         "baked": UserDefaults.standard.bool(forKey: "LauderHouseTextures"),
         "staticFixture": true, "ruleClock": ruleClock, "initialRuleClock": initialClock,
+        "shortcutOpen": shortcutOpen,
         "roofVisible": fixture.map { $0.fullRoofCount > 0 } ?? stage.environmentRoofVisible,
         "cutLevels": fixture?.levels ?? stage.cutawayLevels,
         "interiorVisible": fixture?.interiorVisible ?? stage.interiorVisible,
@@ -152,6 +180,33 @@
           fighter.position.x, fighter.location.elevation(at: fighter.position), fighter.position.y,
         ],
       ]
+      if let contactOpening {
+        let shroud = stage.root.findEntity(
+          named: "environment.section.house.opening.\(contactOpening).parent")
+        let floor = stage.root.findEntity(named: "environment.doorstep.\(contactOpening)")
+        let contactFacts: [String: Any] = [
+          "name": contactOpening,
+          "shroudEnabled": shroud?.isEnabledInHierarchy ?? false,
+          "floorStripEnabled": floor?.isEnabledInHierarchy ?? false,
+        ]
+        record["contactOpening"] = contactFacts
+        record["threats"] = opponents.compactMap { opponent -> [String: Any]? in
+          let suffix = opponent.id == 0 ? "" : ".\(opponent.id)"
+          guard let body = stage.root.findEntity(named: "duel.enemy\(suffix)") else { return nil }
+          let position = body.position(relativeTo: stage.root)
+          let bounds = body.visualBounds(relativeTo: stage.root)
+          let policy = SectionCutaway.Body(at: position)
+          return [
+            "id": opponent.id, "rendering": "existing-3D-guard", "pose": "static-idle",
+            "bodyEnabled": body.isEnabledInHierarchy,
+            "position": [position.x, position.y, position.z],
+            "visualMinimum": [bounds.min.x, bounds.min.y, bounds.min.z],
+            "visualMaximum": [bounds.max.x, bounds.max.y, bounds.max.z],
+            "policyMinimum": [policy.minimum.x, policy.minimum.y, policy.minimum.z],
+            "policyMaximum": [policy.maximum.x, policy.maximum.y, policy.maximum.z],
+          ]
+        }
+      }
       if let facts = HouseTexturePilot.textureFacts,
         let value = try? JSONSerialization.jsonObject(with: JSONEncoder().encode(facts))
       {

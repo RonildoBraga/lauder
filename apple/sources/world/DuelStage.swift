@@ -161,16 +161,34 @@ final class DuelStage {
     }
 
     func presentSpriteFixtureContext(
-      _ fighter: DuelFighter, projection: CameraProjection, forceFullExterior: Bool = false
+      _ fighter: DuelFighter, projection: CameraProjection, forceFullExterior: Bool = false,
+      opponents: [DuelOpponent] = [], shortcutOpen: Bool = false
     ) {
+      // Static doorway comparisons reuse the real guard and the same body bounds as gameplay.
+      // Do not re-pose the hero: its selected sprite frame belongs to presentSpriteFixture.
+      for visual in enemies.values {
+        visual.figure.body.isEnabled = false
+        hideWarning(visual)
+        visual.key = nil
+      }
+      let threats = opponents.map { opponent in
+        let guardFighter = opponent.fighter
+        let visual = enemyVisual(for: opponent.id)
+        visual.figure.mannequin.resetMotion()
+        visual.figure.body.isEnabled = true
+        let elevation = guardFighter.location.elevation(at: guardFighter.position)
+        pose(visual.figure, fighter: guardFighter, deltaTime: 0, elevation: elevation)
+        return SectionCutaway.Body(
+          at: [guardFighter.position.x, elevation, guardFighter.position.y])
+      }
       // Match normal gameplay's storey policy; the old calibration restored ground bars
       // over the cellar even though the live game hides them.
       for frame in doorwayFrames { frame.isEnabled = fighter.location.level != .cellar }
       environment.presentCalibration(
         fighter: fighter, projection: projection,
         // Both depth arms use the same pose-independent body and section visibility.
-        forceFullExterior: forceFullExterior)
-      shortcutDoor.isEnabled = fighter.location.level != .cellar
+        forceFullExterior: forceFullExterior, threats: threats)
+      shortcutDoor.isEnabled = !shortcutOpen && fighter.location.level != .cellar
     }
 
     func showSpriteFixtureReference(_ visible: Bool) {
