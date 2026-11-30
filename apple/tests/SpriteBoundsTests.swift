@@ -7,6 +7,94 @@
 
   @MainActor
   struct SpriteBoundsTests {
+    @Test func contactCutawaysAreStableAcrossEveryIdleWalkAndRunPose() async throws {
+      let stage = DuelStage(style: .continuous)
+      try await stage.enableSpritePilot()
+      let pilot = stage.spritePilot!
+      let clearance = DuelArena.radius + PartyMotion.skin
+      let cases: [(SIMD2<Float>, Int, Int, Bool)] = [
+        ([2.3 + clearance, -3], 6, 1, false),
+        ([-8, 2.3 + clearance], 5, 3, false),
+        ([-8, -7.3 - clearance], 4, 2, true),
+        ([-18.3 - clearance, 0], 8, 0, true),
+      ]
+      let frames = pilot.resources.atlas.frames.filter {
+        ["idle", "walk", "run"].contains($0.clip)
+      }
+      for (position, index, perimeter, cutaway) in cases {
+        var wrong: [String] = []
+        for frame in frames {
+          let fighter = DuelFighter(
+            position: position, yaw: frame.yawDegrees * .pi / 180, health: 100)
+          stage.presentSpriteFixture(fighter, frame: frame)
+          let projection = CameraRig(
+            offset: WorldCamera.offset, fieldOfView: WorldCamera.fieldOfView, over: position,
+            orthographicHeight: WorldCamera.orthographicHeight
+          ).projection(aspect: 19.5 / 9)
+          stage.presentSpriteFixtureContext(fighter, projection: projection)
+          let wall = try #require(
+            stage.root.findEntity(named: "environment.wall-top.ground.\(index)"))
+          let boundary = try #require(
+            stage.root.findEntity(named: "environment.wall-top.ground.\(perimeter)"))
+          if wall.isEnabledInHierarchy == cutaway
+            || !boundary.isEnabledInHierarchy
+            || wall.components[OpacityComponent.self] != nil
+          {
+            wrong.append(frame.id)
+          }
+        }
+        #expect(wrong.isEmpty, "Wall \(index): unstable cutaways in \(wrong.prefix(8))")
+      }
+    }
+
+    @Test func pushingAndReleasingAgainstAnExteriorKeepsEveryFrameOpaque() async throws {
+      let stage = DuelStage()
+      try await stage.enableSpritePilot()
+      var run = DungeonRun()
+      for target: SIMD2<Float> in [[3.3, 5.25], [3.3, -3]] {
+        for _ in 0..<1200 {
+          let delta = target - run.hero.position
+          if simd_length(delta) < 0.055 { break }
+          run.step(.init(movement: delta / max(1, simd_length(delta))), deltaTime: 1 / 60)
+        }
+        try #require(simd_distance(run.hero.position, target) < 0.055)
+      }
+      let wall = try #require(stage.root.findEntity(named: "environment.wall-top.ground.6"))
+      let upper = try #require(stage.root.findEntity(named: "environment.floor.upper"))
+      let contact =
+        DungeonLayout.groundWalls[6].bounds.maximum.x + DuelArena.radius + PartyMotion.skin
+      var contactFrames = 0
+      var unstableFrames = 0
+      var changes = 0
+      var previous: Bool?
+      // Hold directly into the wall, release, then repeat with light/full stick and sliding.
+      let segments: [(SIMD2<Float>, Int)] = [
+        ([-1, 0], 120), (.zero, 30), ([-0.4, 0], 90), (.zero, 30),
+        (simd_normalize([-1, -1]), 60), (simd_normalize([-1, 1]), 60),
+        (.zero, 30), ([-1, 0], 90), (.zero, 30),
+      ]
+      for (movement, frames) in segments {
+        for _ in 0..<frames {
+          run.step(.init(movement: movement), deltaTime: 1 / 60)
+          stage.present(run, deltaTime: 1 / 60)
+          try #require(run.activeEncounter == nil && run.hero.position.x > 2.3)
+          if abs(run.hero.position.x - contact) < 0.005 { contactFrames += 1 }
+          let opaque =
+            wall.isEnabledInHierarchy
+            && (wall.components[OpacityComponent.self]?.opacity ?? 1) == 1
+            && stage.environmentRoofVisible && upper.isEnabledInHierarchy
+            && (upper.components[OpacityComponent.self]?.opacity ?? 1) == 1
+          if !opaque { unstableFrames += 1 }
+          if let previous, previous != opaque { changes += 1 }
+          previous = opaque
+        }
+      }
+      #expect(contactFrames > 300, "the regression must hold real swept collision contact")
+      #expect(
+        unstableFrames == 0, "\(unstableFrames) outside frames faded; \(changes) visibility toggles"
+      )
+    }
+
     @Test func equipmentAloneDoesNotEraseAnExteriorWall() async throws {
       let stage = DuelStage(style: .continuous)
       try await stage.enableSpritePilot()
@@ -27,13 +115,6 @@
             minimum: [wall.bounds.minimum.x, 0.28, wall.bounds.minimum.y],
             maximum: [wall.bounds.maximum.x, wall.height, wall.bounds.maximum.y],
             points: points, projection: projection))
-        let body = pilot.bodyPoints(relativeTo: stage.root)
-        #expect(!body.isEmpty && body.count < points.count)
-        #expect(
-          !EnvironmentVisibility.obstructs(
-            minimum: [wall.bounds.minimum.x, 0.28, wall.bounds.minimum.y],
-            maximum: [wall.bounds.maximum.x, wall.height, wall.bounds.maximum.y],
-            points: body, projection: projection))
         stage.presentSpriteFixtureContext(fighter, projection: projection)
         let top = try #require(
           stage.root.findEntity(named: "environment.wall-top.ground.\(index)"))
@@ -113,7 +194,10 @@
         settle()
         if position == [3.2, -3] { try wall(6, visible: true) }
         if position == [-8, -8.2] { try wall(4, visible: false) }
-        if position == [-19.2, -5.5] { try wall(0, visible: true) }
+        if position == [-19.2, -5.5] {
+          try wall(0, visible: true)
+          try wall(7, visible: false)
+        }
         if position == [-8, 3.3] {
           try wall(3, visible: true)
           try wall(4, visible: true)

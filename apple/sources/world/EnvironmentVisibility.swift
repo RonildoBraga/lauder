@@ -19,6 +19,13 @@ struct EnvironmentVisibility {
 
   var hidesRoof: Bool { insideBuilding }
 
+  /// Outside, moving limbs and equipment must not erase a wall beside the collision body.
+  /// Stable core rays still reveal architecture that genuinely hides the hero behind the house.
+  func cutawayPoints(at hero: SIMD3<Float>, sprite: [SIMD3<Float>]?) -> [SIMD3<Float>] {
+    let core = [hero + [0, 0.95, 0], hero + [0, 1.7, 0]]
+    return insideBuilding ? (sprite ?? [hero + [0, 0.15, 0]] + core) : core
+  }
+
   func hidesStorey(_ candidate: DungeonLayout.Level) -> Bool {
     if candidate == .cellar { return level != .cellar }
     if level == .cellar { return true }

@@ -180,6 +180,24 @@ struct DungeonStageTests {
     #expect(DungeonLayout.obstacles(shortcutOpen: false).contains { $0.minimum.x == 2 })
   }
 
+  @Test func anIndoorPursuerCannotOpenTheExteriorForAnOutsideHero() throws {
+    var run = DungeonRun()
+    for waypoint: SIMD2<Float> in [[3.25, 5.25], [3.25, 0.75], [0, 1.2], [3.2, 1.2]] {
+      try #require(walk(&run, to: waypoint))
+    }
+    try #require(run.activeEncounter != nil)
+    try #require(!DungeonLayout.buildingBounds.contains(run.hero.position))
+    try #require(
+      run.visibleEnemies.contains { DungeonLayout.buildingBounds.contains($0.fighter.position) })
+    let stage = DuelStage()
+    stage.present(run, deltaTime: 0)
+    #expect(stage.environmentRoofVisible)
+    let upper = try #require(stage.root.findEntity(named: "environment.floor.upper"))
+    #expect(upper.isEnabledInHierarchy && upper.components[OpacityComponent.self] == nil)
+    let wall = try #require(stage.root.findEntity(named: "environment.wall-top.ground.5"))
+    #expect(wall.isEnabledInHierarchy && wall.components[OpacityComponent.self] == nil)
+  }
+
   @Test
   func blockedDoorwayAngleDoesNotExposeAnOpponentBeforeActualEntry() throws {
     var run = DungeonRun()

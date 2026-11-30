@@ -1,5 +1,6 @@
 #if DEBUG
   import Foundation
+  import RealityKit
   import UIKit
   import simd
 
@@ -8,6 +9,7 @@
   final class PlaytestRunner {
     enum Route: Sendable {
       case journey, defence, recovery, focus, sprint, lunge, shortcut, retreat, pursuit, pressure
+      case wallContact
     }
     private nonisolated static let journey = Route.journey
     private nonisolated static let defence = Route.defence
@@ -19,6 +21,7 @@
     private nonisolated static let retreat = Route.retreat
     private nonisolated static let pursuit = Route.pursuit
     private nonisolated static let pressure = Route.pressure
+    private nonisolated static let wallContact = Route.wallContact
     nonisolated static let scenarios: [(String, Route)] = [
       ("outdoor-journey", journey),
       ("outdoor-defence", defence),
@@ -30,6 +33,7 @@
       ("outdoor-retreat", retreat),
       ("outdoor-pursuit", pursuit),
       ("outdoor-pressure", pressure),
+      ("outdoor-wall-contact", wallContact),
     ]
     nonisolated static var scenarioNames: [String] { scenarios.map(\.0) }
 
@@ -169,6 +173,7 @@
       case .retreat: 4
       case .pursuit: 4
       case .pressure: 4
+      case .wallContact: 14
       }
     }
 
@@ -219,11 +224,103 @@
       case .retreat: return retreatInput(world)
       case .pursuit: return pursuitInput(world)
       case .pressure: return pressureInput(world)
+      case .wallContact: return wallContactInput(world)
       }
     }
 
     private func stick(towards direction: SIMD2<Float>) -> SIMD2<Float> {
       Movement.stick(towards: direction, cameraOffset: WorldCamera.offset)
+    }
+
+    /// Push into the actual solid wall, release and repeat, then slide through changing gaits.
+    private func wallContactInput(_ world: GameWorld) -> InputRules.Raw {
+      let hero = world.run.hero.position
+      let contact =
+        DungeonLayout.groundWalls[6].bounds.maximum.x + DuelArena.radius + PartyMotion.skin
+      switch stage {
+      case 0:
+        if let input = walk(world, through: [[5, 5.2], [3.2, 5.2], [3.2, -2]]) { return input }
+        completed = 1
+        mark("east exterior approached without entering the doorway")
+        advance()
+      case 1:
+        if hero.x > contact + 0.003 { return .init(stick: stick(towards: [-1, 0])) }
+        movementStart = hero
+        completed = 2
+        mark("actual collision contact reached")
+        advance()
+      case 2, 4:
+        guard simd_distance(hero, movementStart) < 0.02 else {
+          fail("Inward pressure moved through the solid exterior wall", world: world)
+          return .init()
+        }
+        if stageSeconds < 1.5 { return .init(stick: stick(towards: [-1, 0])) }
+        completed = stage + 1
+        mark(
+          stage == 2
+            ? "sustained inward stick remains stopped at wall"
+            : "repeated inward stick remains stopped at wall")
+        advance()
+      case 3:
+        guard simd_distance(hero, movementStart) < 0.02 else {
+          fail("Released wall pressure retained movement", world: world)
+          return .init()
+        }
+        if stageSeconds < 0.4 { return .init() }
+        completed = 4
+        mark("wall pressure released without stale movement")
+        advance()
+      case 5, 8:
+        // Joystick forward is camera-relative: it presses into this wall and slides north.
+        if stageSeconds < 1.5 { return .init(stick: [0, 1]) }
+        movementStart = hero
+        completed = stage + 1
+        mark(
+          stage == 5
+            ? "camera-forward stick presses and slides along wall"
+            : "repeated camera-forward stick presses and slides along wall")
+        advance()
+      case 6:
+        guard simd_distance(hero, movementStart) < 0.02 else {
+          fail("Released camera-forward input retained movement", world: world)
+          return .init()
+        }
+        if stageSeconds < 0.4 { return .init() }
+        completed = 7
+        mark("camera-forward input released without stale movement")
+        advance()
+      case 7:
+        if hero.y < -2 { return .init(stick: stick(towards: [-1, 1])) }
+        completed = 8
+        mark("run returns along wall before repeated camera-forward pressure")
+        advance()
+      case 9:
+        if stageSeconds < 0.5 { return .init(stick: 0.45 * stick(towards: [-1, -1])) }
+        completed = 10
+        mark("walk slides north while pressing into wall")
+        advance()
+      case 10:
+        if hero.y < -1.6 { return .init(stick: stick(towards: [-1, 1])) }
+        completed = 11
+        mark("run reverses south while pressing into wall")
+        advance()
+      case 11:
+        if hero.y > -5.6 { return .init(stick: stick(towards: [-1, -1])) }
+        completed = 12
+        mark("run reverses north while pressing into wall")
+        advance()
+      case 12:
+        if stageSeconds < 3 { return .init(stick: 0.45 * stick(towards: [-1, 1])) }
+        completed = 13
+        mark("walk slides south while pressing into wall")
+        advance()
+      default:
+        if stageSeconds < 0.5 { return .init() }
+        completed = 14
+        mark("wall contact ends with a stable opaque exterior")
+        finish(world)
+      }
+      return .init()
     }
 
     /// Retreat changes distance and risk, never the guard's identity or alert state.
@@ -982,6 +1079,30 @@
 
     func record(world: GameWorld, deltaTime: Float, milliseconds: Double) {
       guard !isFinished, deltaTime.isFinite, deltaTime > 0 else { return }
+      if route == .wallContact {
+        guard world.run.currentLevel == .ground,
+          !DungeonLayout.buildingBounds.contains(world.run.hero.position),
+          world.run.activeEncounter == nil
+        else {
+          fail("Wall-contact route entered the house or activated an encounter", world: world)
+          return
+        }
+        for name in ["environment.wall-top.ground.6", "environment.roof"] {
+          guard let entity = world.root.findEntity(named: name) else {
+            fail("Wall-contact route cannot find \(name)", world: world)
+            return
+          }
+          var ancestor: Entity? = entity
+          while let current = ancestor {
+            guard current.isEnabled, (current.components[OpacityComponent.self]?.opacity ?? 1) == 1
+            else {
+              fail("Exterior faded or disappeared during wall contact: \(name)", world: world)
+              return
+            }
+            ancestor = current.parent
+          }
+        }
+      }
       frames += 1
       levelsVisited.insert(world.run.currentLevel.rawValue)
       minimumElevation = min(minimumElevation, world.run.heroElevation)

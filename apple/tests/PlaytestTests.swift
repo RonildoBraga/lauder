@@ -53,7 +53,7 @@
       #expect(summary.stepsCompleted == summary.steps)
       #expect(!summary.marks.isEmpty)
       #expect(summary.windupsWarned == summary.windupsObserved)
-      if name != "outdoor-recovery" && name != "outdoor-sprint" {
+      if name != "outdoor-recovery" && name != "outdoor-sprint" && name != "outdoor-wall-contact" {
         #expect(summary.windupsObserved >= 2)
         #expect(summary.warningsShown == ["sweep", "thrust"])
       }
@@ -113,6 +113,24 @@
         #expect(
           summary.marks.contains {
             $0.name == "careless stand against multiple enemies causes real defeat"
+          })
+      case "outdoor-wall-contact":
+        #expect(summary.outcome == "fighting" && summary.heroHealth == 100 && summary.heroHits == 0)
+        #expect(summary.maximumActiveEnemies == 0 && summary.encountersCleared.isEmpty)
+        #expect(summary.roofHiddenFrames == 0 && summary.cutawayFrames == 0)
+        #expect(summary.windupsObserved == 0 && summary.retries == 0)
+        #expect(Set(summary.heroClips).isSuperset(of: ["idle", "walk", "run"]))
+        #expect(
+          summary.marks.contains { $0.name == "sustained inward stick remains stopped at wall" })
+        #expect(
+          summary.marks.contains { $0.name == "repeated inward stick remains stopped at wall" })
+        #expect(
+          summary.marks.contains {
+            $0.name == "camera-forward stick presses and slides along wall"
+          })
+        #expect(
+          summary.marks.contains {
+            $0.name == "repeated camera-forward stick presses and slides along wall"
           })
       default: Issue.record("Unasserted scenario")
       }

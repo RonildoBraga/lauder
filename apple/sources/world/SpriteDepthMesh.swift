@@ -7,7 +7,6 @@ import simd
 /// This is render geometry only: it never enters movement, contact or collision queries.
 struct SpriteDepthMesh: Sendable {
   let positions: [SIMD3<Float>]
-  let bodyPositions: [SIMD3<Float>]
   let normals: [SIMD3<Float>]
   let uvs: [SIMD2<Float>]
   let indices: [UInt32]
@@ -27,13 +26,10 @@ struct SpriteDepthMesh: Sendable {
     ]
     let signs: [SIMD2<Float>] = [[-1, -1], [1, -1], [-1, 1], [1, 1]]
     var points: [SIMD3<Float>] = []
-    var bodyPoints: [SIMD3<Float>] = []
-    let bodyNames = Set(MannequinLibrary.shared.proxies.map(\.name))
     var normalValues: [SIMD3<Float>] = []
     var coordinates: [SIMD2<Float>] = []
     var triangles: [UInt32] = []
     for box in frame.boxes {
-      let isBody = bodyNames.contains(box.name)
       let q = simd_quatf(
         vector: SIMD4(box.rotation[0], box.rotation[1], box.rotation[2], box.rotation[3]))
       let centre = SIMD3<Float>(box.position[0], box.position[1], box.position[2])
@@ -44,7 +40,6 @@ struct SpriteDepthMesh: Sendable {
           let local = (normal + sign.x * across + sign.y * vertical) * 0.5 * size
           let point = centre + q.act(local)
           points.append(point)
-          if isBody { bodyPoints.append(point) }
           normalValues.append(q.act(normal))
           let pixel = SIMD2<Float>(
             simd_dot(point, right) * atlas.pixelsPerMetre + frame.pivot[0],
@@ -59,8 +54,6 @@ struct SpriteDepthMesh: Sendable {
       }
     }
     positions = points
-    var seen: Set<SIMD3<Float>> = []
-    bodyPositions = bodyPoints.filter { seen.insert($0).inserted }
     normals = normalValues
     uvs = coordinates
     indices = triangles

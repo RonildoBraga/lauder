@@ -13,7 +13,8 @@ final class EnvironmentPresentation {
   private var wallGroups: [DungeonLayout.Level: Entity] = [:]
   private var stairGroups: [Int: Entity] = [:]
   private var roofBounds: [(minimum: SIMD3<Float>, maximum: SIMD3<Float>)] = []
-  private var wallTops: [(entity: Entity, minimum: SIMD3<Float>, maximum: SIMD3<Float>)] = []
+  private var wallTops:
+    [(entity: Entity, minimum: SIMD3<Float>, maximum: SIMD3<Float>, building: Bool)] = []
   private var appearances: [ObjectIdentifier: Appearance] = [:]
   private var visibility = EnvironmentVisibility()
   private var presented = false
@@ -118,7 +119,8 @@ final class EnvironmentPresentation {
           (
             top,
             [wall.bounds.minimum.x, storey.elevation + baseHeight, wall.bounds.minimum.y],
-            [wall.bounds.maximum.x, storey.elevation + wall.height, wall.bounds.maximum.y]
+            [wall.bounds.maximum.x, storey.elevation + wall.height, wall.bounds.maximum.y],
+            !outside
           ))
       }
     }
@@ -160,12 +162,16 @@ final class EnvironmentPresentation {
     /// Static house context for labelled calibration roots; not a simulated floor transition.
     func presentCalibration(
       fighter: DuelFighter, projection: CameraProjection,
-      points: [SIMD3<Float>], bodyPoints: [SIMD3<Float>]? = nil
+      points: [SIMD3<Float>]
     ) {
       reset()
       visibility.update(position: fighter.position, level: fighter.location.level)
-      let protected = visibility.insideBuilding ? points : (bodyPoints ?? points)
-      let silhouette = EnvironmentVisibility.Silhouette(points: protected, projection: projection)
+      let hero = SIMD3<Float>(
+        fighter.position.x, fighter.location.elevation(at: fighter.position), fighter.position.y)
+      let protected = visibility.cutawayPoints(at: hero, sprite: points)
+      let silhouette =
+        visibility.insideBuilding
+        ? EnvironmentVisibility.Silhouette(points: points, projection: projection) : nil
       apply(roof, hidden: visibility.hidesRoof, deltaTime: 0, immediateHide: true)
       for (level, group) in floorGroups {
         apply(group, hidden: visibility.hidesStorey(level), deltaTime: 0, immediateHide: true)
@@ -194,7 +200,11 @@ final class EnvironmentPresentation {
         apply(strip.entity, hidden: blocked, deltaTime: 0, immediateHide: true)
       }
       for wall in wallTops {
-        let blocked = silhouette?.obstructs(minimum: wall.minimum, maximum: wall.maximum) ?? false
+        let blocked =
+          wall.building
+          && (EnvironmentVisibility.obstructs(
+            minimum: wall.minimum, maximum: wall.maximum, points: protected, projection: projection)
+            || (silhouette?.obstructs(minimum: wall.minimum, maximum: wall.maximum) ?? false))
         apply(wall.entity, hidden: blocked, deltaTime: 0, immediateHide: true)
       }
       presented = true
@@ -203,27 +213,29 @@ final class EnvironmentPresentation {
 
   func present(
     _ run: DungeonRun, projection: CameraProjection, deltaTime: Float,
-    heroVisualPoints: [SIMD3<Float>]? = nil, heroBodyPoints: [SIMD3<Float>]? = nil
+    heroVisualPoints: [SIMD3<Float>]? = nil
   ) {
     visibility.update(position: run.hero.position, level: run.visibilityLevel)
     let hero: SIMD3<Float> = [run.hero.position.x, run.heroElevation, run.hero.position.y]
-    // Outside, equipment obeys ordinary depth occlusion. Indoors retain full-sprite protection.
-    let points = visibility.insideBuilding ? heroVisualPoints : (heroBodyPoints ?? heroVisualPoints)
-    var protected =
-      points ?? [hero + [0, 0.15, 0], hero + [0, 0.95, 0], hero + [0, 1.7, 0]]
-    let silhouette = points.flatMap {
-      EnvironmentVisibility.Silhouette(points: $0, projection: projection)
-    }
+    var protected = visibility.cutawayPoints(at: hero, sprite: heroVisualPoints)
+    let silhouette =
+      visibility.insideBuilding
+      ? heroVisualPoints.flatMap {
+        EnvironmentVisibility.Silhouette(points: $0, projection: projection)
+      }
+      : nil
     var bodies = [hero]
     for opponent in run.visibleEnemies {
       let enemy = opponent.fighter
       let elevation = enemy.location.elevation(at: enemy.position)
       bodies.append([enemy.position.x, elevation, enemy.position.y])
-      protected += [
-        [enemy.position.x, elevation + 0.15, enemy.position.y],
-        [enemy.position.x, elevation + 0.95, enemy.position.y],
-        [enemy.position.x, elevation + 1.7, enemy.position.y],
-      ]
+      if visibility.insideBuilding {
+        protected += [
+          [enemy.position.x, elevation + 0.15, enemy.position.y],
+          [enemy.position.x, elevation + 0.95, enemy.position.y],
+          [enemy.position.x, elevation + 1.7, enemy.position.y],
+        ]
+      }
     }
     func obstructs(_ minimum: SIMD3<Float>, _ maximum: SIMD3<Float>) -> Bool {
       EnvironmentVisibility.obstructs(
@@ -290,7 +302,7 @@ final class EnvironmentPresentation {
         return simd_distance(nearest, position) < 14
       }
       let obstructed =
-        nearby
+        wall.building && nearby
         && obstructs(wall.minimum, wall.maximum)
       apply(wall.entity, hidden: obstructed, deltaTime: deltaTime, delayRestore: true)
       if !wall.entity.isEnabled { cutWallCount += 1 }
