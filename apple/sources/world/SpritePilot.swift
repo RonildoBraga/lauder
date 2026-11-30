@@ -75,6 +75,7 @@ final class SpritePilot {
     let facts: [SpriteTextureFacts]
     let meshes: [String: MeshResource]
     let visualBounds: [String: [SIMD3<Float>]]
+    let bodyBounds: [String: [SIMD3<Float>]]
     #if DEBUG
       let flatMesh: MeshResource
       private(set) var meshFrames: [ObjectIdentifier: String] = [:]
@@ -130,11 +131,13 @@ final class SpritePilot {
       flashes = white
       var depthMeshes: [String: MeshResource] = [:]
       var bounds: [String: [SIMD3<Float>]] = [:]
+      var bodies: [String: [SIMD3<Float>]] = [:]
       for frame in atlas.frames {
         let geometry = SpriteDepthMesh(frame: frame, atlas: atlas)
         let resource = try geometry.resource(name: "sprite-depth." + frame.id)
         var seen: Set<SIMD3<Float>> = []
         bounds[frame.id] = geometry.positions.filter { seen.insert($0).inserted }
+        bodies[frame.id] = geometry.bodyPositions
         depthMeshes[frame.id] = resource
         #if DEBUG
           meshFrames[ObjectIdentifier(resource)] = frame.id
@@ -142,6 +145,7 @@ final class SpritePilot {
       }
       meshes = depthMeshes
       visualBounds = bounds
+      bodyBounds = bodies
       #if DEBUG
         var descriptor = MeshDescriptor(name: "sprite-pilot.flat-depth-control")
         descriptor.positions = .init([
@@ -226,6 +230,7 @@ final class SpritePilot {
     private var traceFolders: Set<URL> = []
   #endif
   private var localVisualBounds: [SIMD3<Float>] = []
+  private var localBodyBounds: [SIMD3<Float>] = []
   private var cachedVisualBounds: [Bool: [SIMD3<Float>]] = [:]
   #if DEBUG
     var overrideFrame: SpriteAtlas.Frame?
@@ -255,6 +260,7 @@ final class SpritePilot {
     whiteCard.isEnabled = false
     unsupported = []
     localVisualBounds = []
+    localBodyBounds = []
     heading = SpriteHeading()
     #if DEBUG
       presentation = nil
@@ -375,6 +381,7 @@ final class SpritePilot {
       revision += 1
     }
     localVisualBounds = cachedVisualBounds[flash] ?? []
+    localBodyBounds = resources.bodyBounds[actual.id]!
     #if DEBUG
       // Keep the selected-frame diagnostics independent from the actual binding/fault state.
       let material = card.model!.materials[0] as! UnlitMaterial
@@ -460,6 +467,12 @@ final class SpritePilot {
   func visualPoints(relativeTo owner: Entity, includingHidden: Bool = false) -> [SIMD3<Float>] {
     guard includingHidden || card.isEnabledInHierarchy else { return [] }
     return localVisualBounds.map { card.convert(position: $0, to: owner) }
+  }
+
+  /// The same selected frame without equipment. A blade through an exterior must not erase it.
+  func bodyPoints(relativeTo owner: Entity, includingHidden: Bool = false) -> [SIMD3<Float>] {
+    guard includingHidden || card.isEnabledInHierarchy else { return [] }
+    return localBodyBounds.map { card.convert(position: $0, to: owner) }
   }
 
   #if DEBUG

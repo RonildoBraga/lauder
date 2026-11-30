@@ -7,6 +7,40 @@
 
   @MainActor
   struct SpriteBoundsTests {
+    @Test func equipmentAloneDoesNotEraseAnExteriorWall() async throws {
+      let stage = DuelStage(style: .continuous)
+      try await stage.enableSpritePilot()
+      let pilot = stage.spritePilot!
+      let frame = pilot.resources.atlas.frame(clip: "idle", direction: 4, sample: 0)
+      for (position, index): (SIMD2<Float>, Int) in [([3.2, -3], 6), ([-8, 3.2], 5)] {
+        let fighter = DuelFighter(position: position, yaw: .pi / 4, health: 100)
+        stage.presentSpriteFixture(fighter, frame: frame)
+        let points = pilot.visualPoints(relativeTo: stage.root)
+        let wall = DungeonLayout.groundWalls[index]
+        let projection = CameraRig(
+          offset: WorldCamera.offset, fieldOfView: WorldCamera.fieldOfView, over: position,
+          orthographicHeight: WorldCamera.orthographicHeight
+        ).projection(aspect: 19.5 / 9)
+        // The blade really penetrates the wall. Let depth hide it rather than exposing the room.
+        #expect(
+          EnvironmentVisibility.obstructs(
+            minimum: [wall.bounds.minimum.x, 0.28, wall.bounds.minimum.y],
+            maximum: [wall.bounds.maximum.x, wall.height, wall.bounds.maximum.y],
+            points: points, projection: projection))
+        let body = pilot.bodyPoints(relativeTo: stage.root)
+        #expect(!body.isEmpty && body.count < points.count)
+        #expect(
+          !EnvironmentVisibility.obstructs(
+            minimum: [wall.bounds.minimum.x, 0.28, wall.bounds.minimum.y],
+            maximum: [wall.bounds.maximum.x, wall.height, wall.bounds.maximum.y],
+            points: body, projection: projection))
+        stage.presentSpriteFixtureContext(fighter, projection: projection)
+        let top = try #require(
+          stage.root.findEntity(named: "environment.wall-top.ground.\(index)"))
+        #expect(top.isEnabledInHierarchy)
+      }
+    }
+
     @Test func nearbyExteriorWallsMustActuallyObstructTheSpriteToDisappear() async throws {
       let stage = DuelStage(style: .continuous)
       try await stage.enableSpritePilot()

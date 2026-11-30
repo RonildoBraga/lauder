@@ -63,6 +63,8 @@ All ten ordinary routes pass for the parent workshop candidate. Three fresh buil
 
 ## Next gate
 
+**In review — exterior cutaways ([#316](https://github.com/RonildoBraga/lauder/issues/316), [PR #317](https://github.com/RonildoBraga/lauder/pull/317)).** The focused fix rejects empty projected-rectangle overlap and walls behind the hero. Outdoors, equipment alone no longer removes a wall; indoor equipment protection, genuine foreground cutaways, doorway hysteresis and collision retain their existing roles. Native regressions cover the four exterior sides, sword-only wall contact and ordinary cutaway/restoration. Final source, check, rendered comparison and review evidence are recorded on the PR. This is not a new phone delivery; the existing build 58 remains unchanged until an authorised release.
+
 The [cleanup #310](https://github.com/RonildoBraga/lauder/issues/310) removes misleading active-project references and moves test-only projection helpers out of runtime. Claude's actual [review](https://github.com/RonildoBraga/lauder/pull/311#issuecomment-7264698643) finds no blocker. Integration under [#306](https://github.com/RonildoBraga/lauder/issues/306#issuecomment-7264739514) preserves working gameplay, authored sources, licences, checkpoint tags and release evidence; integration status and the resulting main commit are recorded on those issues.
 
 The existing visual/performance work remains bounded:

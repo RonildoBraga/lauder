@@ -160,11 +160,12 @@ final class EnvironmentPresentation {
     /// Static house context for labelled calibration roots; not a simulated floor transition.
     func presentCalibration(
       fighter: DuelFighter, projection: CameraProjection,
-      points: [SIMD3<Float>]
+      points: [SIMD3<Float>], bodyPoints: [SIMD3<Float>]? = nil
     ) {
       reset()
       visibility.update(position: fighter.position, level: fighter.location.level)
-      let silhouette = EnvironmentVisibility.Silhouette(points: points, projection: projection)
+      let protected = visibility.insideBuilding ? points : (bodyPoints ?? points)
+      let silhouette = EnvironmentVisibility.Silhouette(points: protected, projection: projection)
       apply(roof, hidden: visibility.hidesRoof, deltaTime: 0, immediateHide: true)
       for (level, group) in floorGroups {
         apply(group, hidden: visibility.hidesStorey(level), deltaTime: 0, immediateHide: true)
@@ -202,13 +203,15 @@ final class EnvironmentPresentation {
 
   func present(
     _ run: DungeonRun, projection: CameraProjection, deltaTime: Float,
-    heroVisualPoints: [SIMD3<Float>]? = nil
+    heroVisualPoints: [SIMD3<Float>]? = nil, heroBodyPoints: [SIMD3<Float>]? = nil
   ) {
     visibility.update(position: run.hero.position, level: run.visibilityLevel)
     let hero: SIMD3<Float> = [run.hero.position.x, run.heroElevation, run.hero.position.y]
+    // Outside, equipment obeys ordinary depth occlusion. Indoors retain full-sprite protection.
+    let points = visibility.insideBuilding ? heroVisualPoints : (heroBodyPoints ?? heroVisualPoints)
     var protected =
-      heroVisualPoints ?? [hero + [0, 0.15, 0], hero + [0, 0.95, 0], hero + [0, 1.7, 0]]
-    let silhouette = heroVisualPoints.flatMap {
+      points ?? [hero + [0, 0.15, 0], hero + [0, 0.95, 0], hero + [0, 1.7, 0]]
+    let silhouette = points.flatMap {
       EnvironmentVisibility.Silhouette(points: $0, projection: projection)
     }
     var bodies = [hero]

@@ -165,7 +165,8 @@ final class DuelStage {
         fighter: fighter, projection: projection,
         // Both depth arms must use the same selected-pose cutaway bounds, including
         // the reference pass where only the real source assembly is visible.
-        points: spritePilot?.visualPoints(relativeTo: root, includingHidden: true) ?? [])
+        points: spritePilot?.visualPoints(relativeTo: root, includingHidden: true) ?? [],
+        bodyPoints: spritePilot?.bodyPoints(relativeTo: root, includingHidden: true))
     }
 
     func showSpriteFixtureReference(_ visible: Bool) {
@@ -365,7 +366,8 @@ final class DuelStage {
     presentSprite(run.hero)
     environment.present(
       run, projection: view, deltaTime: deltaTime,
-      heroVisualPoints: spritePilot?.visualPoints(relativeTo: root))
+      heroVisualPoints: spritePilot?.visualPoints(relativeTo: root),
+      heroBodyPoints: spritePilot?.bodyPoints(relativeTo: root))
     focusRing.isEnabled = false
     if run.isFocused, let target = visible.first(where: { $0.id == run.activeEncounter }) {
       let fighter = target.fighter
