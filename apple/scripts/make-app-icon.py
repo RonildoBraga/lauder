@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draw Lauder's placeholder app icon: the retained three-shape motif.
+"""Draw Lauder's placeholder app icon: the hero with sword and shield.
 
 Simple shapes only, standing in until icon art is assigned. Writes an opaque 1024 x 1024 PNG,
 as App Store Connect requires, using only the standard library. Run from the repository root:
@@ -20,14 +20,14 @@ SIZE = 1024
 TOLERANCE = 2
 OUTPUT = Path("apple/sources/app/Assets.xcassets/AppIcon.appiconset/AppIcon.png")
 
-# Historical placeholder palette; it does not define the current hero or gameplay.
+# The night ground and warm ring are the icon's; the hero's colours are the mannequin's.
 BACKGROUND = (19, 33, 36)
 GROUND = (34, 54, 56)
-HEAD = (166, 173, 140)
 WARM = (255, 191, 102)
-TEAL = (64, 166, 150)
-OCHRE = (230, 156, 74)
-BLUE = (97, 130, 207)
+TEAL = (56, 148, 156)
+STEEL = (170, 170, 170)
+IRON = (85, 85, 85)
+SHIELD = (178, 191, 186)
 
 
 def rounded_rectangle(cx, cy, width, height, radius):
@@ -56,20 +56,29 @@ def ring(cx, cy, rx, ry, thickness):
     return lambda x, y: max(outer(x, y), -inner(x, y))
 
 
-def figure(cx, top, body_width, colour):
-    """A head above a rounded body, for the placeholder motif."""
-    return [
-        (rounded_rectangle(cx, top + 205, body_width, 270, 34), colour),
-        (ellipse(cx, top + 62, 62, 62), HEAD),
-    ]
+def segment(x0, y0, x1, y1, radius):
+    """A capsule: the distance to a line segment, less its half-width."""
+
+    def distance(x, y):
+        dx, dy = x1 - x0, y1 - y0
+        t = min(max(((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy), 0), 1)
+        return math.hypot(x - (x0 + t * dx), y - (y0 + t * dy)) - radius
+
+    return distance
 
 
-SHAPES = (
-    [(ellipse(512, 640, 400, 200), GROUND), (ring(512, 728, 132, 44, 18), WARM)]
-    + figure(300, 268, 129, OCHRE)
-    + figure(724, 268, 204, BLUE)
-    + figure(512, 378, 158, TEAL)
-)
+# One hero on the warm ring, sword raised in the right hand and shield on the left arm.
+SHAPES = [
+    (ellipse(512, 650, 400, 200), GROUND),
+    (ring(512, 742, 150, 50, 18), WARM),
+    (segment(392, 540, 262, 214, 17), STEEL),
+    (rounded_rectangle(512, 560, 196, 330, 44), TEAL),
+    (ellipse(512, 318, 74, 74), TEAL),
+    (segment(352, 520, 432, 488, 13), IRON),
+    (segment(392, 540, 410, 586, 15), IRON),
+    (rounded_rectangle(652, 556, 172, 236, 54), IRON),
+    (rounded_rectangle(652, 556, 144, 208, 42), SHIELD),
+]
 
 
 def pixel(x, y):
