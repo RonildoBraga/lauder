@@ -164,6 +164,7 @@ final class EnvironmentPresentation {
     ) {
       reset()
       visibility.update(position: fighter.position, level: fighter.location.level)
+      let silhouette = EnvironmentVisibility.Silhouette(points: points, projection: projection)
       apply(roof, hidden: visibility.hidesRoof, deltaTime: 0, immediateHide: true)
       for (level, group) in floorGroups {
         apply(group, hidden: visibility.hidesStorey(level), deltaTime: 0, immediateHide: true)
@@ -188,15 +189,11 @@ final class EnvironmentPresentation {
               fighter.position.y,
             ],
             projection: projection)
-          || Self.visualBoundsObstructed(
-            minimum: strip.minimum,
-            maximum: strip.maximum, points: points, projection: projection)
+          || (silhouette?.obstructs(minimum: strip.minimum, maximum: strip.maximum) ?? false)
         apply(strip.entity, hidden: blocked, deltaTime: 0, immediateHide: true)
       }
       for wall in wallTops {
-        let blocked = Self.visualBoundsObstructed(
-          minimum: wall.minimum,
-          maximum: wall.maximum, points: points, projection: projection)
+        let blocked = silhouette?.obstructs(minimum: wall.minimum, maximum: wall.maximum) ?? false
         apply(wall.entity, hidden: blocked, deltaTime: 0, immediateHide: true)
       }
       presented = true
@@ -211,6 +208,9 @@ final class EnvironmentPresentation {
     let hero: SIMD3<Float> = [run.hero.position.x, run.heroElevation, run.hero.position.y]
     var protected =
       heroVisualPoints ?? [hero + [0, 0.15, 0], hero + [0, 0.95, 0], hero + [0, 1.7, 0]]
+    let silhouette = heroVisualPoints.flatMap {
+      EnvironmentVisibility.Silhouette(points: $0, projection: projection)
+    }
     var bodies = [hero]
     for opponent in run.visibleEnemies {
       let enemy = opponent.fighter
@@ -226,11 +226,7 @@ final class EnvironmentPresentation {
       EnvironmentVisibility.obstructs(
         minimum: minimum, maximum: maximum,
         points: protected, projection: projection)
-        || (heroVisualPoints.map {
-          Self.visualBoundsObstructed(
-            minimum: minimum, maximum: maximum,
-            points: $0, projection: projection)
-        } ?? false)
+        || (silhouette?.obstructs(minimum: minimum, maximum: maximum) ?? false)
     }
     apply(cellarContext, hidden: visibility.level != .cellar, deltaTime: deltaTime)
     for strip in contextStrips {
@@ -239,11 +235,7 @@ final class EnvironmentPresentation {
           Self.contextOverlapsBody(
             minimum: strip.minimum, maximum: strip.maximum, body: body, projection: projection)
         }
-        || (heroVisualPoints.map {
-          Self.visualBoundsObstructed(
-            minimum: strip.minimum, maximum: strip.maximum,
-            points: $0, projection: projection)
-        } ?? false)
+        || (silhouette?.obstructs(minimum: strip.minimum, maximum: strip.maximum) ?? false)
       // A thin overhead contour can pass between sparse point rays. Protect the whole projected
       // body, and remove a newly overlapping strip immediately rather than fading across a face.
       apply(
@@ -303,33 +295,14 @@ final class EnvironmentPresentation {
     presented = true
   }
 
-  /// A conservative projected rectangle protects the whole card, including between corner rays.
-  /// Depth intervals reject boxes wholly behind it. Extra visual cutaways cannot change collision.
+  /// Protect the full projected silhouette without treating the empty corners of its rectangle
+  /// as occupied pixels. Extra visual cutaways cannot change collision.
   static func visualBoundsObstructed(
     minimum: SIMD3<Float>, maximum: SIMD3<Float>,
     points: [SIMD3<Float>], projection: CameraProjection
   ) -> Bool {
-    guard !points.isEmpty else { return false }
-    var corners: [SIMD3<Float>] = []
-    for x in [minimum.x, maximum.x] {
-      for y in [minimum.y, maximum.y] {
-        for z in [minimum.z, maximum.z] { corners.append([x, y, z]) }
-      }
-    }
-    let visual = points.compactMap { projection.screen(ofWorld: $0) }
-    let obstacle = corners.compactMap { projection.screen(ofWorld: $0) }
-    guard visual.count == points.count, obstacle.count == 8 else { return true }
-    let low = visual.reduce(visual[0], simd_min)
-    let high = visual.reduce(visual[0], simd_max)
-    let boxLow = obstacle.reduce(obstacle[0], simd_min)
-    let boxHigh = obstacle.reduce(obstacle[0], simd_max)
-    guard low.x <= boxHigh.x, high.x >= boxLow.x, low.y <= boxHigh.y, high.y >= boxLow.y else {
-      return false
-    }
-    let forward = simd_normalize(projection.target - projection.eye)
-    let closestBox = corners.map { simd_dot($0 - projection.eye, forward) }.min()!
-    let farthestVisual = points.map { simd_dot($0 - projection.eye, forward) }.max()!
-    return closestBox < farthestVisual - 0.05
+    EnvironmentVisibility.Silhouette(points: points, projection: projection)?
+      .obstructs(minimum: minimum, maximum: maximum) ?? false
   }
 
   private func apply(

@@ -6,6 +6,31 @@ import simd
 
 @MainActor
 struct EnvironmentVisibilityTests {
+  @Test func fullSilhouetteDetectsThinForegroundBetweenRaysButRejectsBehindIt() throws {
+    for height: Float? in [nil, 12] {
+      let view = CameraProjection(
+        eye: [0, 10, 10], target: [0, 1, 0], fieldOfView: 44, aspect: 1,
+        orthographicHeight: height)
+      let points = try [SIMD2<Float>(0.4, 0.4), [0.6, 0.4], [0.6, 0.6], [0.4, 0.6]].map {
+        let ray = try #require(view.ray(atScreen: $0))
+        return ray.origin + ray.direction * 10
+      }
+      let centre = try #require(view.ray(atScreen: [0.5, 0.5]))
+      let silhouette = try #require(
+        EnvironmentVisibility.Silhouette(points: points, projection: view))
+      let front = centre.origin + centre.direction * 8
+      let behind = centre.origin + centre.direction * 12
+      let radius = SIMD3<Float>(repeating: 0.02)
+      #expect(
+        !EnvironmentVisibility.obstructs(
+          minimum: front - radius, maximum: front + radius, points: points, projection: view))
+      #expect(silhouette.obstructs(minimum: front - radius, maximum: front + radius))
+      #expect(!silhouette.obstructs(minimum: behind - radius, maximum: behind + radius))
+      #expect(EnvironmentVisibility.Silhouette(points: [], projection: view) == nil)
+      #expect(EnvironmentVisibility.Silhouette(points: [points[0]], projection: view) == nil)
+    }
+  }
+
   @Test func transitionsFreezeOnPauseAndWaitBeforeRestoring() {
     var fade = EnvironmentPresentation.Appearance()
     fade.update(hidden: true, deltaTime: 0, immediate: true, delayRestore: true)

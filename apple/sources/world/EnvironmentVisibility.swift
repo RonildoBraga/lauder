@@ -46,4 +46,84 @@ struct EnvironmentVisibility {
       return entry < parameter - 0.05
     }
   }
+
+  /// Full-sprite protection between point rays. Cache once per presentation, not once per wall.
+  struct Silhouette {
+    private let projection: CameraProjection
+    private let hull: [SIMD2<Float>]
+    private let minimum: SIMD3<Float>
+    private let maximum: SIMD3<Float>
+    private let farthestDepth: Float
+
+    init?(points: [SIMD3<Float>], projection: CameraProjection) {
+      guard let first = points.first else { return nil }
+      let projected = points.compactMap { projection.screen(ofWorld: $0) }
+      guard projected.count == points.count else { return nil }
+      self.projection = projection
+      hull = Self.convexHull(projected)
+      guard hull.count >= 3 else { return nil }
+      minimum = points.reduce(first, simd_min)
+      maximum = points.reduce(first, simd_max)
+      let forward = simd_normalize(projection.target - projection.eye)
+      farthestDepth = points.map { simd_dot($0 - projection.eye, forward) }.max()!
+    }
+
+    func obstructs(minimum low: SIMD3<Float>, maximum high: SIMD3<Float>) -> Bool {
+      let forward = simd_normalize(projection.target - projection.eye)
+      // Screen overlap is not enough: stop at the actor on each camera-facing world axis.
+      // A long wall's unrelated near corner must not hide its far side behind the hero.
+      for axis in 0..<3 {
+        let fromHigh =
+          projection.orthographicHeight != nil
+          ? forward[axis] <= 0 : projection.eye[axis] > high[axis]
+        let fromLow =
+          projection.orthographicHeight != nil
+          ? forward[axis] >= 0 : projection.eye[axis] < low[axis]
+        if fromHigh && minimum[axis] > high[axis] { return false }
+        if fromLow && maximum[axis] < low[axis] { return false }
+      }
+      var corners: [SIMD3<Float>] = []
+      for x in [low.x, high.x] {
+        for y in [low.y, high.y] {
+          for z in [low.z, high.z] { corners.append([x, y, z]) }
+        }
+      }
+      guard corners.map({ simd_dot($0 - projection.eye, forward) }).min()! < farthestDepth - 0.05
+      else { return false }
+      let projected = corners.compactMap { projection.screen(ofWorld: $0) }
+      guard projected.count == corners.count else { return false }
+      let blocker = Self.convexHull(projected)
+      return !Self.separates(hull, from: blocker) && !Self.separates(blocker, from: hull)
+    }
+
+    private static func convexHull(_ points: [SIMD2<Float>]) -> [SIMD2<Float>] {
+      let sorted = Set(points).sorted { $0.x == $1.x ? $0.y < $1.y : $0.x < $1.x }
+      guard sorted.count > 2 else { return sorted }
+      func half(_ points: [SIMD2<Float>]) -> [SIMD2<Float>] {
+        var result: [SIMD2<Float>] = []
+        for point in points {
+          while result.count >= 2 {
+            let a = result[result.count - 1] - result[result.count - 2]
+            let b = point - result[result.count - 1]
+            if a.x * b.y - a.y * b.x > 0 { break }
+            result.removeLast()
+          }
+          result.append(point)
+        }
+        return result
+      }
+      return Array(half(sorted).dropLast()) + half(Array(sorted.reversed())).dropLast()
+    }
+
+    private static func separates(_ polygon: [SIMD2<Float>], from other: [SIMD2<Float>]) -> Bool {
+      for index in polygon.indices {
+        let edge = polygon[(index + 1) % polygon.count] - polygon[index]
+        let normal = SIMD2(-edge.y, edge.x)
+        let a = polygon.map { simd_dot($0, normal) }
+        let b = other.map { simd_dot($0, normal) }
+        if a.max()! < b.min()! || b.max()! < a.min()! { return true }
+      }
+      return false
+    }
+  }
 }

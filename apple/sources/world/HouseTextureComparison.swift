@@ -22,6 +22,18 @@
       case "entrance":
         position = [3.5, 1.5]
         location = .init()
+      case "outside-east":
+        position = [3.2, -3]
+        location = .init()
+      case "outside-west":
+        position = [-19.2, -5.5]
+        location = .init()
+      case "outside-north":
+        position = [-8, -8.2]
+        location = .init()
+      case "outside-south":
+        position = [-8, 3.2]
+        location = .init()
       case "stairs":
         position = DungeonLayout.stairs[0].start
         location = .init()
