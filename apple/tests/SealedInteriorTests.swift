@@ -194,7 +194,7 @@ struct SealedInteriorTests {
         heroYaw: Movement.yaw(towards: pair.1 - pair.0), endsOnEnemyDefeat: false)
       duel.useHouse(shortcutOpen: false)
       #expect(!duel.canEngage(duel.enemy) && !duel.canFocusEnemy)
-      duel.step(.init(focusPressed: true, attackPressed: true), deltaTime: DuelSimulation.fixedStep)
+      duel.step(.init(attackPressed: true, focusPressed: true), deltaTime: DuelSimulation.fixedStep)
       for _ in 0..<60 {
         duel.step(.neutral, deltaTime: DuelSimulation.fixedStep)
         #expect(!duel.canEngage(duel.enemy) && duel.enemy.action == nil)
