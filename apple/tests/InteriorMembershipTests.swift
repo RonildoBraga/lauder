@@ -46,6 +46,36 @@ struct InteriorMembershipTests {
     }
   }
 
+  @Test func partialBodyOverlapAtEitherDoorJambDoesNotCreateALateralFlickerBoundary() {
+    #expect(InteriorMembership(position: [2.3, 1.65], level: .ground).inside)
+    for doorway in DungeonLayout.doorways where doorway.spaces.contains("outdoors") {
+      let normal: SIMD2<Float> = doorway.centre.x > 0 ? [1, 0] : [-1, 0]
+      let tangent = SIMD2<Float>(0, 1)
+      let oldFullFitLimit = doorway.width / 2 - DuelArena.radius
+      for side: Float in [-1, 1] {
+        let start = doorway.centre + normal * 0.35 + tangent * side * (oldFullFitLimit - 0.03)
+        var membership = InteriorMembership(position: start, level: .ground)
+        #expect(membership.inside)
+        var changes = 0
+        var previous = membership.inside
+        for sample in 0..<30 {
+          let jitter: Float = sample.isMultiple(of: 2) ? 0.03 : -0.03
+          let position =
+            doorway.centre + normal * 0.35 + tangent * side * (oldFullFitLimit + jitter)
+          #expect(InteriorMembership(position: position, level: .ground).inside)
+          membership.update(position: position, level: .ground)
+          if membership.inside != previous { changes += 1 }
+          previous = membership.inside
+        }
+        #expect(changes == 0 && membership.inside)
+        membership.update(
+          position: doorway.centre + normal * 0.8 + tangent * side * (doorway.width / 2 + 0.5),
+          level: .ground)
+        #expect(!membership.inside, "The hold stays local to the opening's actual segment")
+      }
+    }
+  }
+
   @Test func theDoorHoldDoesNotExtendAlongSolidFacadesOrToOtherFloors() {
     for (door, wall): (SIMD2<Float>, SIMD2<Float>) in [
       ([2.5, 0.75], [2.3 + DuelArena.radius + PartyMotion.skin, -3]),

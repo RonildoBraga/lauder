@@ -18,9 +18,19 @@ struct InteriorMembership: Sendable {
       inside = true
     } else {
       // Portal planes may sit in the wall thickness beyond a room's inner volume edge.
-      // Use the same actual opening and body-fit band as guard exposure on either side.
-      inside = DungeonLayout.isExposedAtExteriorDoor(
-        position, level: level, clearance: inside ? Self.exitClearance : 0)
+      // Circle/segment distance also covers partial overlap near either jamb. Requiring
+      // the entire body to fit between jambs would introduce a second flicker boundary.
+      let radius = DuelArena.radius + PartyMotion.skin + (inside ? Self.exitClearance : 0)
+      inside =
+        level == .ground
+        && DungeonLayout.doorways.contains { doorway in
+          guard doorway.spaces.contains("outdoors") else { return false }
+          let offset = position - doorway.centre
+          let across = doorway.alongX ? offset.x : offset.y
+          let depth = doorway.alongX ? offset.y : offset.x
+          let beyondEnd = max(0, abs(across) - doorway.width / 2)
+          return depth * depth + beyondEnd * beyondEnd <= radius * radius
+        }
     }
   }
 }

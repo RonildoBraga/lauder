@@ -50,6 +50,9 @@
       case "door-entered":
         position = [2.04, 0.75]
         location = .init()
+      case "door-jamb":
+        position = [2.3, 1.65]
+        location = .init()
       case "outside-east":
         position = [3.2, -3]
         location = .init()

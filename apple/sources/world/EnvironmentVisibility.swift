@@ -1,5 +1,3 @@
-import simd
-
 /// Floor presentation consumes the simulation's room eligibility; it owns no doorway history.
 struct EnvironmentVisibility {
   private(set) var insideBuilding = false

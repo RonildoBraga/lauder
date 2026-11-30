@@ -176,7 +176,7 @@ struct EnvironmentVisibilityTests {
     var run = DungeonRun()
     let environment = EnvironmentPresentation()
     let camera = WorldCamera()
-    for target: SIMD2<Float> in [[3, 3], [3, 0.75], [2.37, 0.75]] {
+    for target: SIMD2<Float> in [[3, 3], [3, 0.75], [2.34, 0.75]] {
       for _ in 0..<900 {
         let offset = target - run.hero.position
         if simd_length(offset) < 0.02 { break }
