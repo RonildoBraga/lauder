@@ -116,6 +116,8 @@ struct DuelFighter: Equatable, Sendable {
   var action: DuelAction?
   var hitFlash: Float = 0
   var stagger: Float = 0
+  /// Simulation-owned portal history; copied with the opponent for presentation and Focus.
+  var doorwayExposed = false
 }
 
 struct DuelOpponent: Equatable, Sendable {
@@ -178,6 +180,7 @@ struct DuelSimulation: Sendable {
   static let bufferWindow: Float = 0.15
   static let hitFlashDuration: Float = 0.16
   static let guardBreakStaggerDuration: Float = 0.5
+  static let doorwayExposureClearance: Float = 0.3
 
   private struct BufferedAction: Sendable {
     let kind: DuelAction.Kind
@@ -289,23 +292,21 @@ struct DuelSimulation: Sendable {
       !heroInsideBuilding,
       DungeonLayout.interiorContains(fighter.position, level: fighter.location.level)
     else { return true }
-    return touchingAcrossDoor(from: hero, to: fighter)
-      || (DungeonLayout.isExposedAtExteriorDoor(fighter.position, level: fighter.location.level)
+    return touchingOnGround(from: hero, to: fighter)
+      || ((fighter.doorwayExposed
+        || DungeonLayout.isExposedAtExteriorDoor(fighter.position, level: fighter.location.level))
         && space.canContact(from: hero, to: fighter))
   }
 
   private func contactIsClear(from actor: DuelFighter, to target: DuelFighter) -> Bool {
-    space.canContact(from: actor, to: target) || touchingAcrossDoor(from: actor, to: target)
+    space.canContact(from: actor, to: target) || touchingOnGround(from: actor, to: target)
   }
 
-  /// Body contact at a door need not fit another whole body along the centre line. The thin
-  /// segment still respects real walls, closed gates and stair holes; only flat ground pairs
-  /// on opposite sides of the room boundary receive this close-contact exception.
-  private func touchingAcrossDoor(from actor: DuelFighter, to target: DuelFighter) -> Bool {
+  /// Touching bodies need not fit another whole body along their centre line, including
+  /// around an outdoor jamb. The thin segment still respects walls, gates and stair holes.
+  private func touchingOnGround(from actor: DuelFighter, to target: DuelFighter) -> Bool {
     guard isHouse, actor.location.level == .ground, target.location.level == .ground,
-      actor.location.stair == nil, target.location.stair == nil,
-      DungeonLayout.interiorContains(actor.position, level: .ground)
-        != DungeonLayout.interiorContains(target.position, level: .ground)
+      actor.location.stair == nil, target.location.stair == nil
     else { return false }
     // The resolver stops a small fraction before touching; allow 0.1 mm of stored-step error.
     let reach = 2 * DuelArena.radius + PartyMotion.skin + 0.0001
@@ -361,6 +362,7 @@ struct DuelSimulation: Sendable {
     var fighter = DuelFighter(
       position: home, yaw: Movement.yaw(towards: hero.position - home), health: Self.enemyMaxHealth)
     fighter.location = DuelLocation(level: level)
+    fighter.doorwayExposed = doorwayExposure(for: fighter)
     enemies.append(
       Opponent(
         id: id, fighter: fighter, home: home, leash: leash, nextAttack: firstAttack,
@@ -376,6 +378,7 @@ struct DuelSimulation: Sendable {
   mutating func setObstacles(_ obstacles: [PartyMotion.Box]) {
     space = .flat(obstacles)
     heroInterior = InteriorMembership()
+    updateDoorwayExposure()
   }
 
   /// Only the flat control fixture resets a leashed opponent. House threats persist for life.
@@ -439,6 +442,7 @@ struct DuelSimulation: Sendable {
 
   private mutating func tick(_ command: DuelCommand, dt: Float) {
     elapsed += dt
+    updateDoorwayExposure()
     if isFocused, !enemies.contains(where: { $0.id == focusedID && focusEligible($0) }) {
       isFocused = false
       focusedID = nil
@@ -486,10 +490,25 @@ struct DuelSimulation: Sendable {
 
   private mutating func updateHeroInterior() {
     guard isHouse else { return }
+    updateDoorwayExposure()
     heroInterior.update(position: hero.position, level: hero.location.level)
     if isFocused, !enemies.contains(where: { $0.id == focusedID && focusEligible($0) }) {
       isFocused = false
       focusedID = nil
+    }
+  }
+
+  private func doorwayExposure(for fighter: DuelFighter) -> Bool {
+    guard isHouse, fighter.health > 0, fighter.location.stair == nil else { return false }
+    return DungeonLayout.isExposedAtExteriorDoor(
+      fighter.position, level: fighter.location.level,
+      retention: fighter.doorwayExposed ? Self.doorwayExposureClearance : 0)
+  }
+
+  private mutating func updateDoorwayExposure() {
+    for index in enemies.indices {
+      let exposed = doorwayExposure(for: enemies[index].fighter)
+      enemies[index].fighter.doorwayExposed = exposed
     }
   }
 
@@ -578,7 +597,7 @@ struct DuelSimulation: Sendable {
     opponent.cooldown = max(0, opponent.cooldown - dt)
     let offset = hero.position - opponent.fighter.position
     let distance = simd_length(offset)
-    let touchingAtDoor = touchingAcrossDoor(from: opponent.fighter, to: hero)
+    let touchingHero = touchingOnGround(from: opponent.fighter, to: hero)
     let connected =
       canEngage(opponent.fighter)
       && contactIsClear(from: opponent.fighter, to: hero)
@@ -594,7 +613,7 @@ struct DuelSimulation: Sendable {
     if leashed {
       goal = opponent.returnPath.target(
         from: opponent.fighter.position, collision: space.collision(at: opponent.fighter.location))
-    } else if touchingAtDoor {
+    } else if touchingHero {
       goal = hero.position
     } else if isHouse {
       goal = space.waypoint(from: opponent.fighter, to: hero) ?? opponent.fighter.position
@@ -612,7 +631,7 @@ struct DuelSimulation: Sendable {
     if leashed || !connected || distance > attackDistance + 1 {
       opponent.approachSide = 0
       opponent.approachTime = 0
-    } else if touchingAtDoor {
+    } else if touchingHero {
       opponent.approachSide = 0
       opponent.approachTime = 0
       approachReady = true
@@ -763,6 +782,7 @@ struct DuelSimulation: Sendable {
     for index in living where enemies[index].fighter.health == 0 {
       enemies[index].enabled = false
       enemies[index].fighter.action = nil
+      enemies[index].fighter.doorwayExposed = false
       if focusedID == enemies[index].id {
         focusedID = nil
         isFocused = false
@@ -903,7 +923,7 @@ struct DuelSimulation: Sendable {
   private mutating func moveEnemy(
     _ opponent: inout Opponent, delta: SIMD2<Float>, sliding: Bool = true
   ) {
-    let next = moved(opponent.fighter, delta: delta, excluding: opponent.id, sliding: sliding)
+    var next = moved(opponent.fighter, delta: delta, excluding: opponent.id, sliding: sliding)
     guard simd_distance_squared(opponent.fighter.position, next.position) > 0 else { return }
     // The flat control keeps its tested return-home behaviour. House pursuit uses the
     // shared doorway/stair route and never resets a live guard at an old home leash.
@@ -915,6 +935,7 @@ struct DuelSimulation: Sendable {
       opponent.returning = true
       return
     }
+    next.doorwayExposed = doorwayExposure(for: next)
     opponent.fighter = next
   }
 

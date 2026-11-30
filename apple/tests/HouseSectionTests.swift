@@ -6,6 +6,37 @@
 
   @MainActor
   struct HouseSectionTests {
+    @Test func retainedDoorwayExposureKeepsTheShroudAndFootingInSync() throws {
+      for (hero, guardPosition, opening): (SIMD2<Float>, SIMD2<Float>, String) in [
+        ([2.42, 0.15], [1.35, 0.15], "house-entrance"),
+        ([-18.57, -3], [-17.5, -3], "service-shortcut"),
+      ] {
+        let fighter = DuelFighter(position: hero, yaw: 0, health: 100)
+        var guardFighter = DuelFighter(position: guardPosition, yaw: 0, health: 100)
+        guardFighter.doorwayExposed = true
+        #expect(!DungeonLayout.isExposedAtExteriorDoor(guardPosition, level: .ground))
+        let stage = DuelStage()
+        let projection = CameraRig(
+          offset: WorldCamera.offset, fieldOfView: WorldCamera.fieldOfView, over: hero,
+          orthographicHeight: WorldCamera.orthographicHeight
+        ).projection(aspect: 2)
+        stage.presentSpriteFixtureContext(
+          fighter, projection: projection, opponents: [.init(id: 0, fighter: guardFighter)],
+          shortcutOpen: opening == "service-shortcut")
+        let shroud = try #require(
+          stage.root.findEntity(named: "environment.section.house.opening.\(opening).parent"))
+        let floor = try #require(stage.root.findEntity(named: "environment.doorstep.\(opening)"))
+        let body = try #require(stage.root.findEntity(named: "duel.enemy"))
+        #expect(!shroud.isEnabledInHierarchy && body.isEnabledInHierarchy)
+        #expect(floor.isEnabledInHierarchy && !stage.interiorVisible)
+        let bounds = floor.visualBounds(relativeTo: stage.root)
+        #expect(bounds.min.x <= guardPosition.x && bounds.max.x >= guardPosition.x)
+        stage.presentSpriteFixtureContext(fighter, projection: projection)
+        #expect(shroud.isEnabledInHierarchy && !floor.isEnabledInHierarchy)
+        #expect(!body.isEnabledInHierarchy && !stage.interiorVisible)
+      }
+    }
+
     @Test func authoredGeometryAndBakedChildrenRetainExactlyOneSectionOwner() async throws {
       let stage = DuelStage()
       #expect(stage.sectionValidationErrors.isEmpty)

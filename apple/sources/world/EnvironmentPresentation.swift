@@ -250,7 +250,8 @@ final class EnvironmentPresentation {
         doorway.alongX
         ? [0, centre.y > doorway.centre.y ? 1 : -1]
         : [centre.x > doorway.centre.x ? 1 : -1, 0]
-      let depth = 2 * DuelArena.radius + PartyMotion.skin + 0.12
+      let depth =
+        2 * DuelArena.radius + PartyMotion.skin + 0.12 + DuelSimulation.doorwayExposureClearance
       let floorSize: SIMD3<Float> =
         doorway.alongX
         ? [doorway.width, 0.006, depth] : [depth, 0.006, doorway.width]
@@ -334,8 +335,11 @@ final class EnvironmentPresentation {
     let inside = visibility.insideBuilding
     let hero = SIMD3<Float>(position.x, elevation, position.y)
     let bodies = [SectionCutaway.Body(at: hero)] + threats
-    // Door exposure uses the full collision circle; navigation uses the inset body box.
-    let portalMargin = DuelArena.radius + PartyMotion.skin - DuelArena.radius / sqrt(Float(2))
+    // Shrouds cover the same retention band as authoritative guard exposure. This extra
+    // margin never expands the actual actor boxes used to select architectural cutaways.
+    let portalMargin =
+      DuelArena.radius + PartyMotion.skin - DuelArena.radius / sqrt(Float(2))
+      + DuelSimulation.doorwayExposureClearance
     let openingBodies = threats.map {
       SectionCutaway.Body(
         minimum: $0.minimum - [portalMargin, 0, portalMargin],
