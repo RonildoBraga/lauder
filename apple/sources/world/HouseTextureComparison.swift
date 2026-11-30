@@ -131,7 +131,7 @@
         "fixtureKind": fixture?.kind.rawValue ?? "house",
         "fixtureControl": fixture?.control.rawValue ?? (forceFullExterior ? "closed" : "automatic"),
         "fixtureMaterialScope": fixture == nil ? "house-live-or-baked" : "live-lit-greybox",
-        "validationErrors": fixture?.validationErrors ?? [],
+        "validationErrors": fixture?.validationErrors ?? stage.sectionValidationErrors,
         "cameraPitch": WorldCamera.pitchDegrees, "projection": WorldCamera.projectionKind,
         "hero": [
           fighter.position.x, fighter.location.elevation(at: fighter.position), fighter.position.y,

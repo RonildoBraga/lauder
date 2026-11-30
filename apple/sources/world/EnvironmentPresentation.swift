@@ -14,7 +14,7 @@ final class EnvironmentPresentation {
   private var stairGroups: [Int: Entity] = [:]
   private var wallTops:
     [(
-      entity: Entity, minimum: SIMD3<Float>, maximum: SIMD3<Float>, building: Bool,
+      entity: Entity, minimum: SIMD3<Float>, maximum: SIMD3<Float>, building: Bool, exterior: Bool,
       cut: SectionCutaway.Section
     )] = []
   private var appearances: [ObjectIdentifier: Appearance] = [:]
@@ -145,7 +145,7 @@ final class EnvironmentPresentation {
             top,
             [wall.bounds.minimum.x, storey.elevation + baseHeight, wall.bounds.minimum.y],
             [wall.bounds.maximum.x, storey.elevation + wall.height, wall.bounds.maximum.y],
-            !outside,
+            !outside, !outside && role == .exterior,
             SectionCutaway.Section(
               minimum: [wall.bounds.minimum.x, storey.elevation, wall.bounds.minimum.y],
               maximum: [
@@ -370,7 +370,7 @@ final class EnvironmentPresentation {
         if cut { cutWallCount += 1 }
       }
     } else {
-      cutWallCount = wallTops.filter { $0.building && !$0.entity.isEnabledInHierarchy }.count
+      cutWallCount = wallTops.filter { $0.exterior && !$0.entity.isEnabledInHierarchy }.count
     }
     presented = true
   }

@@ -168,8 +168,7 @@ final class DuelStage {
       for frame in doorwayFrames { frame.isEnabled = fighter.location.level != .cellar }
       environment.presentCalibration(
         fighter: fighter, projection: projection,
-        // Both depth arms must use the same selected-pose cutaway bounds, including
-        // the reference pass where only the real source assembly is visible.
+        // Both depth arms use the same pose-independent body and section visibility.
         points: [], forceFullExterior: forceFullExterior)
     }
 
