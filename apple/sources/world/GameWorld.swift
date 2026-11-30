@@ -367,6 +367,9 @@ final class GameWorld {
     var warningTriangleCount: Int { stage.warningTriangleCount }
     var environmentRoofVisible: Bool { stage.environmentRoofVisible }
     var environmentCutWallCount: Int { stage.environmentCutWallCount }
+    var cutawayLevels: [String: Float] { stage.cutawayLevels }
+    var interiorVisible: Bool { stage.interiorVisible }
+    var sectionValidationErrors: [String] { stage.sectionValidationErrors }
 
     func startPlaytest(_ name: String) {
       guard let runner = PlaytestRunner(scenario: name, recording: true) else {

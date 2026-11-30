@@ -12,10 +12,13 @@
       let world = GameWorld()
       let runner = try #require(PlaytestRunner(scenario: name))
       var frames = 0
+      var reducedSectionFrames = 0
+      let cap = world.root.findEntity(named: "environment.section.house.cap")
       while !runner.isFinished && frames < 60 * 185 {
         let input = runner.input(world: world)
         world.update(raw: input, deltaTime: 1 / 60)
         runner.record(world: world, deltaTime: 1 / 60, milliseconds: 0)
+        if cap?.isEnabledInHierarchy == true { reducedSectionFrames += 1 }
         let visible = Set(world.run.visibleEnemies.map(\.id))
         let space = DuelSpace.house(shortcutOpen: world.run.shortcutOpen)
         for opponent in world.run.enemies {
@@ -57,7 +60,9 @@
       #expect(summary.stepsCompleted == summary.steps)
       #expect(!summary.marks.isEmpty)
       #expect(summary.windupsWarned == summary.windupsObserved)
-      if name != "outdoor-recovery" && name != "outdoor-sprint" && name != "outdoor-wall-contact" {
+      if name != "outdoor-recovery" && name != "outdoor-sprint" && name != "outdoor-wall-contact"
+        && name != "outdoor-cutaway"
+      {
         #expect(summary.windupsObserved >= 2)
         #expect(summary.warningsShown == ["sweep", "thrust"])
       }
@@ -136,6 +141,16 @@
           summary.marks.contains {
             $0.name == "repeated camera-forward stick presses and slides along wall"
           })
+      case "outdoor-cutaway":
+        #expect(summary.steps == 6 && summary.stepsCompleted == 6)
+        #expect(summary.outcome == "fighting" && summary.heroHealth == 100 && summary.heroHits == 0)
+        #expect(summary.maximumActiveEnemies == 0 && summary.encountersCleared.isEmpty)
+        #expect(summary.windupsObserved == 0 && summary.retries == 0)
+        #expect(summary.levelsVisited == [0] && !world.interiorVisible)
+        #expect(reducedSectionFrames > 0 && world.cutawayLevels.isEmpty)
+        #expect(world.sectionValidationErrors.isEmpty)
+        #expect(summary.marks.contains { $0.name == "north exterior reduces with interior sealed" })
+        #expect(summary.marks.contains { $0.name == "west clearance restores the full exterior" })
       default: Issue.record("Unasserted scenario")
       }
     }

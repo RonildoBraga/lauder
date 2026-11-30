@@ -264,3 +264,5 @@ Keep signing credentials, API keys, personal device identifiers, local account i
 ### Sealed section comparison
 
 The bounded [cutaway pilot](docs/decisions/0029-sealed-section-cutaway-pilot.md) uses `./apple/scripts/house-pilot` with labelled `outside-corner`, `outside-near`, `outside-far`, `tall-near`, `tall-far` and `passage-near` views. Add `-closed` for the unreduced control; fixture `-base` and `-uniform` variants compare reduction levels and cap tones. Run `--help` for the complete inventory. Fixture views use live opaque materials, not an invented baked arm. Output records actual cut levels, room eligibility and ownership errors. Static captures remain distinct from ordinary gameplay routes and phone performance evidence.
+
+Run `./apple/scripts/playtest outdoor-cutaway --sprite-pilot --house-textures` for the ordinary six-checkpoint circuit around the house. Every frame checks sealed interior content and opaque enabled architecture; CSV traces include room eligibility and the actual house cut height.
