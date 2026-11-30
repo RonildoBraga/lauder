@@ -9,6 +9,7 @@
     "apple/sources/gameplay/DuelSimulation.swift",
     "apple/sources/gameplay/DuelNavigation.swift",
     "apple/sources/gameplay/DungeonLayout.swift",
+    "apple/sources/gameplay/InteriorMembership.swift",
     "apple/sources/world/PartyMotion.swift",
     "apple/sources/world/Movement.swift"
   ],

@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from png import alpha_bounds, read
 
 ROOT = Path(__file__).resolve().parents[2]
-OUTPUT = "apple/sources/content/sprites"
+OUTPUT = "sprites/atlas"
 TOOLS = ["sprites/scripts/" + name for name in ("export.py", "bake.py", "Sample.swift", "png.py", "validate.py")]
 
 

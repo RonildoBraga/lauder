@@ -12,7 +12,7 @@ The current hero uses the schema-2, six-state sprite payload and capture-matched
 | Selected workshop surfaces | Shared baked colour atlas on the same 3D exterior faces; original cutaway groups retained | [HouseTexturePilot](../apple/sources/world/HouseTexturePilot.swift), [house contract](decisions/0027-workshop-texture-pilot.md) |
 | Focus ring and attack warnings | Separate 3D meshes | [DuelStage](../apple/sources/world/DuelStage.swift) |
 | HUD, touch controls and menus | SwiftUI/UIKit interface | [GameView](../apple/sources/interface/GameView.swift), [TouchControls](../apple/sources/interface/TouchControls.swift) |
-| Runtime animation/texture payloads | Retained pose JSON, sprite metadata/three PNG pages, and house snapshot/metadata/one PNG page | [Pose resource](../apple/sources/content/mannequin.json), [sprite outputs](../apple/sources/content/sprites), [house outputs](../apple/sources/content/environment) |
+| Runtime animation/texture payloads | Retained pose JSON, sprite metadata/three PNG pages, and house snapshot/metadata/one PNG page | [Pose resource](../apple/sources/content/mannequin.json), [sprite outputs](../sprites/atlas), [house outputs](../apple/sources/content/environment) |
 
 The hero atlas contains **416 frames** across eight headings: idle, walk, run, slash, held Guard and Dodge, with 1, 12, 12, 13, 1 and 13 samples per heading respectively. Movement, continuous facing, accepted action timing and damage remain gameplay-owned. Frame selection consumes those resolved values. Moving Guard, backward/strafe composition, reactions, other attacks and death remain diagnostic or unsupported; the HUD identifies those cases. Successful stair routes do not establish terrain-aware feet.
 
@@ -24,7 +24,7 @@ The camera stays orthographic at 35° pitch / 45° yaw. The hero's unlit baked c
 
 ## Folder ownership
 
-Keep editable models/Actions in `blender/`, use top-level `sprites/` for sprite production, and put the **single canonical set of runtime outputs** in the app's existing resource tree. P1 owns the production tools below and one generated output location; SpriteAtlas/SpritePilot own the presentation seam:
+Keep editable models/Actions in `blender/` and use top-level `sprites/` for sprite production. The **single canonical set of runtime outputs** lives in `sprites/atlas/`, where a later Android or PC build can use the same files; the app target references that folder directly. P1 owns the production tools below and one generated output location; SpriteAtlas/SpritePilot own the presentation seam:
 
 ```text
 blender/
@@ -33,6 +33,11 @@ blender/
 sprites/
   README.md                  # capture/regeneration instructions and provenance
   mannequin.json             # small capture recipe; not the runtime pose resource
+  atlas/                     # runtime outputs only: Xcode copies every file here
+    mannequin-atlas.json     # generated animation, frame and provenance manifest
+    mannequin-atlas-0.png    # three generated pages, within the shared budget
+    mannequin-atlas-1.png
+    mannequin-atlas-2.png
   scripts/
     Sample.swift             # actual pose/rule sampler and bounded proxy assembly
     bake.py                  # background-only Blender capture
@@ -44,11 +49,6 @@ apple/
   sources/
     content/
       mannequin.json         # existing 3D pose resource, retained during comparison
-      sprites/
-        mannequin-atlas.json # generated animation, frame and provenance manifest
-        mannequin-atlas-0.png # three generated pages, within the shared budget
-        mannequin-atlas-1.png
-        mannequin-atlas-2.png
       environment/           # canonical house atlas, snapshot and PNG
     world/                   # sprite/depth presentation and retained 3D control
   tests/SpriteAssetTests.swift # built-bundle page presence, dimensions and SHA
@@ -60,14 +60,14 @@ docs/
 
 This gives sprites a dedicated production area without maintaining two copies of each generated sheet. The capture recipe selects an existing Blender source and Actions; it does not duplicate models, animation keys or gameplay timings. The generated manifest groups frame rectangles, pivots, animation samples and provenance instead of splitting these into independent files that can drift. Use globally unique resource basenames and verify the built bundle rather than assuming directory names survive packaging.
 
-The [Xcode project](../apple/Lauder.xcodeproj/project.pbxproj) synchronises `apple/sources`. A top-level `sprites/assets/` would need explicit Xcode resource references or another packaging step. Keeping canonical outputs there is viable for a later second platform, but adds machinery without a current consumer. Prefer the existing app resource tree now; keep its manifest independent of Swift. Do not commit intermediate frames or a second atlas copy under `sprites/`. Create directories only when their first assigned, useful files exist.
+The [Xcode project](../apple/Lauder.xcodeproj/project.pbxproj) synchronises `apple/sources` and, for the app target, `../sprites/atlas`. Xcode copies the atlas files into the bundle root under their own names, so Swift's ordinary `Bundle` lookups are unchanged and there is no copy step or second atlas. The maintainer chose this shared folder so later platform builds can use the same sprites ([#315](https://github.com/RonildoBraga/lauder/issues/315)). Keep only runtime outputs in `sprites/atlas/` and its manifest independent of Swift. Do not commit intermediate frames or another atlas copy. Create directories only when their first assigned, useful files exist.
 
 ## One-way production flow
 
 1. **Author:** saved Blender sources own mesh, rig and Actions. Render headlessly in a scratch process; do not save or change the open artist scene. Reuse the mannequin's existing provenance/export conventions and missing-linked-resource checks.
 2. **Capture:** a recipe freezes camera, lighting, scale, direction basis, clips and sampling. It consumes saved assets and the [capture contract](reviews/p0-visual-comparison/capture-contract.md); the current Blender review camera is not a sprite bake camera. Capture only assigned clips: the current six-state mannequin set, without importing historical character assets.
 3. **Pack:** produce bounded colour/alpha pages and one generated manifest in a temporary directory. Validate the complete set before replacing the committed runtime outputs together. Preserve fixed pose-union canvases per clip and heading with shared pixels-per-world-unit and ground origin; record every frame's pivot and rectangle. Keep gameplay travel outside the bake; normalise/reject horizontal root motion without erasing vertical body motion.
-4. **Validate/package:** check committed pages/metadata without launching Blender, then use the existing Apple build and resource audit. The [preflight](../apple/scripts/preflight.py), [contracts](../apple/scripts/contracts.py) and mutation tests now enumerate PNG payloads and manifest references; the native Bundle test requires preserved encoded bytes and dimensions. Both app configurations disable PNG compression and text stripping after actual build evidence showed either default could rewrite the validated payload; the [P1 record](reviews/p1-sprite-bake.md#validation-and-packaging) preserves the failed and successful packaging gates. Verify the built app contains exactly the intended assets and no scratch/source files.
+4. **Validate/package:** check committed pages/metadata without launching Blender, then use the existing Apple build and resource audit. The [preflight](../apple/scripts/preflight.py), [contracts](../apple/scripts/contracts.py) and mutation tests now enumerate PNG payloads, manifest references and the app's synchronised folders; the native Bundle test requires preserved encoded bytes and dimensions. Both app configurations disable PNG compression and text stripping after actual build evidence showed either default could rewrite the validated payload; the [P1 record](reviews/p1-sprite-bake.md#validation-and-packaging) preserves the failed and successful packaging gates. Verify the built app contains exactly the intended assets and no scratch/source files.
 5. **Present:** SpriteAtlas/SpritePilot read resolved actor displacement, facing and accepted action phase. It selects a frame/UV rectangle and shares loaded atlas pages. It does not control collision, stairs, floor membership, hit timing or damage. Avoid a second animation clock, per-frame image loading, a SpriteKit layer or a generic renderer framework.
 
 The manifest should record schema version; relative source/recipe/tool hashes; Blender and dependency versions; asset attribution/licence references; camera/axes/unit conversion; directions and actor-forward convention; world scale; page dimensions; pixel/alpha format; filtering/mip intent; frame rectangles/pivots; loops; and action-phase samples. Validate finite values, ranges, page bounds, missing/pointer payloads and input/output hashes. Reuse the existing Python validation approach rather than introducing a schema framework. A stored Blender version is provenance; byte-identical PNG regeneration across different Blender versions is not promised. Strict pixel-input hashes are separate from historical app-code provenance. Hosted bake-assembly tests compare every captured sample with the actual Stage, including bone/socket transforms, proxy geometry/materials and equipment. This catches semantic drift without forcing a new render for unrelated app comments; actual raster/depth/colour acceptance still requires renderer comparisons, separate from those assembly tests.

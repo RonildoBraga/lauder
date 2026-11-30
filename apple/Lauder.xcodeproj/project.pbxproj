@@ -42,6 +42,12 @@
 			path = tests;
 			sourceTree = "<group>";
 		};
+		A50000000000000000000008 /* atlas */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			name = atlas;
+			path = ../sprites/atlas;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -52,7 +58,7 @@
 /* Begin PBXGroup section */
 		A50000000000000000000001 = {
 			isa = PBXGroup;
-			children = (A50000000000000000000002 /* sources */, A50000000000000000000006 /* tests */, A50000000000000000000007 /* Products */);
+			children = (A50000000000000000000002 /* sources */, A50000000000000000000008 /* atlas */, A50000000000000000000006 /* tests */, A50000000000000000000007 /* Products */);
 			sourceTree = "<group>";
 		};
 		A50000000000000000000007 /* Products */ = {isa = PBXGroup; children = (A20000000000000000000006 /* Lauder.app */, A20000000000000000000007 /* LauderTests.xctest */); name = Products; sourceTree = "<group>"; };
@@ -65,7 +71,7 @@
 			buildPhases = (A90000000000000000000001 /* Sources */, A40000000000000000000001 /* Frameworks */, AA0000000000000000000001 /* Resources */);
 			buildRules = ();
 			dependencies = ();
-			fileSystemSynchronizedGroups = (A50000000000000000000002 /* sources */);
+			fileSystemSynchronizedGroups = (A50000000000000000000002 /* sources */, A50000000000000000000008 /* atlas */);
 			name = Lauder;
 			productName = Lauder;
 			productReference = A20000000000000000000006 /* Lauder.app */;

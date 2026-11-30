@@ -12,6 +12,10 @@ import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
+#: The shared sprite atlas folder. Xcode copies every file in it into the app.
+SPRITE_ATLAS = "sprites/atlas"
+#: The app target's folder-synchronised groups, relative to the project's apple/ folder.
+APP_FOLDERS = ["sources", "../" + SPRITE_ATLAS]
 
 
 def assignment(root, path, name):
@@ -46,6 +50,26 @@ def swift_cases(root, path, name):
     if not values:
         raise ValueError(f"{path}: no {name} cases found; update its contract reader.")
     return values
+
+
+def synchronised_folders(project, target):
+    """The folder paths a target synchronises, read from the hand-maintained project file."""
+    body = re.search(
+        rf"^\t\t[0-9A-F]{{24}} /\* {target} \*/ = \{{\n\t\t\tisa = PBXNativeTarget;\n(.*?)^\t\t\}};",
+        project, re.MULTILINE | re.DOTALL)
+    groups = body and re.search(r"^\t\t\tfileSystemSynchronizedGroups = \(([^)]*)\);$", body[1], re.MULTILINE)
+    if not groups:
+        raise ValueError(f"project.pbxproj: expected {target}'s synchronised groups; update its contract reader.")
+    folders = []
+    for identifier in re.findall(r"\b[0-9A-F]{24}\b", groups[1]):
+        group = re.search(
+            rf"^\t\t{identifier} /\* [^*]+ \*/ = \{{\n\t\t\tisa = PBXFileSystemSynchronizedRootGroup;\n(.*?)^\t\t\}};",
+            project, re.MULTILINE | re.DOTALL)
+        path = group and re.search(r"^\t\t\tpath = ([^;\n]+);$", group[1], re.MULTILINE)
+        if not path:
+            raise ValueError(f"project.pbxproj: unreadable synchronised group {identifier}; update its contract reader.")
+        folders.append(path[1].strip('"'))
+    return folders
 
 
 def swift_scenarios(root):
@@ -88,15 +112,18 @@ def problems(root=ROOT):
         for flag in ("COMPRESS_PNG_FILES", "STRIP_PNG_TEXT"):
             if not re.search(rf"^\s*{flag} = NO;\s*$", settings, re.MULTILINE):
                 failures.append(f"App {name}: {flag} must remain NO to preserve validated atlas bytes.")
+    same("App synchronised folders", synchronised_folders(project, "Lauder"), APP_FOLDERS)
 
     content = root / "apple/sources/content"
     packaged = [str(path.relative_to(root)) for path in (root / "apple/sources").rglob("*")
                 if path.is_file() and (path.suffix in (".usdz", ".wav", ".png")
                     or (path.suffix == ".json" and path.is_relative_to(content)))]
+    # Every file in the shared atlas folder is packaged, so it may hold registered payloads only.
+    packaged += [str(path.relative_to(root)) for path in (root / SPRITE_ATLAS).rglob("*") if path.is_file()]
     same("Preflight assets versus packaged resources",
          literal(root, "apple/scripts/preflight.py", "ASSETS"), packaged)
 
-    atlas = content / "sprites/mannequin-atlas.json"
+    atlas = root / SPRITE_ATLAS / "mannequin-atlas.json"
     if atlas.exists():
         pages = json.loads(atlas.read_text())["pages"]
         same("Sprite manifest pages versus PNG resources", [page["file"] for page in pages],

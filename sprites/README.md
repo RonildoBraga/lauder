@@ -16,7 +16,7 @@ Use the existing local Swift compiler and Blender 5.3.0. No package installation
 python3 -I -B sprites/scripts/export.py --publish
 ```
 
-An optional `--blender /path/to/Blender` selects the executable. `--sample-only` checks assembled bounds and reports uncropped source canvases; it cannot measure transparent crops or final packing without rendering. `--tier 256` creates an ignored quality comparison and cannot publish. Intermediates stay under `.local/sprites/`; every run uses a fresh directory. Generated runtime pages and the manifest have one canonical location, [apple/sources/content/sprites](../apple/sources/content/sprites). No raw frame/Blender source is copied into app resources. A failed budget/validation run must not publish or change old provenance to imply a successful new capture.
+An optional `--blender /path/to/Blender` selects the executable. `--sample-only` checks assembled bounds and reports uncropped source canvases; it cannot measure transparent crops or final packing without rendering. `--tier 256` creates an ignored quality comparison and cannot publish. Intermediates stay under `.local/sprites/`; every run uses a fresh directory. Generated runtime pages and the manifest have one canonical location, [sprites/atlas](atlas), which the app target references directly. Xcode copies every file in that folder into the app, so it holds nothing else. No raw frame/Blender source is copied into app resources. A failed budget/validation run must not publish or change old provenance to imply a successful new capture.
 
 Normal checks use Python only:
 
