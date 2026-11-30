@@ -81,6 +81,7 @@ Use `./apple/scripts/playtest --list` for the current scenario names. The scenar
 - First-room directional blocking and timed dodge contact; native stage/world tests verify warning phase disappearance and interruption/reset cleanup.
 - Pause/release/resume, fresh movement and native Restart.
 - Active-enemy focus, backpedal/strafe, focus reset and exploration continuing after the first kill.
+- Sustained stick pressure against the east exterior, including camera-forward movement, release/repeat and walk/run reversals, with full wall/roof opacity checked on every recorded frame (`outdoor-wall-contact`).
 
 Scenarios are defined in `apple/sources/world/Playtest.swift`. With no scenario names, the script runs the current complete set. Keep names and exact completed results in the [prototype plan](docs/prototype-plan.md#verification-status), rather than maintaining a second scenario list here.
 
@@ -122,6 +123,8 @@ python3 -I -B blender/environments/house-pilot/export.py --layout .local/house-l
 ```
 
 Use fresh output directories to preserve evidence. Export/capture builds and uses an iOS 27+ Simulator; only the bake needs installed Blender. It runs separately headless, saves/reloads its generated scratch scene and leaves the open Blender document alone. Generated runtime files live in `apple/sources/content/environment`; `./scripts/check` validates their provenance, decoded pixels, bounds and native geometry without Blender. `house-pilot` produces twelve matching live/baked static views; use `./apple/scripts/playtest --sprite-pilot --house-textures` for the ordinary input-driven routes. Static views are not traversal, fade or phone-performance evidence. This Debug experiment does not change default/Release world rendering.
+
+For exterior cutaway regressions, capture all four sides with `./apple/scripts/house-pilot --views outside-east outside-west outside-north outside-south --output .local/exterior-comparison`. These labelled static views use the same stable body-box policy as ordinary presentation; the native outdoor traversal test separately checks runtime cutaway and restoration.
 
 The current outdoor/house geometry is maintained in [DungeonLayout.swift](apple/sources/gameplay/DungeonLayout.swift), shared by collision, stairs and presentation. Change that one layout rather than creating a second Blender copy. The active [architecture](docs/architecture.md) owns the boundaries; no Blender installation is needed to iterate on gameplay rules.
 
@@ -257,3 +260,9 @@ python3 apple/scripts/make-app-icon.py
 `apple/sources/` and `apple/tests/` are Xcode folder-synchronised groups, so Swift files and current runtime JSON/WAV/PNG resources join their targets automatically. Historical bridge assets have been removed from the current tree; no authored Blender file is packaged. The app target does not copy `apple/sources/app/Info.plist` as a resource, since the build uses it as the typed input to the bundle's plist. Review target membership when adding other non-runtime files beneath either folder, so authoring files are not copied into the app. The canonical sprite manifest, three hero PNG pages and workshop resources have explicit preflight, resource-contract and built-bundle coverage as described in the [sprite pipeline](docs/sprite-asset-pipeline.md). Keep new runtime outputs within those checks rather than copying authoring sources or scratch renders into the target.
 
 Keep signing credentials, API keys, personal device identifiers, local account information, generated builds and caches out of the repository.
+
+### Sealed section comparison
+
+The bounded [cutaway pilot](docs/decisions/0029-sealed-section-cutaway-pilot.md) uses `./apple/scripts/house-pilot` with labelled `outside-corner`, `outside-near`, `outside-far`, `tall-near`, `tall-far` and `passage-near` views. Add `-closed` for the unreduced control; fixture `-base` and `-uniform` variants compare reduction levels and cap tones. Doorway views `door-clear`, `door-body`, `door-threshold` and `door-entered` compare panel/body alignment. Run `--help` for the complete inventory. Fixture views use live opaque materials, not an invented baked arm. Output records actual cut levels, room eligibility and ownership errors. Static captures remain distinct from ordinary gameplay routes and phone performance evidence.
+
+Run `./apple/scripts/playtest outdoor-cutaway --sprite-pilot --house-textures` for the ordinary six-checkpoint circuit around the house. Every frame checks sealed interior content and opaque enabled architecture; CSV traces include room eligibility and the actual house cut height.

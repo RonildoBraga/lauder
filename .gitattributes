@@ -38,3 +38,7 @@ docs/reviews/house-texture-pilot/workshop-live.png filter=lfs diff=lfs merge=lfs
 docs/reviews/house-texture-pilot/workshop-baked.png filter=lfs diff=lfs merge=lfs -text
 docs/reviews/house-texture-pilot/entrance-baked.png filter=lfs diff=lfs merge=lfs -text
 docs/reviews/house-texture-pilot/ramp-baked.png filter=lfs diff=lfs merge=lfs -text
+
+# Original Simulator colour-calibration review captures above 1 MiB.
+docs/reviews/sprite-colour-calibration/workshop-baked.png filter=lfs diff=lfs merge=lfs -text
+docs/reviews/sprite-colour-calibration/ramp-baked.png filter=lfs diff=lfs merge=lfs -text

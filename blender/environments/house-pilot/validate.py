@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import math
+import struct
 from pathlib import Path
 import sys
 
@@ -147,6 +148,8 @@ def validate(output=OUTPUT, geometry=None):
             and len(capture["sourceBefore"]) == 64
             and 0 <= capture["maximumProjectionErrorPixels"] < 0.02,
             "Capture/source projection proof invalid")
+    expected_exposure = struct.unpack(">f", struct.pack(">f", data["recipe"]["render"]["exposure"]))[0]
+    require(capture["exposure"] == expected_exposure, "Actual capture exposure mismatch")
     require(capture["shadows"] is False and capture["ambientOcclusion"] is False,
             "Unapproved cross-object occlusion")
     return {"boxes": len(snapshot["boxes"]), "faces": len(packed), "page": [w, h],

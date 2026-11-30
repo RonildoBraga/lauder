@@ -6,6 +6,23 @@ import simd
 
 @MainActor
 struct EnvironmentVisibilityTests {
+  @Test func stableBodyEnvelopeDetectsPartialOcclusionBetweenSparseRays() {
+    let view = CameraProjection(
+      eye: [0, 1, 10], target: [0, 1, 0], fieldOfView: 24, aspect: 1,
+      orthographicHeight: 10)
+    let body = SectionCutaway.Body(at: .zero)
+    let low = SIMD3<Float>(0.2, 0.6, 2)
+    let high = SIMD3<Float>(0.25, 0.8, 2.2)
+    #expect(
+      !raysObstruct(
+        minimum: low, maximum: high, points: [[0, 0.15, 0], [0, 0.95, 0], [0, 1.7, 0]],
+        projection: view))
+    #expect(SectionCutaway.obstructs(minimum: low, maximum: high, body: body, projection: view))
+    #expect(
+      !SectionCutaway.obstructs(
+        minimum: low - [0, 0, 5], maximum: high - [0, 0, 5], body: body, projection: view))
+  }
+
   @Test func transitionsFreezeOnPauseAndWaitBeforeRestoring() {
     var fade = EnvironmentPresentation.Appearance()
     fade.update(hidden: true, deltaTime: 0, immediate: true, delayRestore: true)
@@ -29,7 +46,7 @@ struct EnvironmentVisibilityTests {
   @Test func onlyStairsConnectedToTheVisibleFloorRemainVisible() {
     var state = EnvironmentVisibility()
     for level in DungeonLayout.Level.allCases {
-      state.update(position: [-14, -4], level: level)
+      state.update(level: level, insideBuilding: true)
       for stair in DungeonLayout.stairs {
         #expect(state.hidesStair(stair) == (level != stair.from && level != stair.to))
       }
@@ -103,13 +120,15 @@ struct EnvironmentVisibilityTests {
         }
       }
       world.restart()
-      #expect(upstairs.isEnabledInHierarchy && cellar.isEnabledInHierarchy)
+      #expect(
+        !upstairs.isEnabledInHierarchy && !cellar.isEnabledInHierarchy,
+        "Restart seals the outside house")
       #expect(!context.isEnabledInHierarchy)
       #expect(world.run.currentLevel == .ground && world.run.heroElevation == 0)
     }
   #endif
 
-  @Test func aThinContourBetweenPointRaysStillIntersectsTheFullSilhouette() throws {
+  @Test func cellarContourProtectionCoversTheGapsBetweenSparsePointRays() throws {
     for span: Float? in [WorldCamera.orthographicHeight(forPitch: 35), nil] {
       let body = SIMD3<Float>(-12.5, -3, -4)
       let rig = CameraRig(
@@ -125,7 +144,7 @@ struct EnvironmentVisibilityTests {
       let maximum = atGround + size / 2
       let sampled = [Float(0.15), 0.95, 1.7].map { body + SIMD3<Float>(0, $0, 0) }
       #expect(
-        !EnvironmentVisibility.obstructs(
+        !raysObstruct(
           minimum: minimum, maximum: maximum, points: sampled, projection: projection))
       #expect(
         EnvironmentPresentation.contextOverlapsBody(
@@ -139,35 +158,56 @@ struct EnvironmentVisibilityTests {
 
   @Test func floorsAreSelectedByBuildingContextNotGlobalHeight() {
     var state = EnvironmentVisibility()
-    state.update(position: DungeonLayout.heroSpawn, level: .ground)
+    state.update(level: .ground, insideBuilding: false)
     #expect(!state.hidesRoof)
     #expect(!state.hidesStorey(.ground) && !state.hidesStorey(.upper))
     #expect(state.hidesStorey(.cellar))
-    state.update(position: [-2, -1], level: .ground)
+    state.update(level: .ground, insideBuilding: true)
     #expect(state.hidesRoof && state.hidesStorey(.upper))
     #expect(!state.hidesStorey(.ground))
-    state.update(position: [-2, -1], level: .upper)
+    state.update(level: .upper, insideBuilding: true)
     #expect(state.hidesRoof && !state.hidesStorey(.upper))
-    state.update(position: [-14, -4], level: .cellar)
+    state.update(level: .cellar, insideBuilding: true)
     #expect(state.hidesRoof && state.hidesStorey(.upper) && state.hidesStorey(.ground))
     #expect(!state.hidesStorey(.cellar))
   }
 
-  @Test func aDoorwayDoesNotRestoreRoofWithTinyBoundaryOscillations() {
-    var state = EnvironmentVisibility()
-    state.update(position: [1.9, 0.75], level: .ground)
-    #expect(state.insideBuilding)
-    for x: Float in [2.01, 1.99, 2.1, 1.98, 2.25] {
-      state.update(position: [x, 0.75], level: .ground)
-      #expect(state.insideBuilding)
+  @Test func doorwayEligibilityComesFromGameplayAndDoesNotFlickerDuringStickNudges() throws {
+    var run = DungeonRun()
+    let environment = EnvironmentPresentation()
+    let camera = WorldCamera()
+    for target: SIMD2<Float> in [[3, 3], [3, 0.75], [2.34, 0.75]] {
+      for _ in 0..<900 {
+        let offset = target - run.hero.position
+        if simd_length(offset) < 0.02 { break }
+        run.step(
+          .init(movement: simd_normalize(offset) * min(1, simd_length(offset) * 8)),
+          deltaTime: 1 / 60)
+      }
+      try #require(simd_distance(run.hero.position, target) < 0.04)
     }
-    state.update(position: [2.4, 0.75], level: .ground)
-    #expect(!state.insideBuilding)
-    state.update(position: [2.1, 0.75], level: .ground)
-    #expect(!state.insideBuilding)
+    try #require(run.heroInsideBuilding)
+    var low = run.hero.position.x
+    var high = low
+    for frame in 0..<360 {
+      let direction: Float = frame % 24 < 12 ? 0.45 : -0.45
+      run.step(.init(movement: [direction, 0]), deltaTime: 1 / 60)
+      low = min(low, run.hero.position.x)
+      high = max(high, run.hero.position.x)
+      camera.reset(hero: run.hero.position, enemy: run.hero.position, isFocused: false)
+      environment.present(run, projection: camera.projection(aspect: 2), deltaTime: 1 / 60)
+      #expect(run.heroInsideBuilding && environment.interiorVisible)
+      #expect(!environment.roofVisible)
+    }
+    #expect(low < 2.38 && high > 2.38, "Real movement crosses the body's entry threshold")
+    // Fully clearing the doorway restores outside membership for both owners.
+    for _ in 0..<30 { run.step(.init(movement: [1, 0]), deltaTime: 1 / 60) }
+    camera.reset(hero: run.hero.position, enemy: run.hero.position, isFocused: false)
+    environment.present(run, projection: camera.projection(aspect: 2), deltaTime: 1 / 60)
+    #expect(!run.heroInsideBuilding && !environment.interiorVisible)
   }
 
-  @Test func parallelProjectionDetectsOffAxisBlockersAndRejectsGeometryBehindTheActor() throws {
+  @Test func sharedProjectionDetectsOffAxisBlockersAndRejectsGeometryBehindTheActor() throws {
     for height: Float? in [WorldCamera.orthographicHeight(forPitch: 35), nil] {
       let rig = CameraRig(
         offset: WorldCamera.offset, fieldOfView: WorldCamera.fieldOfView, over: .zero,
@@ -179,19 +219,33 @@ struct EnvironmentVisibilityTests {
       let unit = simd_normalize(ray.direction)
       let blocker = point - unit * 3
       #expect(
-        EnvironmentVisibility.obstructs(
+        SectionCutaway.obstructs(
           minimum: blocker - SIMD3(repeating: 0.1), maximum: blocker + SIMD3(repeating: 0.1),
-          points: [point], projection: view))
+          body: .init(minimum: point, maximum: point), projection: view))
       let behind = point + unit * 3
       #expect(
-        !EnvironmentVisibility.obstructs(
+        !SectionCutaway.obstructs(
           minimum: behind - SIMD3(repeating: 0.1), maximum: behind + SIMD3(repeating: 0.1),
-          points: [point], projection: view))
+          body: .init(minimum: point, maximum: point), projection: view))
       let wrong = point + [5, 3, 5]
       #expect(
-        !EnvironmentVisibility.obstructs(
+        !SectionCutaway.obstructs(
           minimum: wrong - SIMD3(repeating: 0.1), maximum: wrong + SIMD3(repeating: 0.1),
-          points: [point], projection: view))
+          body: .init(minimum: point, maximum: point), projection: view))
+    }
+  }
+
+  private func raysObstruct(
+    minimum: SIMD3<Float>, maximum: SIMD3<Float>, points: [SIMD3<Float>],
+    projection: CameraProjection
+  ) -> Bool {
+    points.contains { point in
+      guard let screen = projection.screen(ofWorld: point),
+        let ray = projection.ray(atScreen: screen),
+        let entry = projection.entry(along: ray, minimum: minimum, maximum: maximum)
+      else { return false }
+      let end = simd_dot(point - ray.origin, ray.direction) / simd_length_squared(ray.direction)
+      return entry < end - 0.05
     }
   }
 }

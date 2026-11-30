@@ -12,13 +12,25 @@ final class EnvironmentPresentation {
   private var floorGroups: [DungeonLayout.Level: Entity] = [:]
   private var wallGroups: [DungeonLayout.Level: Entity] = [:]
   private var stairGroups: [Int: Entity] = [:]
-  private var roofBounds: [(minimum: SIMD3<Float>, maximum: SIMD3<Float>)] = []
-  private var wallTops: [(entity: Entity, minimum: SIMD3<Float>, maximum: SIMD3<Float>)] = []
+  private var wallTops:
+    [(
+      entity: Entity, minimum: SIMD3<Float>, maximum: SIMD3<Float>, building: Bool, exterior: Bool,
+      cut: SectionCutaway.Section
+    )] = []
   private var appearances: [ObjectIdentifier: Appearance] = [:]
   private var visibility = EnvironmentVisibility()
+  private var section: SealedSectionPresentation?
+  private var sectionPieces: [SealedSectionPresentation.Piece] = []
+  private var sitePieces: [Entity] = []
+  private var openingFloors: [(shroud: Entity, floor: ModelEntity)] = []
+  private var wallStates: [ObjectIdentifier: SectionCutaway] = [:]
   private var presented = false
   private(set) var cutWallCount = 0
   var roofVisible: Bool { roof.isEnabled }
+  var interiorVisible: Bool { visibility.insideBuilding }
+  var cutawayLevels: [String: Float] {
+    section?.height.map { ["house": $0] } ?? [:]
+  }
   private var textureBoxes: [HouseTexturePilot.Tracked] = []
   private var textureTask: Task<Void, Error>?
   private(set) var houseTexturesEnabled = false
@@ -85,9 +97,16 @@ final class EnvironmentPresentation {
             let slab = slab(piece, elevation: storey.elevation, outside: outside)
             slab.name = "environment.ground.\(index).\(outside ? "outside" : "inside")"
             (outside ? root : floors).addChild(slab)
+            if !outside {
+              record(slab, role: .interior, storey: storey.elevation)
+            } else {
+              sitePieces.append(slab)
+            }
           }
         } else {
-          floors.addChild(slab(patch, elevation: storey.elevation, outside: false))
+          let model = slab(patch, elevation: storey.elevation, outside: false)
+          floors.addChild(model)
+          record(model, role: .interior, storey: storey.elevation)
         }
       }
       for (index, wall) in storey.walls.enumerated() {
@@ -99,13 +118,16 @@ final class EnvironmentPresentation {
           position: [centre.x, storey.elevation + baseHeight / 2, centre.y],
           color: UIColor(red: 0.34, green: 0.32, blue: 0.28, alpha: 1))
         base.name = "environment.wall-base.\(storey.id).\(index)"
-        let building = DungeonLayout.buildingBounds
-        let shellBounds = PartyMotion.Box(
-          minimum: building.minimum - SIMD2(repeating: 0.35),
-          maximum: building.maximum + SIMD2(repeating: 0.35))
-        let outside = storey.id == .ground && intersection(wall.bounds, shellBounds) == nil
+        let outside = wall.role == .perimeter
         let owner = outside ? root : walls
         owner.addChild(base)
+        let role: SealedSectionPresentation.Role =
+          storey.id == .cellar || wall.role == .partition ? .interior : .exterior
+        if !outside {
+          record(base, role: role, storey: storey.elevation)
+        } else {
+          sitePieces.append(base)
+        }
         let topHeight = wall.height - baseHeight
         guard topHeight > 0 else { continue }
         let top = box(
@@ -114,11 +136,23 @@ final class EnvironmentPresentation {
           color: UIColor(red: 0.58, green: 0.55, blue: 0.46, alpha: 1))
         top.name = "environment.wall-top.\(storey.id).\(index)"
         owner.addChild(top)
+        if !outside {
+          record(top, role: role, storey: storey.elevation)
+        } else {
+          sitePieces.append(top)
+        }
         wallTops.append(
           (
             top,
             [wall.bounds.minimum.x, storey.elevation + baseHeight, wall.bounds.minimum.y],
-            [wall.bounds.maximum.x, storey.elevation + wall.height, wall.bounds.maximum.y]
+            [wall.bounds.maximum.x, storey.elevation + wall.height, wall.bounds.maximum.y],
+            !outside, !outside && role == .exterior,
+            SectionCutaway.Section(
+              minimum: [wall.bounds.minimum.x, storey.elevation, wall.bounds.minimum.y],
+              maximum: [
+                wall.bounds.maximum.x, storey.elevation + wall.height, wall.bounds.maximum.y,
+              ],
+              levels: [storey.elevation + baseHeight])
           ))
       }
     }
@@ -136,7 +170,9 @@ final class EnvironmentPresentation {
         size: [size.x, 0.005, size.y], position: [point.x, 0.004, point.y], color: color)
       model.name = index == 0 ? "environment.workshop-mark" : "environment.service-mark"
       floorGroups[.ground]?.addChild(model)
+      record(model, role: .interior, storey: 0)
     }
+    prepareSection()
     #if DEBUG
       if UserDefaults.standard.bool(forKey: "LauderHouseExport") {
         let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -154,193 +190,236 @@ final class EnvironmentPresentation {
     presented = false
     visibility = EnvironmentVisibility()
     appearances.removeAll(keepingCapacity: true)
+    wallStates.removeAll(keepingCapacity: true)
+    section?.reset()
+    for opening in openingFloors { opening.floor.isEnabled = false }
+  }
+
+  private func record(_ entity: Entity, role: SealedSectionPresentation.Role, storey: Float) {
+    let bounds = entity.visualBounds(relativeTo: root)
+    sectionPieces.append(
+      .init(entity: entity, role: role, minimum: bounds.min, maximum: bounds.max, storey: storey))
+  }
+
+  private func prepareSection() {
+    let bounds = DungeonLayout.buildingBounds
+    let full = SectionCutaway.Section(
+      minimum: [bounds.minimum.x - 0.3, 0, bounds.minimum.y - 0.3],
+      maximum: [
+        bounds.maximum.x + 0.3, DungeonLayout.level(.upper).elevation + 3, bounds.maximum.y + 0.3,
+      ],
+      levels: [0.28, DungeonLayout.level(.upper).elevation],
+      occluders: sectionPieces.filter { $0.role == .exterior }.map {
+        .init(minimum: $0.minimum, maximum: $0.maximum)
+      })
+    let controller = SealedSectionPresentation(id: "house", definition: full, in: root)
+    for piece in sectionPieces {
+      controller.register(
+        entity: piece.entity, role: piece.role, minimum: piece.minimum, maximum: piece.maximum,
+        storey: piece.storey)
+    }
+    section = controller
+    // Opaque dark openings conceal rooms without adding a collider or closing a route.
+    for doorway in DungeonLayout.doorways where doorway.spaces.contains("outdoors") {
+      let size: SIMD3<Float> =
+        doorway.alongX ? [doorway.width, 2.8, 0.04] : [0.04, 2.8, doorway.width]
+      let model = ModelEntity(
+        mesh: .generateBox(size: size),
+        materials: [
+          SimpleMaterial(
+            color: UIColor(red: 0.055, green: 0.065, blue: 0.065, alpha: 1), roughness: 1,
+            isMetallic: false)
+        ])
+      model.name = "environment.section.house.opening.\(doorway.name)"
+      let parent = Entity()
+      parent.name = model.name + ".parent"
+      model.position = [doorway.centre.x, 1.4, doorway.centre.y]
+      parent.addChild(model)
+      root.addChild(parent)
+      controller.register(
+        entity: parent, role: .opening, minimum: model.position - size / 2,
+        maximum: model.position + size / 2, storey: 0)
+      sectionPieces.append(
+        .init(
+          entity: parent, role: .opening, minimum: model.position - size / 2,
+          maximum: model.position + size / 2, storey: 0))
+      // An exposed doorway threat needs footing, without enabling the room's floor/props.
+      // These generated opening helpers follow their shroud, not the canonical texture bake.
+      let centre = (bounds.minimum + bounds.maximum) / 2
+      let inward: SIMD2<Float> =
+        doorway.alongX
+        ? [0, centre.y > doorway.centre.y ? 1 : -1]
+        : [centre.x > doorway.centre.x ? 1 : -1, 0]
+      let depth = 2 * DuelArena.radius + PartyMotion.skin + 0.12
+      let floorSize: SIMD3<Float> =
+        doorway.alongX
+        ? [doorway.width, 0.006, depth] : [depth, 0.006, doorway.width]
+      let floor = ModelEntity(
+        mesh: .generateBox(size: floorSize),
+        materials: [
+          SimpleMaterial(
+            color: UIColor(white: 0.12, alpha: 1), roughness: 1,
+            isMetallic: false)
+        ])
+      floor.name = "environment.doorstep.\(doorway.name)"
+      floor.position = [
+        doorway.centre.x + inward.x * depth / 2, 0.003,
+        doorway.centre.y + inward.y * depth / 2,
+      ]
+      floor.isEnabled = false
+      root.addChild(floor)
+      openingFloors.append((parent, floor))
+    }
+  }
+
+  func registerCrossing(_ entity: Entity) {
+    // The gate is a presentation-owned group outside the environment, in the same root frame.
+    let bounds = entity.visualBounds(relativeTo: entity.parent)
+    section?.register(
+      entity: entity, role: .crossing, minimum: bounds.min, maximum: bounds.max, storey: 0)
+    sectionPieces.append(
+      .init(entity: entity, role: .crossing, minimum: bounds.min, maximum: bounds.max, storey: 0))
   }
 
   #if DEBUG
-    /// Static house context for labelled calibration roots; not a simulated floor transition.
+    var sectionValidationErrors: [String] {
+      var errors = section?.validationErrors ?? ["Missing house section"]
+      let expected = textureBoxes.map(\.entity).filter { model in
+        !sitePieces.contains { $0 === model }
+      }
+      errors += SealedSectionPresentation.ownershipErrors(
+        expected: expected, sections: section.map { [$0] } ?? [])
+      let registered = section?.registeredEntities ?? []
+      for piece in sectionPieces where registered.filter({ $0 === piece.entity }).count != 1 {
+        errors.append("Missing or duplicate section piece: \(piece.entity.name)")
+      }
+      return errors
+    }
+
+    /// Immutable, labelled fixture. Visibility does not advance a gameplay clock.
     func presentCalibration(
       fighter: DuelFighter, projection: CameraProjection,
-      points: [SIMD3<Float>]
+      forceFullExterior: Bool = false, threats: [SectionCutaway.Body] = []
     ) {
       reset()
-      visibility.update(position: fighter.position, level: fighter.location.level)
-      apply(roof, hidden: visibility.hidesRoof, deltaTime: 0, immediateHide: true)
-      for (level, group) in floorGroups {
-        apply(group, hidden: visibility.hidesStorey(level), deltaTime: 0, immediateHide: true)
-      }
-      for (level, group) in wallGroups {
-        apply(group, hidden: visibility.hidesStorey(level), deltaTime: 0, immediateHide: true)
-      }
-      for stair in DungeonLayout.stairs {
-        if let group = stairGroups[stair.id] {
-          apply(group, hidden: visibility.hidesStair(stair), deltaTime: 0, immediateHide: true)
-        }
-      }
-      apply(
-        cellarContext, hidden: fighter.location.level != .cellar,
-        deltaTime: 0, immediateHide: true)
-      for strip in contextStrips {
-        let blocked =
-          Self.contextOverlapsBody(
-            minimum: strip.minimum, maximum: strip.maximum,
-            body: [
-              fighter.position.x, fighter.location.elevation(at: fighter.position),
-              fighter.position.y,
-            ],
-            projection: projection)
-          || Self.visualBoundsObstructed(
-            minimum: strip.minimum,
-            maximum: strip.maximum, points: points, projection: projection)
-        apply(strip.entity, hidden: blocked, deltaTime: 0, immediateHide: true)
-      }
-      for wall in wallTops {
-        let blocked = Self.visualBoundsObstructed(
-          minimum: wall.minimum,
-          maximum: wall.maximum, points: points, projection: projection)
-        apply(wall.entity, hidden: blocked, deltaTime: 0, immediateHide: true)
-      }
-      presented = true
+      presentContext(
+        position: fighter.position, level: fighter.location.level,
+        insideBuilding: InteriorMembership(
+          position: fighter.position, level: fighter.location.level
+        ).inside,
+        elevation: fighter.location.elevation(at: fighter.position), bodies: threats,
+        projection: projection, deltaTime: 0, forceFullExterior: forceFullExterior)
     }
   #endif
 
-  func present(
-    _ run: DungeonRun, projection: CameraProjection, deltaTime: Float,
-    heroVisualPoints: [SIMD3<Float>]? = nil
+  func present(_ run: DungeonRun, projection: CameraProjection, deltaTime: Float) {
+    let bodies = run.visibleEnemies.map {
+      SectionCutaway.Body(at: [
+        $0.fighter.position.x, $0.fighter.location.elevation(at: $0.fighter.position),
+        $0.fighter.position.y,
+      ])
+    }
+    presentContext(
+      position: run.hero.position, level: run.visibilityLevel,
+      insideBuilding: run.heroInsideBuilding, elevation: run.heroElevation,
+      bodies: bodies, projection: projection, deltaTime: deltaTime, run: run)
+  }
+
+  private func presentContext(
+    position: SIMD2<Float>, level: DungeonLayout.Level, insideBuilding: Bool, elevation: Float,
+    bodies threats: [SectionCutaway.Body], projection: CameraProjection, deltaTime: Float,
+    forceFullExterior: Bool = false, run: DungeonRun? = nil
   ) {
-    visibility.update(position: run.hero.position, level: run.visibilityLevel)
-    let hero: SIMD3<Float> = [run.hero.position.x, run.heroElevation, run.hero.position.y]
-    var protected =
-      heroVisualPoints ?? [hero + [0, 0.15, 0], hero + [0, 0.95, 0], hero + [0, 1.7, 0]]
-    var bodies = [hero]
-    for opponent in run.visibleEnemies {
-      let enemy = opponent.fighter
-      let elevation = enemy.location.elevation(at: enemy.position)
-      bodies.append([enemy.position.x, elevation, enemy.position.y])
-      protected += [
-        [enemy.position.x, elevation + 0.15, enemy.position.y],
-        [enemy.position.x, elevation + 0.95, enemy.position.y],
-        [enemy.position.x, elevation + 1.7, enemy.position.y],
-      ]
+    visibility.update(level: level, insideBuilding: insideBuilding)
+    let inside = visibility.insideBuilding
+    let hero = SIMD3<Float>(position.x, elevation, position.y)
+    let bodies = [SectionCutaway.Body(at: hero)] + threats
+    // Door exposure uses the full collision circle; navigation uses the inset body box.
+    let portalMargin = DuelArena.radius + PartyMotion.skin - DuelArena.radius / sqrt(Float(2))
+    let openingBodies = threats.map {
+      SectionCutaway.Body(
+        minimum: $0.minimum - [portalMargin, 0, portalMargin],
+        maximum: $0.maximum + [portalMargin, 0, portalMargin])
     }
-    func obstructs(_ minimum: SIMD3<Float>, _ maximum: SIMD3<Float>) -> Bool {
-      EnvironmentVisibility.obstructs(
-        minimum: minimum, maximum: maximum,
-        points: protected, projection: projection)
-        || (heroVisualPoints.map {
-          Self.visualBoundsObstructed(
-            minimum: minimum, maximum: maximum,
-            points: $0, projection: projection)
-        } ?? false)
+    section?.present(
+      bodies: bodies, projection: projection, deltaTime: deltaTime,
+      interiorEligible: inside, forceFull: forceFullExterior, openingBodies: openingBodies)
+    for opening in openingFloors {
+      opening.floor.isEnabled = !inside && level == .ground && !opening.shroud.isEnabled
     }
-    apply(cellarContext, hidden: visibility.level != .cellar, deltaTime: deltaTime)
-    for strip in contextStrips {
-      let blocked =
-        bodies.contains { body in
-          Self.contextOverlapsBody(
-            minimum: strip.minimum, maximum: strip.maximum, body: body, projection: projection)
-        }
-        || (heroVisualPoints.map {
-          Self.visualBoundsObstructed(
-            minimum: strip.minimum, maximum: strip.maximum,
-            points: $0, projection: projection)
-        } ?? false)
-      // A thin overhead contour can pass between sparse point rays. Protect the whole projected
-      // body, and remove a newly overlapping strip immediately rather than fading across a face.
-      apply(
-        strip.entity, hidden: blocked, deltaTime: deltaTime, delayRestore: true,
-        immediateHide: true)
-    }
-    let roofObstructs = roofBounds.contains {
-      obstructs($0.minimum, $0.maximum)
-    }
+    let reduced = section?.height != nil
     apply(
-      roof, hidden: visibility.hidesRoof || roofObstructs, deltaTime: deltaTime, delayRestore: true)
-    let hidesUpperFromOutside = !visibility.insideBuilding && roofObstructs
-    let alertedIDs = Set(run.enemies.map(\.id))
-    let threatFloors = Set(
-      run.visibleEnemies.compactMap { opponent in
-        alertedIDs.contains(opponent.id) && opponent.fighter.location.stair == nil
-          ? opponent.fighter.location.level : nil
-      })
-    for (level, group) in floorGroups {
-      let supportsThreat =
-        run.hero.location.stair.map { id in
-          let stair = DungeonLayout.stairs[id]
-          return (level == stair.from || level == stair.to) && threatFloors.contains(level)
-        } ?? false
-      let aboveHero = DungeonLayout.level(level).elevation > run.heroElevation + 0.02
-      // Keep an alerted landing opponent grounded without putting an opaque slab over the hero.
-      let hidden = visibility.hidesStorey(level) || (hidesUpperFromOutside && level == .upper)
+      roof, hidden: inside || reduced, deltaTime: 0, immediateHide: true, immediateRestore: true)
+    apply(
+      cellarContext, hidden: level != .cellar, deltaTime: 0, immediateHide: true,
+      immediateRestore: true)
+    for strip in contextStrips {
+      let blocked = bodies.contains {
+        Self.contextOverlapsBody(
+          minimum: strip.minimum, maximum: strip.maximum,
+          body: $0.minimum + [DuelArena.radius / sqrt(2), 0, DuelArena.radius / sqrt(2)],
+          projection: projection)
+      }
       apply(
-        group, hidden: hidden && !supportsThreat, deltaTime: deltaTime,
-        visibleOpacity: supportsThreat && aboveHero ? 0.22 : 1)
+        strip.entity, hidden: blocked, deltaTime: deltaTime, delayRestore: true, immediateHide: true
+      )
     }
-    for (level, group) in wallGroups {
+    let threatFloors = Set(
+      run?.visibleEnemies.filter { opponent in
+        run?.enemies.contains(where: { $0.id == opponent.id }) == true
+          && opponent.fighter.location.stair == nil
+      }.map { $0.fighter.location.level } ?? [])
+    for (floor, group) in floorGroups {
+      let supportsThreat =
+        run?.hero.location.stair.map { id in
+          let stair = DungeonLayout.stairs[id]
+          return (floor == stair.from || floor == stair.to) && threatFloors.contains(floor)
+        } ?? false
+      let aboveHero = DungeonLayout.level(floor).elevation > elevation + 0.02
       apply(
-        group, hidden: visibility.hidesStorey(level) || (hidesUpperFromOutside && level == .upper),
-        deltaTime: deltaTime)
+        group, hidden: visibility.hidesStorey(floor) && !supportsThreat,
+        deltaTime: deltaTime, visibleOpacity: supportsThreat && aboveHero ? 0.22 : 1,
+        immediateRestore: !inside)
+    }
+    for (floor, group) in wallGroups {
+      apply(
+        group, hidden: visibility.hidesStorey(floor), deltaTime: deltaTime,
+        immediateRestore: !inside)
     }
     for stair in DungeonLayout.stairs {
       if let group = stairGroups[stair.id] {
-        apply(group, hidden: visibility.hidesStair(stair), deltaTime: deltaTime)
+        apply(
+          group, hidden: !inside || visibility.hidesStair(stair), deltaTime: 0, immediateHide: true,
+          immediateRestore: true)
       }
     }
     cutWallCount = 0
-    for wall in wallTops {
-      let nearby = bodies.contains { body in
-        let position = SIMD2(body.x, body.z)
-        let nearest = simd_clamp(
-          position, SIMD2(wall.minimum.x, wall.minimum.z),
-          SIMD2(wall.maximum.x, wall.maximum.z))
-        return simd_distance(nearest, position) < 14
+    if inside {
+      for wall in wallTops where wall.building {
+        var state = wallStates[ObjectIdentifier(wall.entity)] ?? SectionCutaway()
+        state.update(
+          section: wall.cut, bodies: bodies, projection: projection, deltaTime: deltaTime)
+        wallStates[ObjectIdentifier(wall.entity)] = state
+        let cut = state.height != nil
+        apply(wall.entity, hidden: cut, deltaTime: deltaTime, immediateHide: true)
+        if cut { cutWallCount += 1 }
       }
-      let obstructed =
-        nearby
-        && obstructs(wall.minimum, wall.maximum)
-      apply(wall.entity, hidden: obstructed, deltaTime: deltaTime, delayRestore: true)
-      if !wall.entity.isEnabled { cutWallCount += 1 }
+    } else {
+      cutWallCount = wallTops.filter { $0.exterior && !$0.entity.isEnabledInHierarchy }.count
     }
     presented = true
   }
 
-  /// A conservative projected rectangle protects the whole card, including between corner rays.
-  /// Depth intervals reject boxes wholly behind it. Extra visual cutaways cannot change collision.
-  static func visualBoundsObstructed(
-    minimum: SIMD3<Float>, maximum: SIMD3<Float>,
-    points: [SIMD3<Float>], projection: CameraProjection
-  ) -> Bool {
-    guard !points.isEmpty else { return false }
-    var corners: [SIMD3<Float>] = []
-    for x in [minimum.x, maximum.x] {
-      for y in [minimum.y, maximum.y] {
-        for z in [minimum.z, maximum.z] { corners.append([x, y, z]) }
-      }
-    }
-    let visual = points.compactMap { projection.screen(ofWorld: $0) }
-    let obstacle = corners.compactMap { projection.screen(ofWorld: $0) }
-    guard visual.count == points.count, obstacle.count == 8 else { return true }
-    let low = visual.reduce(visual[0], simd_min)
-    let high = visual.reduce(visual[0], simd_max)
-    let boxLow = obstacle.reduce(obstacle[0], simd_min)
-    let boxHigh = obstacle.reduce(obstacle[0], simd_max)
-    guard low.x <= boxHigh.x, high.x >= boxLow.x, low.y <= boxHigh.y, high.y >= boxLow.y else {
-      return false
-    }
-    let forward = simd_normalize(projection.target - projection.eye)
-    let closestBox = corners.map { simd_dot($0 - projection.eye, forward) }.min()!
-    let farthestVisual = points.map { simd_dot($0 - projection.eye, forward) }.max()!
-    return closestBox < farthestVisual - 0.05
-  }
-
   private func apply(
     _ entity: Entity, hidden: Bool, deltaTime: Float, delayRestore: Bool = false,
-    immediateHide: Bool = false, visibleOpacity: Float = 1
+    immediateHide: Bool = false, visibleOpacity: Float = 1, immediateRestore: Bool = false
   ) {
     let key = ObjectIdentifier(entity)
     var state = appearances[key] ?? Appearance()
     state.update(
-      hidden: hidden, deltaTime: deltaTime, immediate: !presented || (hidden && immediateHide),
-      delayRestore: delayRestore, visibleOpacity: visibleOpacity)
+      hidden: hidden, deltaTime: deltaTime,
+      immediate: !presented || (hidden && immediateHide) || (!hidden && immediateRestore),
+      delayRestore: delayRestore && !immediateRestore, visibleOpacity: visibleOpacity)
     appearances[key] = state
     entity.isEnabled = state.opacity > 0
     if state.opacity > 0 && state.opacity < 1 {
@@ -401,11 +480,8 @@ final class EnvironmentPresentation {
         size: [size.x, 0.2, size.y], position: [centre.x, elevation, centre.y],
         color: UIColor(red: 0.2, green: 0.28, blue: 0.29, alpha: 1))
       roof.addChild(top)
-      roofBounds.append(
-        (
-          [piece.minimum.x, elevation - 0.1, piece.minimum.y],
-          [piece.maximum.x, elevation + 0.1, piece.maximum.y]
-        ))
+      record(top, role: .exterior, storey: elevation < 4 ? 0 : 3)
+
     }
   }
 
@@ -467,6 +543,7 @@ final class EnvironmentPresentation {
         tread.name = "environment.tread.\(stair.id).\(index)"
         group.addChild(tread)
       }
+      record(group, role: .interior, storey: min(from, to))
     }
   }
 

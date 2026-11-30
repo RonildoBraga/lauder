@@ -17,6 +17,13 @@ spec = importlib.util.spec_from_loader(loader.name, loader)
 play = importlib.util.module_from_spec(spec)
 loader.exec_module(play)
 VIEWS = ("workshop", "entrance", "stairs", "ramp", "upper", "cellar")
+DOOR_VIEWS = ("door-clear", "door-body", "door-threshold", "door-entered", "door-jamb",
+              "door-contact-east", "door-contact-west")
+EXTERIOR_VIEWS = ("outside-east", "outside-west", "outside-north", "outside-south", "outside-corner", "outside-near", "outside-far")
+CUTAWAY_VIEWS = ("tall-clear", "tall-behind", "tall-near", "tall-far", "passage-near", "passage-clear", "passage-far")
+COMPARISON_VIEWS = (VIEWS + DOOR_VIEWS + EXTERIOR_VIEWS + tuple(v + "-closed" for v in EXTERIOR_VIEWS)
+                    + CUTAWAY_VIEWS + tuple(v + suffix for v in CUTAWAY_VIEWS
+                                            for suffix in ("-closed", "-base", "-uniform")))
 
 
 def main():
@@ -24,6 +31,8 @@ def main():
     parser.add_argument("--export-layout", action="store_true")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--app", type=Path, help="existing Debug app; otherwise build")
+    parser.add_argument("--views", nargs="+", choices=COMPARISON_VIEWS, default=VIEWS,
+                        help="static live/baked views to capture; defaults to the six house views")
     args = parser.parse_args()
     folder = (args.output or ROOT / ".local/house-pilot" / datetime.datetime.now().strftime("%Y%m%d-%H%M%S")).resolve()
     if not folder.is_relative_to((ROOT / ".local").resolve()) or folder.exists():
@@ -49,8 +58,9 @@ def main():
             time.sleep(.2)
         raise SystemExit("Layout export timed out")
     captures = []
-    for view in VIEWS:
-        for baked in (False, True):
+    for view in args.views:
+        # Tall/passage fixtures are live-lit greyboxes, not extra house texture conversions.
+        for baked in ((False,) if view.startswith(("tall-", "passage-")) else (False, True)):
             token = str(uuid.uuid4())
             command = ["xcrun", "simctl", "launch", "--terminate-running-process", device, tools.BUNDLE,
                        "-LauderSpritePilot", "YES", "-LauderHouseView", view,
@@ -72,7 +82,7 @@ def main():
             captures.append({**record, "image": name + ".png"})
             print("Captured " + name, flush=True)
     (folder / "result.json").write_text(json.dumps({"captures": captures}, indent=2) + "\n")
-    print("Completed 12 matched static captures; these do not replace ordinary gameplay routes.")
+    print(f"Completed {len(captures)} matched static captures; these do not replace ordinary gameplay routes.")
 
 
 if __name__ == "__main__":

@@ -29,6 +29,7 @@ struct DungeonRun: Sendable {
   var outcome: DuelOutcome { simulation.outcome }
   var isFocused: Bool { simulation.isFocused }
   var isOnStairs: Bool { hero.location.stair != nil }
+  var heroInsideBuilding: Bool { simulation.heroInsideBuilding }
   var heroElevation: Float { hero.location.elevation(at: hero.position) }
   var enemyElevation: Float { enemy.map { $0.location.elevation(at: $0.position) } ?? 0 }
   var visibilityLevel: DungeonLayout.Level {
@@ -50,6 +51,7 @@ struct DungeonRun: Sendable {
   /// Presentation follows each actor's actual floor/ramp; another storey never reveals a guard.
   var visibleEnemies: [DuelOpponent] {
     var result = enemies.filter { opponent in
+      guard simulation.canEngage(opponent.fighter) else { return false }
       let location = opponent.fighter.location
       if let id = location.stair {
         let stair = DungeonLayout.stairs[id]
@@ -63,14 +65,13 @@ struct DungeonRun: Sendable {
         && simd_distance(hero.position, encounter.home) <= 7
         && simulation.hasClearPath(to: encounter.home)
       {
-        result.append(
-          DuelOpponent(
-            id: encounter.id,
-            fighter: DuelFighter(
-              position: encounter.home, location: DuelLocation(level: encounter.level),
-              yaw: Movement.yaw(towards: hero.position - encounter.home),
-              health: DuelSimulation.enemyMaxHealth)
-          ))
+        let fighter = DuelFighter(
+          position: encounter.home, location: DuelLocation(level: encounter.level),
+          yaw: Movement.yaw(towards: hero.position - encounter.home),
+          health: DuelSimulation.enemyMaxHealth)
+        if simulation.canEngage(fighter) {
+          result.append(DuelOpponent(id: encounter.id, fighter: fighter))
+        }
       }
     }
     return result.sorted { $0.id < $1.id }

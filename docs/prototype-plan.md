@@ -22,7 +22,7 @@ The fixed camera uses orthographic projection, 35° downward pitch and 45° yaw.
 | Collision, stairs, floors, Focus and damage | Plain Swift rules and spatial state | No sprite or material authority |
 | Warnings, HUD and sound | Existing 3D cues, SwiftUI and three generated samples | Resolved state/events |
 
-The hero's logical RGBA page budget is 31.85 MiB under the fixed 32 MiB cap. The workshop adds 3,769,920 logical RGBA bytes across 26 pieces / 156 face charts. These are decoded pixel budgets, not measured GPU residency. [ADR 0026](decisions/0026-capture-matched-sprite-depth.md), [ADR 0027](decisions/0027-workshop-texture-pilot.md) and the [pipeline](sprite-asset-pipeline.md) define ownership and remaining visual limits.
+The colour-preview hero pages use 33,482,368 logical RGBA bytes (31.93 MiB), leaving 72,064 bytes under the fixed 32 MiB cap; the previous build 57 uses 31.85 MiB. The workshop adds 3,769,920 logical RGBA bytes across 26 pieces / 156 face charts. These are decoded pixel budgets, not measured GPU residency. [ADR 0026](decisions/0026-capture-matched-sprite-depth.md), [ADR 0027](decisions/0027-workshop-texture-pilot.md) and the [pipeline](sprite-asset-pipeline.md) define ownership and remaining visual limits.
 
 ## Delivery status
 
@@ -31,6 +31,10 @@ The hero's logical RGBA page budget is 31.85 MiB under the fixed 32 MiB cap. The
 The build is installed and launched on the baseline iPhone, and the maintainer reports “it worked”. Apple processing is COMPLETE/VALID with unchanged existing internal-tester access verified. The direct install updated the existing app without uninstalling or changing saved Documents/preferences. This is positive gameplay feedback, not measured phone frame pacing or complete physical-control acceptance. The integration preserves the original source branches, signed archives and the [build 56 delivery report](reviews/sprite-depth-testflight-56.md); it does not replace either delivered binary.
 
 Build 56 is the previous sprite/depth comparison; build 54 is the older fully 3D control. Older delivery statements remain in the dated [history](history/prototype-plan-through-build-57.md), not interleaved with current instructions.
+
+## Colour preview preparation
+
+The maintainer assigns the +0.63-stop shared hero/workshop correction and a reviewed phone build in [#304](https://github.com/RonildoBraga/lauder/issues/304#issuecomment-7264739840). Lauder-specific discovery identifies unused candidate **0.1.0 (58)**; the reservation is refreshed before archive/upload. The [colour report](reviews/sprite-colour-calibration.md) owns the source-bound bake/Simulator evidence. Source review, exact-head CI, archive-bound checking/signing, one upload, Apple processing, existing-tester access and exact notes remain delivery gates. No new binary or colour acceptance is claimed by preparation. The original build 57 source/archive remains intact.
 
 ## Input and interaction contract
 
@@ -59,6 +63,10 @@ All ten ordinary routes pass for the parent workshop candidate. Three fresh buil
 
 ## Next gate
 
+**Cutaway integration — [#318](https://github.com/RonildoBraga/lauder/issues/318), [PR #320](https://github.com/RonildoBraga/lauder/pull/320).** The maintainer accepts cable preview 0.1.0 (58.4), source `cacee35`, and authorises integration after Claude's latest findings and checks. Stable body-box detection, storey/base reductions and opaque per-section caps preserve outdoor visibility without revealing rooms. One simulation-owned doorway state supplies both combat and presentation. The final jamb-contact correction retains real scenery/floor checks and resolves the narrow concealed-body blockade. Exact source, review responses, checks, phone evidence and merge receipts are recorded on the PR. Tall/passage fixtures are Debug comparisons, not additional phone maps. Further buildings, section layouts or terrain systems remain separate work.
+
+**In review — exterior cutaways ([#316](https://github.com/RonildoBraga/lauder/issues/316), [PR #317](https://github.com/RonildoBraga/lauder/pull/317)).** Cable preview 58.1 exposed a missed regression while pushing the stick against the east wall: animated anatomical bounds still triggered repeated fades. The follow-up uses stable hero torso/head anchors outdoors and retains full silhouette/threat protection indoors. Genuine hero-obscuring architecture, doorway hysteresis, stairs and collision retain their roles; perimeter walls never cut. The `outdoor-wall-contact` route exercises held inward input, actual camera-forward input, releases, walking and running while checking full opacity every frame. Native coverage includes real collision contact, pose variation and indoor-pursuer isolation. The obsolete anatomical-point cache is removed. Final source, checks, review and any separately authorised phone delivery are recorded on the PR; TestFlight build 58 is unchanged.
+
 The [cleanup #310](https://github.com/RonildoBraga/lauder/issues/310) removes misleading active-project references and moves test-only projection helpers out of runtime. Claude's actual [review](https://github.com/RonildoBraga/lauder/pull/311#issuecomment-7264698643) finds no blocker. Integration under [#306](https://github.com/RonildoBraga/lauder/issues/306#issuecomment-7264739514) preserves working gameplay, authored sources, licences, checkpoint tags and release evidence; integration status and the resulting main commit are recorded on those issues.
 
 The existing visual/performance work remains bounded:
@@ -66,8 +74,8 @@ The existing visual/performance work remains bounded:
 - [#306](https://github.com/RonildoBraga/lauder/issues/306): workshop comparison and review, without converting the whole environment.
 - [#304](https://github.com/RonildoBraga/lauder/issues/304): sprite/world colour calibration; no blanket colour-match claim.
 - [#280](https://github.com/RonildoBraga/lauder/issues/280): completed P2 presenter scope; remaining quality gates are consolidated in #281.
-- [#281](https://github.com/RonildoBraga/lauder/issues/281): actual texture residency, sustained device performance and physical adoption gates.
+- [#281](https://github.com/RonildoBraga/lauder/issues/281): closed after Claude's build 57 phone recording and maintainer adoption, with reported thermal/startup-residency limits. Known unbaked poses, terrain-aware feet and future clip-budget decisions remain documented limitations, not implemented features. The new colour source is not measured by that older trace.
 
-The maintainer has separately assigned [#304's +0.63-stop hero/workshop correction](https://github.com/RonildoBraga/lauder/issues/304#issuecomment-7264739840) and a reviewed phone preview. Claude owns the separately authorized single-hero icon; coordinate through #310 without overlapping edits. Colour acceptance and physical measurements remain separate from delivery. Other rooms and the atlas budget stay unchanged.
+The maintainer has separately assigned [#304's +0.63-stop hero/workshop correction](https://github.com/RonildoBraga/lauder/issues/304#issuecomment-7264739840) and a reviewed phone preview. Claude's separately authorized and reviewed single-hero icon (#314) is included in this preview without changing gameplay or the atlases. The later authorized atlas-folder move is a separate post-build-58 task; it is not mixed into the colour correction. Colour acceptance and physical measurements remain separate from delivery. Other rooms and the atlas budget stay unchanged.
 
 After that bounded work and review, choose one small gameplay question from player feedback before adding systems: does the optional shortcut give exploration enough purpose, and is the risk/reward of the cellar return clear? Further environments, art, streaming and combat expansion require an agreed task, not this plan's existence.

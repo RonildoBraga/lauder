@@ -169,8 +169,9 @@ struct DungeonStageTests {
           where top.name.hasPrefix("environment.wall-top.") && top.isEnabled {
             let bounds = top.visualBounds(relativeTo: environment)
             #expect(
-              !EnvironmentVisibility.obstructs(
-                minimum: bounds.min, maximum: bounds.max, points: [point], projection: view),
+              !SectionCutaway.obstructs(
+                minimum: bounds.min, maximum: bounds.max,
+                body: .init(minimum: point, maximum: point), projection: view),
               "\(top.name) must not hide the hero or visible nearby threat")
           }
         }
@@ -178,6 +179,25 @@ struct DungeonStageTests {
     }
     #expect(run.hero == hero && run.visibleEnemy == enemy)
     #expect(DungeonLayout.obstacles(shortcutOpen: false).contains { $0.minimum.x == 2 })
+  }
+
+  @Test func anIndoorPursuerCannotOpenTheExteriorForAnOutsideHero() throws {
+    var run = DungeonRun()
+    for waypoint: SIMD2<Float> in [[3.25, 5.25], [3.25, 0.75], [0, 1.2], [3.2, 1.2]] {
+      try #require(walk(&run, to: waypoint))
+    }
+    try #require(run.activeEncounter != nil)
+    try #require(!DungeonLayout.buildingBounds.contains(run.hero.position))
+    try #require(
+      run.enemies.contains { DungeonLayout.buildingBounds.contains($0.fighter.position) })
+    #expect(run.visibleEnemies.allSatisfy { run.simulation.canEngage($0.fighter) })
+    let stage = DuelStage()
+    stage.present(run, deltaTime: 0)
+    #expect(stage.environmentRoofVisible)
+    let upper = try #require(stage.root.findEntity(named: "environment.floor.upper"))
+    #expect(upper.isEnabledInHierarchy && upper.components[OpacityComponent.self] == nil)
+    let wall = try #require(stage.root.findEntity(named: "environment.wall-top.ground.5"))
+    #expect(wall.isEnabledInHierarchy && wall.components[OpacityComponent.self] == nil)
   }
 
   @Test

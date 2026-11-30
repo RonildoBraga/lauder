@@ -241,6 +241,11 @@ class PilotMutations(unittest.TestCase):
         self.data["assembly"]["palette"]["accent"][0] += 0.1
         self.refuses()
 
+    def test_actual_exposure_must_match_exact_blender_float32(self):
+        bits = struct.unpack(">I", struct.pack(">f", self.data["capture"]["actualSettings"]["exposure"]))[0]
+        self.data["capture"]["actualSettings"]["exposure"] = struct.unpack(">f", struct.pack(">I", bits + 1))[0]
+        self.refuses("Actual render setting mismatch: exposure")
+
     def test_changed_source_during_capture_is_rejected(self):
         self.data["capture"]["sourceAfter"] = "0" * 64
         self.refuses()

@@ -36,6 +36,9 @@ final class DuelStage {
   var houseTexturesEnabled: Bool { environment.houseTexturesEnabled }
   func enableHouseTextures() async throws { try await environment.enableHouseTextures() }
   #if DEBUG
+    var cutawayLevels: [String: Float] { environment.cutawayLevels }
+    var interiorVisible: Bool { environment.interiorVisible }
+    var sectionValidationErrors: [String] { environment.sectionValidationErrors }
     private var spriteCaptureVisibility: [(Entity, Bool)]?
     private var spriteReferenceMaterials: [(ModelEntity, [any Material])] = []
     var spritePresentation: SpritePresentation? { spritePilot?.presentation }
@@ -157,15 +160,35 @@ final class DuelStage {
       focusRing.isEnabled = false
     }
 
-    func presentSpriteFixtureContext(_ fighter: DuelFighter, projection: CameraProjection) {
+    func presentSpriteFixtureContext(
+      _ fighter: DuelFighter, projection: CameraProjection, forceFullExterior: Bool = false,
+      opponents: [DuelOpponent] = [], shortcutOpen: Bool = false
+    ) {
+      // Static doorway comparisons reuse the real guard and the same body bounds as gameplay.
+      // Do not re-pose the hero: its selected sprite frame belongs to presentSpriteFixture.
+      for visual in enemies.values {
+        visual.figure.body.isEnabled = false
+        hideWarning(visual)
+        visual.key = nil
+      }
+      let threats = opponents.map { opponent in
+        let guardFighter = opponent.fighter
+        let visual = enemyVisual(for: opponent.id)
+        visual.figure.mannequin.resetMotion()
+        visual.figure.body.isEnabled = true
+        let elevation = guardFighter.location.elevation(at: guardFighter.position)
+        pose(visual.figure, fighter: guardFighter, deltaTime: 0, elevation: elevation)
+        return SectionCutaway.Body(
+          at: [guardFighter.position.x, elevation, guardFighter.position.y])
+      }
       // Match normal gameplay's storey policy; the old calibration restored ground bars
       // over the cellar even though the live game hides them.
       for frame in doorwayFrames { frame.isEnabled = fighter.location.level != .cellar }
       environment.presentCalibration(
         fighter: fighter, projection: projection,
-        // Both depth arms must use the same selected-pose cutaway bounds, including
-        // the reference pass where only the real source assembly is visible.
-        points: spritePilot?.visualPoints(relativeTo: root, includingHidden: true) ?? [])
+        // Both depth arms use the same pose-independent body and section visibility.
+        forceFullExterior: forceFullExterior, threats: threats)
+      shortcutDoor.isEnabled = !shortcutOpen && fighter.location.level != .cellar
     }
 
     func showSpriteFixtureReference(_ visible: Bool) {
@@ -363,9 +386,7 @@ final class DuelStage {
     _ = enemyVisual(for: primaryEnemyID)
     presentFighters(hero: run.hero, opponents: visible, deltaTime: deltaTime)
     presentSprite(run.hero)
-    environment.present(
-      run, projection: view, deltaTime: deltaTime,
-      heroVisualPoints: spritePilot?.visualPoints(relativeTo: root))
+    environment.present(run, projection: view, deltaTime: deltaTime)
     focusRing.isEnabled = false
     if run.isFocused, let target = visible.first(where: { $0.id == run.activeEncounter }) {
       let fighter = target.fighter
@@ -544,6 +565,7 @@ final class DuelStage {
           color: UIColor(red: 0.38, green: 0.31, blue: 0.21, alpha: 1)))
     }
     root.addChild(shortcutDoor)
+    environment.registerCrossing(shortcutDoor)
     // Both finds use the same rule-owned proximity area, but separate silhouettes and
     // states keep a full-health mission pickup from looking like a consumed medical reserve.
     let cache = DungeonLayout.healingPosition + SIMD2<Float>(0.34, 0)
