@@ -127,6 +127,7 @@ class ContractTests(unittest.TestCase):
         # Xcode copies every file in the synchronised folder, so notes or tools there would ship.
         (self.root / contracts.SPRITE_ATLAS / "notes.md").touch()
         self.refuses("Preflight assets")
+        self.refuses(f"'{contracts.SPRITE_ATLAS}/notes.md'")
 
     def test_stale_atlas_copy_at_the_old_resource_location_is_rejected(self):
         for name in ("mannequin-atlas-0.png", "mannequin-atlas.json"):
@@ -135,6 +136,7 @@ class ContractTests(unittest.TestCase):
                 old.parent.mkdir(parents=True, exist_ok=True)
                 old.touch()
                 self.refuses("Preflight assets")
+                self.refuses(f"'apple/sources/content/sprites/{name}'")
                 old.unlink()
 
     def test_app_must_synchronise_only_the_shared_atlas_folder(self):
