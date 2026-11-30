@@ -1,13 +1,13 @@
 import simd
 
-/// Room eligibility is spatial; only the cutaway restoration carries a visual time hold.
+/// Floor presentation consumes the simulation's room eligibility; it owns no doorway history.
 struct EnvironmentVisibility {
   private(set) var insideBuilding = false
   private(set) var level = DungeonLayout.Level.ground
 
-  mutating func update(position: SIMD2<Float>, level: DungeonLayout.Level) {
+  mutating func update(level: DungeonLayout.Level, insideBuilding: Bool) {
     self.level = level
-    insideBuilding = DungeonLayout.interiorContains(position, level: level)
+    self.insideBuilding = insideBuilding
   }
 
   var hidesRoof: Bool { insideBuilding }

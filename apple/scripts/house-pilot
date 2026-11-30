@@ -17,9 +17,10 @@ spec = importlib.util.spec_from_loader(loader.name, loader)
 play = importlib.util.module_from_spec(spec)
 loader.exec_module(play)
 VIEWS = ("workshop", "entrance", "stairs", "ramp", "upper", "cellar")
+DOOR_VIEWS = ("door-clear", "door-body", "door-threshold", "door-entered")
 EXTERIOR_VIEWS = ("outside-east", "outside-west", "outside-north", "outside-south", "outside-corner", "outside-near", "outside-far")
 CUTAWAY_VIEWS = ("tall-clear", "tall-behind", "tall-near", "tall-far", "passage-near", "passage-clear", "passage-far")
-COMPARISON_VIEWS = (VIEWS + EXTERIOR_VIEWS + tuple(v + "-closed" for v in EXTERIOR_VIEWS)
+COMPARISON_VIEWS = (VIEWS + DOOR_VIEWS + EXTERIOR_VIEWS + tuple(v + "-closed" for v in EXTERIOR_VIEWS)
                     + CUTAWAY_VIEWS + tuple(v + suffix for v in CUTAWAY_VIEWS
                                             for suffix in ("-closed", "-base", "-uniform")))
 

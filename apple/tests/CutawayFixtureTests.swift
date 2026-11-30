@@ -46,6 +46,39 @@
       }
     }
 
+    @Test func fullRoofsSealTheWallsWithoutCoplanarTopFaces() throws {
+      for kind: CutawayFixture.Kind in [.tall, .passage] {
+        let fixture = CutawayFixture(kind: kind, control: .closed)
+        fixture.present(hero: .zero, projection: projection(at: .zero), deltaTime: 0)
+        #expect(fixture.validationErrors.isEmpty)
+        #expect(fixture.capCount == 0)
+        let sections = fixture.root.children.filter {
+          $0.children.contains(where: { $0.name.hasSuffix(".roof") })
+        }
+        #expect(sections.count == (kind == .tall ? 1 : 2))
+        for section in sections {
+          let roof = try #require(section.children.first(where: { $0.name.hasSuffix(".roof") }))
+          let id = String(section.name.dropFirst("cutaway.fixture.".count))
+          let fullHeight = try #require(fixture.levels[id])
+          let roofBounds = roof.visualBounds(relativeTo: fixture.root)
+          let topWalls = section.children.filter { $0.name.contains(".wall.3.") }
+          #expect(topWalls.count == 4)
+          for wall in topWalls {
+            let wallBounds = wall.visualBounds(relativeTo: fixture.root)
+            // Read the actual mesh bounds: the roof must overlap every wall, but its
+            // visible top must sit below their top planes by more than rounding noise.
+            #expect(roofBounds.max.y + 0.001 < wallBounds.max.y)
+            #expect(roofBounds.min.y > wallBounds.min.y)
+            #expect(roofBounds.min.x <= wallBounds.min.x + 0.0001)
+            #expect(roofBounds.max.x >= wallBounds.max.x - 0.0001)
+            #expect(roofBounds.min.z <= wallBounds.min.z + 0.0001)
+            #expect(roofBounds.max.z >= wallBounds.max.z - 0.0001)
+            #expect(abs(wallBounds.max.y - fullHeight) < 0.0001)
+          }
+        }
+      }
+    }
+
     @Test func closedAndBaseReferencesAreExplicitAndUseTheSameRegisteredGeometry() {
       let point = SIMD2<Float>(-9, -9)
       let closed = CutawayFixture(kind: .tall, control: .closed)

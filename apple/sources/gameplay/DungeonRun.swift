@@ -29,6 +29,7 @@ struct DungeonRun: Sendable {
   var outcome: DuelOutcome { simulation.outcome }
   var isFocused: Bool { simulation.isFocused }
   var isOnStairs: Bool { hero.location.stair != nil }
+  var heroInsideBuilding: Bool { simulation.heroInsideBuilding }
   var heroElevation: Float { hero.location.elevation(at: hero.position) }
   var enemyElevation: Float { enemy.map { $0.location.elevation(at: $0.position) } ?? 0 }
   var visibilityLevel: DungeonLayout.Level {

@@ -203,6 +203,7 @@ struct DuelSimulation: Sendable {
   private var enemies: [Opponent] = []
   private let initialEnemy: DuelFighter
   private var space: DuelSpace
+  private var heroInterior = InteriorMembership()
   private(set) var outcome: DuelOutcome = .fighting
   private(set) var isFocused = false
   private var focusedID: Int?
@@ -240,6 +241,7 @@ struct DuelSimulation: Sendable {
   }
   var enemyEnabled: Bool { enemies.contains { $0.enabled && $0.fighter.health > 0 } }
   var canFocusEnemy: Bool { nearestFocusIndex != nil }
+  var heroInsideBuilding: Bool { isHouse && heroInterior.inside }
 
   private var isHouse: Bool {
     if case .house = space { return true }
@@ -284,7 +286,7 @@ struct DuelSimulation: Sendable {
   /// pursues normally, becoming exposed through a real doorway before its next wind-up.
   func canEngage(_ fighter: DuelFighter) -> Bool {
     guard isHouse,
-      !DungeonLayout.interiorContains(hero.position, level: hero.location.level),
+      !heroInsideBuilding,
       DungeonLayout.interiorContains(fighter.position, level: fighter.location.level)
     else { return true }
     return DungeonLayout.isExposedAtExteriorDoor(fighter.position, level: fighter.location.level)
@@ -345,8 +347,15 @@ struct DuelSimulation: Sendable {
     enemies.sort { $0.id < $1.id }
   }
 
-  mutating func useHouse(shortcutOpen: Bool) { space = .house(shortcutOpen: shortcutOpen) }
-  mutating func setObstacles(_ obstacles: [PartyMotion.Box]) { space = .flat(obstacles) }
+  mutating func useHouse(shortcutOpen: Bool) {
+    space = .house(shortcutOpen: shortcutOpen)
+    updateHeroInterior()
+  }
+
+  mutating func setObstacles(_ obstacles: [PartyMotion.Box]) {
+    space = .flat(obstacles)
+    heroInterior = InteriorMembership()
+  }
 
   /// Only the flat control fixture resets a leashed opponent. House threats persist for life.
   mutating func endEncounter() {
@@ -435,6 +444,7 @@ struct DuelSimulation: Sendable {
     }
 
     moveHero(command, dt: dt)
+    updateHeroInterior()
     // Selecting a facing mode consumes simultaneous future combat, without cancelling an
     // existing committed swing or its owed recovery.
     if !command.focusPressed { chooseHeroAction(command) }
@@ -444,11 +454,21 @@ struct DuelSimulation: Sendable {
       enemies[index] = opponent
     }
     advanceActions(dt: dt)
+    updateHeroInterior()
     resolveContacts()
     finishActions()
 
     if hero.action == nil, !command.guardHeld, !isSprinting, hero.stagger == 0, staminaDelay == 0 {
       hero.stamina = min(Self.maxStamina, hero.stamina + 37 * dt)
+    }
+  }
+
+  private mutating func updateHeroInterior() {
+    guard isHouse else { return }
+    heroInterior.update(position: hero.position, level: hero.location.level)
+    if isFocused, !enemies.contains(where: { $0.id == focusedID && focusEligible($0) }) {
+      isFocused = false
+      focusedID = nil
     }
   }
 

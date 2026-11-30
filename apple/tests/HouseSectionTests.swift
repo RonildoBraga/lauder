@@ -46,15 +46,25 @@
           over: hero, orthographicHeight: WorldCamera.orthographicHeight
         ).projection(aspect: 2)
         environment.presentCalibration(
-          fighter: duel.hero, projection: view, points: [],
+          fighter: duel.hero, projection: view,
           threats: [.init(at: [enemy.position.x, 0, enemy.position.y])])
         let shroud = try #require(
           environment.root.findEntity(named: "environment.section.house.opening.\(opening).parent"))
         #expect(!shroud.isEnabledInHierarchy)
         #expect(!environment.interiorVisible)
+        let floor = try #require(
+          environment.root.findEntity(named: "environment.doorstep.\(opening)"))
+        #expect(floor.isEnabledInHierarchy)
+        #expect(floor.components[CollisionComponent.self] == nil)
+        let bounds = floor.visualBounds(relativeTo: environment.root)
+        #expect(bounds.min.x <= enemy.position.x && bounds.max.x >= enemy.position.x)
+        #expect(bounds.min.z <= enemy.position.y && bounds.max.z >= enemy.position.y)
+        #expect(bounds.min.y >= 0 && bounds.max.y < 0.01)
         #expect(
           environment.root.findEntity(named: "environment.workshop-mark")?.isEnabledInHierarchy
             == false)
+        environment.presentCalibration(fighter: duel.hero, projection: view)
+        #expect(!floor.isEnabledInHierarchy, "A sealed doorway must not leave a floor visible")
       }
     }
   }

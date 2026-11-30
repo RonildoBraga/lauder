@@ -97,7 +97,9 @@ enum DungeonLayout {
   }
 
   /// A doorway-exposed body is visible before it can start a new attack from the threshold.
-  static func isExposedAtExteriorDoor(_ position: SIMD2<Float>, level: Level) -> Bool {
+  static func isExposedAtExteriorDoor(
+    _ position: SIMD2<Float>, level: Level, clearance: Float = 0
+  ) -> Bool {
     guard level == .ground else { return false }
     return doorways.contains { doorway in
       guard doorway.spaces.contains("outdoors") else { return false }
@@ -105,7 +107,7 @@ enum DungeonLayout {
       let across = doorway.alongX ? offset.x : offset.y
       let depth = doorway.alongX ? offset.y : offset.x
       return abs(across) <= doorway.width / 2 - DuelArena.radius
-        && abs(depth) <= DuelArena.radius + PartyMotion.skin
+        && abs(depth) <= DuelArena.radius + PartyMotion.skin + max(0, clearance)
     }
   }
   static let heroSpawn = SIMD2<Float>(5, 9)

@@ -46,7 +46,7 @@ struct EnvironmentVisibilityTests {
   @Test func onlyStairsConnectedToTheVisibleFloorRemainVisible() {
     var state = EnvironmentVisibility()
     for level in DungeonLayout.Level.allCases {
-      state.update(position: [-14, -4], level: level)
+      state.update(level: level, insideBuilding: true)
       for stair in DungeonLayout.stairs {
         #expect(state.hidesStair(stair) == (level != stair.from && level != stair.to))
       }
@@ -158,29 +158,53 @@ struct EnvironmentVisibilityTests {
 
   @Test func floorsAreSelectedByBuildingContextNotGlobalHeight() {
     var state = EnvironmentVisibility()
-    state.update(position: DungeonLayout.heroSpawn, level: .ground)
+    state.update(level: .ground, insideBuilding: false)
     #expect(!state.hidesRoof)
     #expect(!state.hidesStorey(.ground) && !state.hidesStorey(.upper))
     #expect(state.hidesStorey(.cellar))
-    state.update(position: [-2, -1], level: .ground)
+    state.update(level: .ground, insideBuilding: true)
     #expect(state.hidesRoof && state.hidesStorey(.upper))
     #expect(!state.hidesStorey(.ground))
-    state.update(position: [-2, -1], level: .upper)
+    state.update(level: .upper, insideBuilding: true)
     #expect(state.hidesRoof && !state.hidesStorey(.upper))
-    state.update(position: [-14, -4], level: .cellar)
+    state.update(level: .cellar, insideBuilding: true)
     #expect(state.hidesRoof && state.hidesStorey(.upper) && state.hidesStorey(.ground))
     #expect(!state.hidesStorey(.cellar))
   }
 
-  @Test func roomEligibilityChangesAtTheDoorIndependentlyOfCutawayRestoration() {
-    var state = EnvironmentVisibility()
-    for x: Float in [1.9, 2.01, 1.99, 2.1, 1.98, 2.25, 2.4, 2.1] {
-      state.update(position: [x, 0.75], level: .ground)
-      #expect(state.insideBuilding == (x <= 2))
+  @Test func doorwayEligibilityComesFromGameplayAndDoesNotFlickerDuringStickNudges() throws {
+    var run = DungeonRun()
+    let environment = EnvironmentPresentation()
+    let camera = WorldCamera()
+    for target: SIMD2<Float> in [[3, 3], [3, 0.75], [2.37, 0.75]] {
+      for _ in 0..<900 {
+        let offset = target - run.hero.position
+        if simd_length(offset) < 0.02 { break }
+        run.step(
+          .init(movement: simd_normalize(offset) * min(1, simd_length(offset) * 8)),
+          deltaTime: 1 / 60)
+      }
+      try #require(simd_distance(run.hero.position, target) < 0.04)
     }
-    // An open upper terrace is outdoors even though its floor id is not ground.
-    state.update(position: [4, 4], level: .upper)
-    #expect(!state.insideBuilding && !state.hidesRoof)
+    try #require(run.heroInsideBuilding)
+    var low = run.hero.position.x
+    var high = low
+    for frame in 0..<360 {
+      let direction: Float = frame % 24 < 12 ? 0.45 : -0.45
+      run.step(.init(movement: [direction, 0]), deltaTime: 1 / 60)
+      low = min(low, run.hero.position.x)
+      high = max(high, run.hero.position.x)
+      camera.reset(hero: run.hero.position, enemy: run.hero.position, isFocused: false)
+      environment.present(run, projection: camera.projection(aspect: 2), deltaTime: 1 / 60)
+      #expect(run.heroInsideBuilding && environment.interiorVisible)
+      #expect(!environment.roofVisible)
+    }
+    #expect(low < 2.38 && high > 2.38, "Real movement crosses the body's entry threshold")
+    // Fully clearing the doorway restores outside membership for both owners.
+    for _ in 0..<30 { run.step(.init(movement: [1, 0]), deltaTime: 1 / 60) }
+    camera.reset(hero: run.hero.position, enemy: run.hero.position, isFocused: false)
+    environment.present(run, projection: camera.projection(aspect: 2), deltaTime: 1 / 60)
+    #expect(!run.heroInsideBuilding && !environment.interiorVisible)
   }
 
   @Test func sharedProjectionDetectsOffAxisBlockersAndRejectsGeometryBehindTheActor() throws {

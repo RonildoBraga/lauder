@@ -38,6 +38,18 @@
       case "entrance":
         position = [3.5, 1.5]
         location = .init()
+      case "door-clear":
+        position = [2.45, 0.75]
+        location = .init()
+      case "door-body":
+        position = [2.3, 0.75]
+        location = .init()
+      case "door-threshold":
+        position = [2.15, 0.75]
+        location = .init()
+      case "door-entered":
+        position = [2.04, 0.75]
+        location = .init()
       case "outside-east":
         position = [3.2, -3]
         location = .init()

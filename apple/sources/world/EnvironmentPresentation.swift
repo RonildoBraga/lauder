@@ -22,6 +22,7 @@ final class EnvironmentPresentation {
   private var section: SealedSectionPresentation?
   private var sectionPieces: [SealedSectionPresentation.Piece] = []
   private var sitePieces: [Entity] = []
+  private var openingFloors: [(shroud: Entity, floor: ModelEntity)] = []
   private var wallStates: [ObjectIdentifier: SectionCutaway] = [:]
   private var presented = false
   private(set) var cutWallCount = 0
@@ -191,6 +192,7 @@ final class EnvironmentPresentation {
     appearances.removeAll(keepingCapacity: true)
     wallStates.removeAll(keepingCapacity: true)
     section?.reset()
+    for opening in openingFloors { opening.floor.isEnabled = false }
   }
 
   private func record(_ entity: Entity, role: SealedSectionPresentation.Role, storey: Float) {
@@ -241,6 +243,32 @@ final class EnvironmentPresentation {
         .init(
           entity: parent, role: .opening, minimum: model.position - size / 2,
           maximum: model.position + size / 2, storey: 0))
+      // An exposed doorway threat needs footing, without enabling the room's floor/props.
+      // These generated opening helpers follow their shroud, not the canonical texture bake.
+      let centre = (bounds.minimum + bounds.maximum) / 2
+      let inward: SIMD2<Float> =
+        doorway.alongX
+        ? [0, centre.y > doorway.centre.y ? 1 : -1]
+        : [centre.x > doorway.centre.x ? 1 : -1, 0]
+      let depth = 2 * DuelArena.radius + PartyMotion.skin + 0.12
+      let floorSize: SIMD3<Float> =
+        doorway.alongX
+        ? [doorway.width, 0.006, depth] : [depth, 0.006, doorway.width]
+      let floor = ModelEntity(
+        mesh: .generateBox(size: floorSize),
+        materials: [
+          SimpleMaterial(
+            color: UIColor(white: 0.12, alpha: 1), roughness: 1,
+            isMetallic: false)
+        ])
+      floor.name = "environment.doorstep.\(doorway.name)"
+      floor.position = [
+        doorway.centre.x + inward.x * depth / 2, 0.003,
+        doorway.centre.y + inward.y * depth / 2,
+      ]
+      floor.isEnabled = false
+      root.addChild(floor)
+      openingFloors.append((parent, floor))
     }
   }
 
@@ -270,12 +298,15 @@ final class EnvironmentPresentation {
 
     /// Immutable, labelled fixture. Visibility does not advance a gameplay clock.
     func presentCalibration(
-      fighter: DuelFighter, projection: CameraProjection, points: [SIMD3<Float>],
+      fighter: DuelFighter, projection: CameraProjection,
       forceFullExterior: Bool = false, threats: [SectionCutaway.Body] = []
     ) {
       reset()
       presentContext(
         position: fighter.position, level: fighter.location.level,
+        insideBuilding: InteriorMembership(
+          position: fighter.position, level: fighter.location.level
+        ).inside,
         elevation: fighter.location.elevation(at: fighter.position), bodies: threats,
         projection: projection, deltaTime: 0, forceFullExterior: forceFullExterior)
     }
@@ -289,16 +320,17 @@ final class EnvironmentPresentation {
       ])
     }
     presentContext(
-      position: run.hero.position, level: run.visibilityLevel, elevation: run.heroElevation,
+      position: run.hero.position, level: run.visibilityLevel,
+      insideBuilding: run.heroInsideBuilding, elevation: run.heroElevation,
       bodies: bodies, projection: projection, deltaTime: deltaTime, run: run)
   }
 
   private func presentContext(
-    position: SIMD2<Float>, level: DungeonLayout.Level, elevation: Float,
+    position: SIMD2<Float>, level: DungeonLayout.Level, insideBuilding: Bool, elevation: Float,
     bodies threats: [SectionCutaway.Body], projection: CameraProjection, deltaTime: Float,
     forceFullExterior: Bool = false, run: DungeonRun? = nil
   ) {
-    visibility.update(position: position, level: level)
+    visibility.update(level: level, insideBuilding: insideBuilding)
     let inside = visibility.insideBuilding
     let hero = SIMD3<Float>(position.x, elevation, position.y)
     let bodies = [SectionCutaway.Body(at: hero)] + threats
@@ -312,6 +344,9 @@ final class EnvironmentPresentation {
     section?.present(
       bodies: bodies, projection: projection, deltaTime: deltaTime,
       interiorEligible: inside, forceFull: forceFullExterior, openingBodies: openingBodies)
+    for opening in openingFloors {
+      opening.floor.isEnabled = !inside && level == .ground && !opening.shroud.isEnabled
+    }
     let reduced = section?.height != nil
     apply(
       roof, hidden: inside || reduced, deltaTime: 0, immediateHide: true, immediateRestore: true)

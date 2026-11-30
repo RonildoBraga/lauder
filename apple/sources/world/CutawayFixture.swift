@@ -72,14 +72,19 @@
               maximum: value.1 + value.0 / 2, storey: bottom)
           }
         }
+        // Leave a shallow wall lip so its top faces never compete with the roof plane.
+        // The walls still reach `height`, preserving the full section's policy bounds.
+        let roofSize = SIMD3<Float>(width, 0.08, depth)
+        let roofPosition = SIMD3<Float>(centre.x, height - roofSize.y / 2 - 0.006, centre.z)
         let fullRoof = CutawayFixture.box(
-          size: [width, 0.08, depth], at: [centre.x, height - 0.04, centre.z], colour: roofColour)
+          size: roofSize, at: roofPosition, colour: roofColour)
         fullRoof.name = "\(owner.name).roof"
         roof = fullRoof
         owner.addChild(fullRoof)
         presentation.register(
           entity: fullRoof, role: .exterior,
-          minimum: [low.x, height - 0.08, low.z], maximum: high, storey: height)
+          minimum: roofPosition - roofSize / 2, maximum: roofPosition + roofSize / 2,
+          storey: height)
         // A conspicuous negative-control payload. Exterior reduction never grants eligibility.
         interior = CutawayFixture.box(
           size: [width * 0.6, 1.5, depth * 0.6], at: [centre.x, 0.75, centre.z],

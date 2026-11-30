@@ -267,10 +267,9 @@
         let fighter = DuelFighter(
           position: position, location: .init(level: level), yaw: 0, health: 100)
         camera.reset(hero: position, enemy: position, isFocused: false, heroElevation: elevation)
-        let points = [Float(0.15), 0.95, 1.7].map { SIMD3(position.x, elevation + $0, position.y) }
         let projection = camera.projection(aspect: 2)
-        control.presentCalibration(fighter: fighter, projection: projection, points: points)
-        candidate.presentCalibration(fighter: fighter, projection: projection, points: points)
+        control.presentCalibration(fighter: fighter, projection: projection)
+        candidate.presentCalibration(fighter: fighter, projection: projection)
         compareVisibility(controlNodes, originals)
       }
       // Restore from the cellar to the outdoor spawn through the real delayed fade.

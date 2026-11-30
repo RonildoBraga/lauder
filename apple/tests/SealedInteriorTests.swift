@@ -98,6 +98,51 @@ struct SealedInteriorTests {
     #expect(emerged && duel.outcome == .fighting)
   }
 
+  @Test(arguments: [Float(2.05), 2.15, 2.25, 2.35], [Float(0.3), 0.75, 1.2])
+  func anOverlappingDoorwayHeroCannotBeBlockedByAnInvisibleGuard(
+    heroX: Float, guardZ: Float
+  ) throws {
+    var duel = DuelSimulation(
+      heroPosition: [heroX, 0.75], heroYaw: Movement.yaw(towards: [-1, 0]),
+      enemyEnabled: false, endsOnEnemyDefeat: false)
+    duel.useHouse(shortcutOpen: false)
+    duel.beginEncounter(at: [-0.5, guardZ], leash: 5.5, firstAttack: .sweep, id: 7)
+    #expect(duel.heroInsideBuilding && duel.canEngage(duel.enemy) && duel.canFocusEnemy)
+    var warned = false
+    for _ in 0..<600 where !warned {
+      duel.step(.neutral, deltaTime: DuelSimulation.fixedStep)
+      if let action = duel.enemy.action {
+        #expect(duel.canEngage(duel.enemy) && action.phase == .windup)
+        warned = true
+      }
+    }
+    #expect(warned && duel.enemy.health == DuelSimulation.enemyMaxHealth)
+  }
+
+  @Test func aSmallStepAcrossTheDoorCentreDoesNotEraseAnAcceptedSweep() throws {
+    for heroX: Float in [1.6, 1.9] {
+      var duel = DuelSimulation(
+        heroPosition: [heroX, 0.75], heroYaw: Movement.yaw(towards: [-1, 0]),
+        enemyEnabled: false, endsOnEnemyDefeat: false)
+      duel.useHouse(shortcutOpen: false)
+      duel.beginEncounter(at: [heroX - 1.7, 0.75], leash: 5.5, firstAttack: .sweep, id: 9)
+      for _ in 0..<600 where duel.enemy.action == nil {
+        duel.step(.neutral, deltaTime: DuelSimulation.fixedStep)
+      }
+      let action = try #require(duel.enemy.action)
+      try #require(action.kind == .sweep && action.phase == .windup)
+      for _ in 0..<9 {
+        duel.step(.init(movement: [1, 0]), deltaTime: DuelSimulation.fixedStep)
+      }
+      #expect(abs(duel.hero.position.x - (heroX + 0.21)) < 0.001)
+      #expect(duel.heroInsideBuilding && duel.canEngage(duel.enemy))
+      for _ in 0..<180 where duel.hitsTaken == 0 {
+        duel.step(.neutral, deltaTime: DuelSimulation.fixedStep)
+      }
+      #expect(duel.hitsTaken == 1 && duel.hero.health == 60)
+    }
+  }
+
   private func walk(_ run: inout DungeonRun, to point: SIMD2<Float>) throws {
     for _ in 0..<2400 {
       let offset = point - run.hero.position
