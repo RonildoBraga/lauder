@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "format": {
+    "channels": 1,
+    "rate": 44100,
+    "bits": 16,
+    "peak_dbfs": -1.0
+  },
+  "sources": {},
+  "sounds": []
+}

@@ -61,6 +61,7 @@ blender/
   scripts/               Shared authoring privacy helper
 sprites/                 Capture recipe, sampler, baker and offline validators
   atlas/                 Canonical hero atlas pages and manifest, packaged by the app
+sounds/                  Downloaded CC0/CC BY sound library, manifest and validator, not yet packaged
 docs/                    Current contracts, research, decisions and review evidence
   history/               Entry point to preserved project and delivery history
 scripts/check            Shared full verification command
