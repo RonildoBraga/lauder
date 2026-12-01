@@ -11,6 +11,9 @@ from mathutils import Matrix, Vector
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from level import ROOT, SOURCE, OUTPUT, TOOLS, canonical, require, sha, validate
+from lighting.candle import (OUTPUT as CANDLE_OUTPUT, read_blender as read_candles,
+                             publish as publish_candles, prepare_publish as prepare_candles,
+                             validate as validate_candles)
 from lighting.profile import read_blender
 
 C = Matrix(((-1, 0, 0, 0), (0, 0, 1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
@@ -215,8 +218,12 @@ def complete_scene():
 
 def read_scene():
     lighting = read_blender(bpy.context.scene, C)
+    candles = read_candles(bpy.context.scene, C)
     with complete_scene():
-        return read_complete_scene(lighting)
+        data = read_complete_scene(lighting)
+        if candles is not None:
+            validate_candles(candles, data)
+        return data
 
 
 def read_complete_scene(lighting):
@@ -321,6 +328,12 @@ def main():
     bpy.ops.wm.open_mainfile(filepath=str(source), load_ui=False)
     data = read_scene()
     require(sha(source) == before, "Export modified its authored source")
+    candles = read_candles(bpy.context.scene, C) if args.publish else None
+    if args.publish:
+        require(candles is not None or not (ROOT / CANDLE_OUTPUT).exists(),
+                "Canonical source no longer supplies its existing candle pilot")
+        if candles is not None:
+            prepare_candles(ROOT, candles, data)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_bytes(canonical(data))
     if args.publish:
@@ -329,6 +342,8 @@ def main():
                    "tools": {name: sha(ROOT/name) for name in TOOLS},
                    "geometryReadFromSavedObjects": True, "openArtistSceneTouched": False}
         (HERE / "manifest.json").write_bytes(canonical(receipt))
+        if candles is not None:
+            publish_candles(ROOT, candles, data)
     print(json.dumps({"outputSHA256": sha(output), **validate(data)}))
 
 

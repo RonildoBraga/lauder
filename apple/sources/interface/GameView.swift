@@ -76,6 +76,17 @@ struct GameView: View {
           .frame(maxHeight: .infinity, alignment: .bottom).allowsHitTesting(false)
           .opacity(spriteCapture ? 0 : 1)
       }
+      #if DEBUG
+        if let label = world.candleLightingLabel {
+          Text(label)
+            .font(.caption.weight(.semibold))
+            .padding(10)
+            .frostedPanel()
+            .frame(maxHeight: .infinity, alignment: .bottom)
+            .padding(.bottom, 16)
+            .allowsHitTesting(false)
+        }
+      #endif
     }
     .handlesGameControllerEvents(matching: .gamepad)
     .onChange(of: scenePhase, initial: true) { _, phase in

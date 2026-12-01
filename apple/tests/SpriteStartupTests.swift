@@ -55,7 +55,7 @@ struct SpriteStartupTests {
       let scene = GameWorld()
       await scene.prepareSpritePilot(defaults: config)
       #expect(scene.spriteFailure == nil && scene.spriteEnabled && scene.sceneSpritesEnabled)
-      #expect(!scene.houseTexturesEnabled && scene.sceneSpritePieceCount == 133)
+      #expect(!scene.houseTexturesEnabled && scene.sceneSpritePieceCount == 131)
       scene.stop()
       config.set(true, forKey: "LauderHouseTextures")
       let legacy = GameWorld()

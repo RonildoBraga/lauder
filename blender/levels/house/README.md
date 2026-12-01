@@ -6,6 +6,13 @@ from the proven scene. It contains real visual box meshes/materials, separate
 semantic volumes/anchors, and explicit ownership links; no legacy level is restored.
 The project MIT licence applies.
 
+The current [#335 assignment](https://github.com/RonildoBraga/lauder/issues/335)
+aligns cellar, ground and upper exterior walls on a shared **20 × 9 metre interior
+footprint**, retaining stair openings and endpoints. Ground geometry remains the
+reference. The [current report](../../../docs/reviews/candle-lighting-pilot.md)
+records source/export and app evidence; earlier reports retain their own source
+hashes.
+
 ## Inspect by floor
 
 The Collections and floor presets are saved in `house.blend`. Each preset has
@@ -55,13 +62,13 @@ The [shared sunset profile](../../../docs/decisions/0032-shared-sunset-lighting.
 uses actual key/fill SUNs in the saved **Lighting** Collection. Edit their
 orientation, colour and energy, and the scene exposure; export reads those saved
 properties. Saved-light export, all four floor presets and preview behaviour are
-checked; the plan records remaining app/rendered gates.
+checked at their recorded sources; the plan records current app/rendered gates.
 Keep the four existing floor View Layers and structural ownership unchanged.
 
 For the current project preview, open `blender/lighting/preview.py` in Blender's
 Text Editor and run it once per session, or use the MCP equivalent. Return to
 the 3D Viewport; its **Lauder** tab contains the **Lauder lighting** panel.
-**Sunset preview** validates the profile and selects scene-lit Material Preview; **Solid editing** returns to
+**Exterior light control** validates the source profile and selects scene-lit Material Preview; **Solid editing** returns to
 neutral Solid shading. Colour, Energy and Exposure controls edit the scene
 intentionally; mode selection itself does not save, export or start play. This
 session script replaces the obsolete Game Look preview and is not an
@@ -69,6 +76,13 @@ installed/autoloaded extension. Invalid/hidden SUN data refuses preview without
 changing its mode. Registration preserves the MCP connection; source-file hashes
 remain unchanged by registration/mode selection. App/sprite appearance and review
 gates remain in the [plan](../../../docs/prototype-plan.md).
+
+This is a **global source-light control**, not a preview of room-filtered candle
+lighting. The separate Debug candle diagnostic tests that behaviour. In the
+source, tagged POINT helpers under **Lighting** and the hidden workshop marker
+under **Semantic markers - wire** supply the pilot data. Keep their stable IDs,
+room/floor properties and doorway link intact. The marker stays hidden for
+authoring; the candles stay available in every floor View Layer.
 
 Use the [pipeline lighting contract](../../../docs/sprite-asset-pipeline.md#shared-lighting)
 for direction/colour units, native calibration and affected capture requirements.
@@ -86,7 +100,9 @@ python3 -I -B blender/levels/house/test-level.py
 ```
 
 The exporter reads actual saved objects and writes
-`apple/sources/content/house-level.json` plus `manifest.json`. It never saves the
+`apple/sources/content/house-level.json` plus `manifest.json`. The same deliberate
+publish also writes `apple/sources/content/candle-pilot.json` and its separate
+source receipt from the tagged helpers. It never saves the
 source or drives the open artist scene. Sprite captures consume this exported
 level through the runtime's checked, derived geometry snapshot; they do not
 introduce a second authored layout. Re-export/rebake after an intentional edit.

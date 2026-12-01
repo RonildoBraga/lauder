@@ -246,6 +246,8 @@ def validate(root=ROOT, output=None, runtime=True, actor="hero"):
     require(data["capture"]["maximumProjectionErrorPixels"] <= 0.02, "Capture projection registration failed")
     require(data["capture"]["openArtistSceneTouched"] is False, "Artist scene must remain untouched")
     actual = data["capture"]["actualSettings"]
+    require(actual.get("captureMode") == "lit" and actual.get("materialModels") == ["BSDF_PRINCIPLED"],
+            "Production actor captures must retain the lit capture mode")
     for key in ("engine", "samples", "viewTransform", "look", "exposure", "gamma", "transparent", "motionBlur",
                 "shadows", "displayDevice", "outputColourSpace", "ditherIntensity", "depthOfField", "compositing", "sequencer"):
         expected = recipe["render"][key]

@@ -7,9 +7,11 @@ This is the canonical contract for level, pose and image production. [CONTRIBUTI
 | Content | Editable authority | Generated runtime output | Consumer |
 | --- | --- | --- | --- |
 | House layout, render hierarchy and section metadata | Saved `blender/levels/house/house.blend` and its exporter | `apple/sources/content/house-level.json` | Typed level loader, gameplay layout and scene construction |
-| World lighting | Saved SUN objects in the house **Lighting** Collection and scene exposure | Lighting profile in schema-2 `house-level.json` | Actor/house/workshop captures and native directional lights |
+| Exterior lighting control | Saved SUN objects in the house **Lighting** Collection and scene exposure | Lighting profile in schema-2 `house-level.json` | Baked actor/house/workshop controls and native directional lights |
+| Candle diagnostic | Saved room marker, POINT helpers and doorway link | `apple/sources/content/candle-pilot.json` and a separate source receipt | Debug room-lighting comparison |
 | Body rig and Actions | [Saved mannequin source](../blender/animations/mannequin/README.md) | `apple/sources/content/mannequin.json` | Mannequin reference and offline actor sampler |
 | Hero/sentry images | Saved rig/poses plus [hero](../sprites/mannequin.json) / [sentry](../sprites/sentry.json) recipes | `sprites/atlas/mannequin-atlas.*`, `sprites/atlas/enemies/sentry/sentry-atlas.*` | Shared SpriteAtlas/SpritePilot resources |
+| Neutral idle diagnostic images | Same saved rig/poses and recipes, explicit albedo capture | `sprites/atlas/pilots/candle/candle-pilot-atlas.*` | Separate bounded Debug diagnostic only |
 | Modular house images | Checked level visual geometry plus [house capture recipe](../sprites/environment/house.json) | `sprites/atlas/environment/house/house-sprites.*` | EnvironmentSprites beneath existing visual owners |
 | Old workshop comparison | Derived runtime-box snapshot and retained [pilot tools](../blender/environments/house-pilot) | `apple/sources/content/environment/` | Separate Debug control only |
 
@@ -18,6 +20,8 @@ Generated JSON/PNG files are delivery artifacts, not another editable model. Aut
 ## Level authoring
 
 The #329 direction is saved Blender source → exporter → validated level JSON → Swift gameplay/presentation. One export carries layout and visual/section data so moving a wall does not require an independently edited Swift literal or another manually maintained Blender copy. The migration preserves existing structure/IDs/order/labels; the [5b97800 report](reviews/blender-world-authoring.md) records the initial export/capture parity, native checks, rendered routes, static inspection and actual Release startup. The [plan](prototype-plan.md#verification-status) distinguishes that baseline from the saved floor-Collections follow-up and its current verification/review gates.
+
+The assigned #335 source edit aligns cellar, ground and upper exterior wall planes on the ground's 20 × 9 metre interior footprint, retaining the stair endpoints and openings. It changes authored geometry rather than introducing another level representation. The [current report](reviews/candle-lighting-pilot.md) owns resized-source verification; earlier parity claims stay with their original sources.
 
 The [house authoring guide](../blender/levels/house/README.md#inspect-by-floor) owns Collections and floor-isolation instructions. Those editor-only presets must not alter object parents, stable IDs, transforms, render flags or exported runtime data. Headless export temporarily evaluates every hidden/excluded Collection and object, then restores editor flags; it consumes the complete scene rather than just the active floor view. Render flags remain intact and runtime visibility continues through the existing room/section policy. All four saved presets export identical runtime JSON after independent reloads. Current capture/native/rendered verification remains separate in the plan; earlier results retain their recorded source hashes.
 
@@ -29,13 +33,31 @@ The level's visual definition feeds runtime construction and house-image product
 
 ## Shared lighting
 
-[ADR 0032](decisions/0032-shared-sunset-lighting.md) defines this candidate contract in [#333](https://github.com/RonildoBraga/lauder/issues/333). The [source-bound report](reviews/sunset-lighting.md) records passing authoring, capture, native and rendered checks. The maintainer clarified that interiors must be candlelit; this single global profile remains a draft, with the room-lighting proposal in the [plan](prototype-plan.md#next-gate). World schema 2 adds one version-1 lighting profile with ID `sunset`, `exposure`, and `key`/`fill` entries containing `direction`, `colour` and `energy`. Directions are SUN emission/ray directions in runtime XYZ; colours are sRGB triples and energy is the authored Blender SUN value. Scene metadata references actual saved light IDs; it is not a second editable copy of their numeric values.
+[ADR 0032](decisions/0032-shared-sunset-lighting.md) defines the retained global-light control in [#333](https://github.com/RonildoBraga/lauder/issues/333). Its [source-bound report](reviews/sunset-lighting.md) records the original checks. World schema 2 carries one version-1 profile with ID `sunset`, `exposure`, and `key`/`fill` entries containing `direction`, `colour` and `energy`. Directions are SUN emission/ray directions in runtime XYZ; colours are sRGB triples and energy is the authored Blender SUN value. Scene metadata references actual saved light IDs rather than another numeric rig. The separate [candle diagnostic](#candle-lighting-diagnostic) addresses the maintainer's interior requirement without adopting a new normal-play renderer.
 
 Use a low warm key and a cool fill that preserves readable faces. Hero, sentry, modular house and retained workshop capture tools resolve this generated profile, including exposure, rather than independent recipe light settings. Native directional strength uses the empirically calibrated `energy × 1000` mapping. It is not a universal lux conversion or proof of matching renderer output; assess native terrain and baked objects together. Supported primitive materials and image scale remain unchanged.
 
-Sprite materials are Unlit: native light changes cannot relight their pixels. Edit saved SUNs/exposure, export deliberately and make fresh affected captures with source/producer receipts. Cross-part baked shadows/AO stay disabled so a removed roof leaves no painted shadow. The fixed orthographic capture camera and depth/room ownership remain unchanged. This adds no dynamic day/night system or runtime sprite-relighting pipeline.
+Ordinary sprite materials remain Unlit: native light changes cannot relight their pixels. Edit saved SUNs/exposure, export deliberately and make fresh affected captures with source/producer receipts. Cross-part baked shadows/AO stay disabled so a removed roof leaves no painted shadow. The fixed orthographic capture camera and depth/room ownership remain unchanged. No dynamic day/night system or normal-play relighting is adopted.
 
 The [house guide](../blender/levels/house/README.md#lighting-preview) owns session preview instructions. Preserving four floor presets and shared profile data does not establish visual parity, indoor readability, mobile performance or a successful capture; the plan records those separate gates.
+
+## Candle-lighting diagnostic
+
+[ADR 0033](decisions/0033-candle-lighting-pilot.md) defines #335's separate Debug comparison: one source-linked room, its exterior doorway, two candles, hero and guard. The saved POINT helpers and hidden room marker export actual bounds, positions, sRGB colours, energy and radius to `candle-pilot.json`, with a receipt binding the same saved house and producers. Publishing rejects unsupported helpers, invalid links and aliased output paths; no second Swift room layout is maintained.
+
+The explicit albedo bake uses the existing sampler, saved proxy meshes and fixed camera, with emission colour, exposure zero and no SUN contribution. Its small idle-heading atlas preserves actual depth boxes, crops and pivots under a separate provenance/validation contract. It does not replace the animated baked families or justify duplicating complete indoor/outdoor animation sets. The fixture uses lit materials on those depth surfaces/normals; source-derived native 3D room faces are a labelled environment control, not relit house sprites.
+
+After exporting the saved house and refreshing affected normal captures, generate/validate the bounded neutral family and run the labelled Simulator comparison from the repository root:
+
+```sh
+python3 -I -B sprites/scripts/candle-export.py --output .local/candle-capture --publish
+python3 -I -B sprites/scripts/candle-validate.py
+./apple/scripts/candle-pilot --output .local/candle-comparison
+```
+
+Use fresh ignored output directories. The comparison retains per-view readiness records, screenshots and six paired RGB checks against opaque actor pixels. Fixed marker geometry and unfiltered positive controls guard against misleading differences. Exit 2 means unsupported GPU or incomplete diagnostic coverage; it does not mean the lighting passed. `--views` can inspect a subset; `--app` requires a current Debug build and rejects an old capture protocol or neutral image hash/allocation mismatch before using the checked alpha masks.
+
+Blender's **Exterior light control** displays the source lights globally. Runtime room filtering is a separate renderer test. Simulator reports Apple6 light-layer support unavailable and its sun-exclusion test **fails**; layer assignment metadata does not prove visual isolation. A supported native-Mac diagnostic supplies limited qualitative evidence; full lighting acceptance, iPhone behaviour and sustained performance remain unverified. Current outcomes belong in the [report](reviews/candle-lighting-pilot.md) and [next gate](prototype-plan.md#next-gate), not an assertion that room lighting has been adopted.
 
 ## Actor capture
 
@@ -56,7 +78,7 @@ Actor action phases sample 0, .25, .5, .75 and 1. Windup 1/active 0 share sample
 
 ## House images
 
-The [house exporter](../sprites/scripts/house-export.py) consumes the derived `geometry.json` from the Blender-authored level's runtime construction and captures each independently visible box part in isolation at the same fixed camera, at 40 pixels/metre. The current 133 instances reuse 66 captured archetypes. Identical size, rotation, colour and lighting mode may share an archetype; translation remains an instance transform. Keep stable source IDs and complete matching geometry. Capture real exported RGB/unlit intent using the bounded shader and checked shared world lighting profile. Native 3D controls receive exported roughness/metallic values; images do not reproduce arbitrary material graphs, textures or all Principled settings. Unsupported source shader settings are rejected rather than silently ignored. Exclude cross-part shadows/AO: removing a roof must not leave its shadow painted into a floor.
+The [house exporter](../sprites/scripts/house-export.py) consumes the derived `geometry.json` from the Blender-authored level's runtime construction and captures each independently visible box part in isolation at the same fixed camera, at 40 pixels/metre. Current instance/archetype counts come from the checked manifest and source-bound report. Identical size, rotation, colour and lighting mode may share an archetype; translation remains an instance transform. Keep stable source IDs and complete matching geometry. Capture real exported RGB/unlit intent using the bounded shader and checked shared world lighting profile. Native 3D controls receive exported roughness/metallic values; images do not reproduce arbitrary material graphs, textures or all Principled settings. Unsupported source shader settings are rejected rather than silently ignored. Exclude cross-part shadows/AO: removing a roof must not leave its shadow painted into a floor.
 
 Apply images to matching depth surfaces beneath the existing roof, floor, wall, door, gate and cap parents. Source parents retain transforms, bounds and visibility/clipping ownership. Opaque reductions continue to conceal room content outside. Do not substitute a whole-building billboard, infer collision from images or maintain a second house layout to make a capture fit. Ordinary outdoor terrain and gameplay/UI cues retain native presentation.
 
@@ -64,18 +86,19 @@ The old workshop face atlas remains a separate Debug comparison with its origina
 
 ## Packing, budgets and provenance
 
-Runtime pages are straight RGBA8 PNG, at most 2048 pixels per dimension, without mipmaps. Retain four-pixel source padding, two-pixel transparent RGB bleed and one transparent packing-border pixel per cropped frame. Decode alpha bounds independently using exclusive right/bottom limits; adjacent packed content therefore has two transparent pixels between opaque silhouettes. Every frame must contain pixels surviving the runtime alpha threshold, not merely nonzero alpha. Images use ordinary unlit colour/alpha and matching depth reads/writes; this is not dynamic relighting or a per-pixel depth atlas.
+Runtime pages are straight RGBA8 PNG, at most 2048 pixels per dimension, without mipmaps. Retain four-pixel source padding, two-pixel transparent RGB bleed and one transparent packing-border pixel per cropped frame. Decode alpha bounds independently using exclusive right/bottom limits; adjacent packed content therefore has two transparent pixels between opaque silhouettes. Every frame must contain pixels surviving the runtime alpha threshold, not merely nonzero alpha. Normal images use unlit colour/alpha and matching depth reads/writes; the separate neutral diagnostic tests lit depth surfaces. Neither path is a per-pixel depth atlas.
 
-| Family | Logical RGBA ceiling | Verified sunset capture allocation |
+| Family | Logical RGBA ceiling | Scope |
 | --- | ---: | ---: |
-| Hero | 32 MiB | 33,395,968 bytes / 31.848877 MiB |
-| One shared sentry family | 64 MiB | 61,442,048 bytes / 58.596 MiB |
-| House | 32 MiB | 13,795,328 bytes / 13.15625 MiB |
-| Combined loaded candidate | 112 MiB | 108,633,344 bytes / 103.600830 MiB |
+| Hero | 32 MiB | Animated baked control |
+| One shared sentry family | 64 MiB | Shared by both guards |
+| House | 32 MiB | Replacement part family |
+| Neutral candle diagnostic | 4 MiB | One bounded idle-heading atlas |
+| Combined loaded candidate / diagnostic | 112 MiB | Every concurrently loaded image family |
 
-All four sunset image families were genuinely captured from the shared profile and pass portable validation. The scene set has three hero pages (416 frames), four shared sentry pages (736 frames) and one house page (66 archetypes / 133 instances). Hero packing changed; prior PNG sizes/results remain attributed to the [floor-Collections report](reviews/blender-floor-collections.md) and [earlier scene-sprite report](reviews/scene-sprites.md). Both guards share images/cached meshes; do not multiply the family allocation per instance.
+Checked manifests own current page allocation; the [current report](reviews/candle-lighting-pilot.md) records the resized-source and diagnostic measurements. The [global-sunset report](reviews/sunset-lighting.md), [floor-Collections report](reviews/blender-floor-collections.md) and [earlier scene-sprite report](reviews/scene-sprites.md) retain their original capture bytes and results. Both guards share images/cached meshes; do not multiply the family allocation per instance.
 
-The separately retained workshop control has 26 boxes / 156 faces on one 1,020 × 924 page, **3,769,920 logical RGBA bytes**. It never loads alongside the replacement house family and is excluded from that combined scene allocation. [ADR 0030](decisions/0030-scene-sprite-presentation.md) preserves the original provisional-budget misses: the sunset house still exceeds the aspirational 8 MiB target while remaining below its unchanged 32 MiB ceiling. Preserve failed output and obtain an explicit reviewed budget change rather than silently dropping states, lowering scale or loosening a gate. Logical bytes exclude mesh buffers, CPU decode copies and engine/GPU residency; they do not establish phone memory or frame pacing.
+The retained workshop control never loads alongside the replacement house family and is excluded from that combined scene allocation. [ADR 0030](decisions/0030-scene-sprite-presentation.md) preserves the original provisional-budget misses; the house's aspirational 8 MiB target remains separate from its explicit 32 MiB ceiling. Preserve failed output and obtain an explicit reviewed budget change rather than silently dropping states, lowering scale or loosening a gate. Logical bytes exclude mesh buffers, CPU decode copies and engine/GPU residency; they do not establish phone memory or frame pacing.
 
 Manifests separate strict pixel `inputs` from historical `codeProvenance`. Both are frozen during a capture; normal validation compares exact producer/input hashes and semantic assembly/layout, rather than forcing a new bake for unrelated application comments. A changed producer needs a genuine fresh capture, never edited fingerprints pretending old images used new code. Record saved/linked source hashes, tool versions, exact settings, page hashes/dimensions and capture geometry. House captures additionally bind the saved Blender level, world manifest, checked level JSON and producer hashes; native checks compare fresh runtime construction with captured geometry. Verify actual alpha/crops/pivots, phase/loop metadata, finite transforms, ownership and bounds. A recorded Blender version does not promise byte-identical output across versions.
 

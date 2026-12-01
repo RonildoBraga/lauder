@@ -69,6 +69,42 @@ struct WorldDefinitionTests {
         == DungeonLayout.obstacles(shortcutOpen: true).count + 1)
   }
 
+  @Test func alignedStoreysShareAnExteriorFootprintAndKeepStairOpenings() throws {
+    let world = try WorldDefinition.load(url: resource())
+    let bounds = world.layout.buildingBounds
+    #expect(world.layout.interiorVolumes.allSatisfy { $0.bounds == bounds })
+    let area = (bounds[2] - bounds[0]) * (bounds[3] - bounds[1])
+    let upper = try #require(world.layout.levels.first { $0.id == 1 })
+    let cellar = try #require(world.layout.levels.first { $0.id == -1 })
+    let ground = try #require(world.layout.levels.first { $0.id == 0 })
+    let north = try #require(ground.walls.first { $0.bounds[3] == bounds[1] })
+    let south = try #require(ground.walls.first { $0.bounds[1] == bounds[3] })
+    let west = try #require(ground.walls.first { $0.bounds[2] == bounds[0] })
+    let east = try #require(ground.walls.first { $0.bounds[0] == bounds[2] })
+    let expectedShell = [
+      north.bounds, south.bounds,
+      [west.bounds[0], north.bounds[1], bounds[0], south.bounds[3]],
+      [bounds[2], north.bounds[1], east.bounds[2], south.bounds[3]],
+    ]
+    let upperStair = try #require(world.layout.stairs.first { $0.to == 1 })
+    let hole = upperStair.width * abs(upperStair.end[1] - upperStair.start[1])
+    func floorArea(_ level: WorldDefinition.Storey) -> Float {
+      level.floors.reduce(0) { $0 + ($1[2] - $1[0]) * ($1[3] - $1[1]) }
+    }
+    #expect(abs(floorArea(upper) - (area - hole)) < 0.0001)
+    #expect(abs(floorArea(cellar) - area) < 0.0001)
+    for storey in [upper, cellar] {
+      let walls = storey.walls.filter { $0.role == "shell" }.map(\.bounds)
+      #expect(walls.count == 4)
+      for expected in expectedShell {
+        #expect(
+          walls.contains { actual in
+            zip(actual, expected).allSatisfy { abs($0 - $1) < 0.00002 }
+          })
+      }
+    }
+  }
+
   @Test func malformedDefinitionsFailWithoutChangingTheLoadedWorld() throws {
     let before = DungeonLayout.heroSpawn
     let mutations: [(inout [String: Any]) -> Void] = [

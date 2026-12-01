@@ -91,13 +91,17 @@ def validate_capture_lights(actual, render):
 def read_scene_profile(scene, objects, basis):
     """Read actual SUNs; editor floor exclusions are restored by complete_scene first."""
     from mathutils import Vector
+    from lighting.candle import read_blender as read_candles
+    pilot = read_candles(scene, basis)
     try:
         links = json.loads(scene.get("ld_lighting", "null"))
     except (TypeError, ValueError) as error:
         raise ValueError("Lighting: invalid source lamp links") from error
     require(links == {"version": 1, "id": "sunset", **LIGHT_IDS} and type(links["version"]) is int,
             "invalid source lamp links")
-    require({o.get("ld_id") for o in scene.objects if o.type == "LIGHT" or o.get("ld_kind") == "light"}
+    require({o.get("ld_id") for o in scene.objects
+             if (o.type == "LIGHT" or o.get("ld_kind") == "light")
+             and not (pilot is not None and o.get("ld_kind") == "pilot-light")}
             == set(LIGHT_IDS.values()), "missing or extra source lamps")
     result = {"version": 1, "id": "sunset", "exposure": scene.view_settings.exposure}
     for name, identity in LIGHT_IDS.items():

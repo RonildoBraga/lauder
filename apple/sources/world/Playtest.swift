@@ -246,12 +246,24 @@
 
     /// Ordinary movement around the closed house: reduce behind it, restore on its visible sides.
     private func cutawayInput(_ world: GameWorld) -> InputRules.Raw {
+      let section = WorldPresentationDefinition.shared.environment.section.definition
+      let westX = (DungeonLayout.siteBounds.minimum.x + section.minimum[0]) / 2
+      let halfBody = DuelArena.radius / sqrt(Float(2))
+      let rayRatio = WorldCamera.offset.z / WorldCamera.offset.x
+      // The full-height upper storey now reaches the west facade. Stay in the actual
+      // west-side walking strip, then pass the roof's projected south edge. Even the
+      // body's earliest ray at the west facade must clear it with restoration padding.
+      let westClearance = SIMD2<Float>(
+        westX,
+        section.maximum[2]
+          - (section.minimum[0] - westX - halfBody - SectionCutaway.restoreMargin) * rayRatio
+          + halfBody + 0.25)
       let checkpoints: [(path: [SIMD2<Float>], name: String, reduced: Bool)] = [
         ([[5, 5.2], [3.2, 5.2], [3.2, -3]], "east exterior remains full", false),
         ([[3.2, -8.2], [-8, -8.2]], "north exterior reduces with interior sealed", true),
         ([[-19.2, -8.2], [-19.2, -5.5]], "west exterior reduces with interior sealed", true),
         ([[-19.8, -5.5]], "near west reduction remains stable while walking", true),
-        ([[-22.5, -5.5]], "west clearance restores the full exterior", false),
+        ([westClearance], "west clearance restores the full exterior", false),
         ([[-22.5, 3.3], [-8, 3.3]], "south exterior remains full", false),
       ]
       let index = stage / 2

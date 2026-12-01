@@ -39,6 +39,8 @@ final class GameWorld {
     @ObservationIgnored private var spriteViewport: [Float] = [0, 0, 0, 0]
     @ObservationIgnored private var spriteDisplayScale: Float = 1
     @ObservationIgnored private var houseComparison: HouseTextureComparison?
+    @ObservationIgnored private var candleComparison: CandleLightingPilot?
+    var candleLightingLabel: String? { candleComparison?.label }
     var spritePresentation: SpritePresentation? { stage.spritePresentation }
     var sceneSpritePieceCount: Int { stage.sceneSpritePieceCount }
     var sceneSpriteRGBABytes: Int { stage.sceneSpriteRGBABytes }
@@ -46,7 +48,9 @@ final class GameWorld {
       stage.visibleEnemySpritesValid(for: run.visibleEnemies)
     }
     var sentryResourceFamilyCount: Int { stage.sentryResourceFamilyCount }
-    var isSpriteCapture: Bool { spriteProbe != nil || houseComparison != nil }
+    var isSpriteCapture: Bool {
+      spriteProbe != nil || houseComparison != nil || candleComparison != nil
+    }
 
     func setSpriteViewport(rect: CGRect, displayScale: CGFloat) {
       spriteViewport = [Float(rect.minX), Float(rect.minY), Float(rect.width), Float(rect.height)]
@@ -68,7 +72,12 @@ final class GameWorld {
   ) async {
     #if DEBUG
       let name = defaults.string(forKey: "LauderSpriteProbe")
-      guard load != nil || defaults.bool(forKey: "LauderSpritePilot") || name != nil
+      let candleView =
+        defaults.bool(forKey: "LauderCandlePilot")
+        ? defaults.string(forKey: "LauderCandleView") ?? "inside" : nil
+      guard
+        load != nil || defaults.bool(forKey: "LauderSpritePilot") || name != nil
+          || candleView != nil
       else {
         return
       }
@@ -87,7 +96,14 @@ final class GameWorld {
       } else {
         #if DEBUG
           // Frozen hero/room calibration controls remain separate from ordinary candidate play.
-          if name != nil || defaults.string(forKey: "LauderHouseView") != nil
+          if let candleView {
+            if session.mode != .paused { session.togglePause() }
+            cancelPending()
+            candleComparison = try await CandleLightingPilot(
+              view: candleView,
+              token: defaults.string(forKey: "LauderCandleCaptureToken") ?? "",
+              stage: stage, camera: camera, owner: root, ruleClock: simulation.elapsed)
+          } else if name != nil || defaults.string(forKey: "LauderHouseView") != nil
             || (defaults.bool(forKey: "LauderHouseTextures")
               && !defaults.bool(forKey: "LauderSceneSprites"))
           {
@@ -110,7 +126,9 @@ final class GameWorld {
       houseTexturesEnabled = stage.houseTexturesEnabled
       spriteFailure = nil
       #if DEBUG
-        if let name {
+        if candleComparison != nil {
+          // The lighting proof owns only render fixtures; its tick never advances the run.
+        } else if let name {
           if session.mode != .paused { session.togglePause() }
           cancelPending()
           spriteProbe = try SpriteProbe(
@@ -237,6 +255,12 @@ final class GameWorld {
   func step(deltaTime: TimeInterval) {
     guard isActive else { return }
     #if DEBUG
+      if let candleComparison {
+        candleComparison.tick(
+          camera: camera, ruleClock: simulation.elapsed,
+          viewport: spriteViewport, displayScale: spriteDisplayScale)
+        return
+      }
       if let houseComparison {
         houseComparison.tick(
           stage: stage, camera: camera,

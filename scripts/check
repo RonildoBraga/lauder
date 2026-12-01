@@ -67,6 +67,8 @@ def main():
         run([sys.executable, "-I", "-B", "blender/levels/house/test-level.py"], output / "world-tests.log")
         print("Checking bounded sprite capture payloads and provenance.", flush=True)
         run([sys.executable, "-I", "-B", "sprites/scripts/validate.py"], output / "sprites.log")
+        run([sys.executable, "-I", "-B", "sprites/scripts/candle-validate.py"], output / "candle-pilot.log")
+        run([sys.executable, "-I", "-B", "sprites/scripts/test-candle.py"], output / "candle-pilot-tests.log")
         run([sys.executable, "-I", "-B", "sprites/scripts/test-validate.py"], output / "sprite-tests.log")
         run([sys.executable, "-I", "-B", "sprites/scripts/test-verify-card.py"], output / "sprite-probe-tests.log")
         # The app build compiles every source, but the sprite export compiles only the recipe's list.

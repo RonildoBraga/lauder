@@ -9,7 +9,13 @@ struct MissionRulesTests {
     #expect(run.shortcutOpen && run.currentLevel == .upper && !run.isOnStairs)
     #expect(!run.suppliesRecovered && !run.healingUsed && run.clearedEncounters == [0])
     #expect(run.takeEvents().filter { $0 == .shortcutOpened }.count == 1)
-    #expect(!run.simulation.hasClearPath(to: [-6.5, -1.5]), "upper walls remain solid")
+    let westShell = try #require(
+      DungeonLayout.level(.upper).walls.filter { $0.role == .shell }.min {
+        $0.bounds.minimum.x < $1.bounds.minimum.x
+      })
+    let beyondUpperWall = SIMD2<Float>(
+      westShell.bounds.minimum.x - DuelArena.radius, run.hero.position.y)
+    #expect(!run.simulation.hasClearPath(to: beyondUpperWall), "upper walls remain solid")
     for _ in 0..<60 { run.step(.neutral, deltaTime: DuelSimulation.fixedStep) }
     #expect(!run.takeEvents().contains(.shortcutOpened))
     try MissionTestRoute.enterRearService(&run)

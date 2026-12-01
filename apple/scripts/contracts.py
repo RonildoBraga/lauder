@@ -21,6 +21,7 @@ SPRITE_MANIFESTS = (
     "sprites/atlas/mannequin-atlas.json",
     "sprites/atlas/enemies/sentry/sentry-atlas.json",
     "sprites/atlas/environment/house/house-sprites.json",
+    "sprites/atlas/pilots/candle/candle-pilot-atlas.json",
 )
 
 

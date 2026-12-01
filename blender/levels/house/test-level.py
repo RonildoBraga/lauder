@@ -23,7 +23,55 @@ class LevelTests(unittest.TestCase):
         proof = verify()
         self.assertEqual(proof["levels"], 3)
         self.assertEqual(proof["stairs"], 2)
-        self.assertEqual(proof["visualNodes"], 182)
+        self.assertEqual(proof["visualNodes"], 180)
+
+    def test_current_house_floors_and_shells_share_the_ground_footprint(self):
+        layout = self.baseline["layout"]
+        footprint = layout["buildingBounds"]
+        self.assertEqual({v["level"] for v in layout["interiorVolumes"]}, {-1, 0, 1})
+        for volume in layout["interiorVolumes"]:
+            self.assertEqual(volume["bounds"], footprint)
+        levels = {level["id"]: level for level in layout["levels"]}
+        def shell_extent(level):
+            walls = [wall["bounds"] for wall in level["walls"] if wall["role"] == "shell"]
+            return [min(w[0] for w in walls), min(w[1] for w in walls),
+                    max(w[2] for w in walls), max(w[3] for w in walls)]
+        ground = shell_extent(levels[0])
+        expected_sides = sorted([
+            [ground[0], ground[1], footprint[0], ground[3]],
+            [footprint[2], ground[1], ground[2], ground[3]],
+            [footprint[0], ground[1], footprint[2], footprint[1]],
+            [footprint[0], footprint[3], footprint[2], ground[3]],
+        ])
+        for identity in (-1, 1):
+            sides = sorted(wall["bounds"] for wall in levels[identity]["walls"] if wall["role"] == "shell")
+            self.assertEqual(len(sides), 4)
+            for actual_side, expected_side in zip(sides, expected_sides):
+                for actual, expected in zip(actual_side, expected_side):
+                    self.assertAlmostEqual(actual, expected, places=5)
+            for actual, expected in zip(shell_extent(levels[identity]), ground):
+                self.assertAlmostEqual(actual, expected, places=5)
+            for wall in levels[identity]["walls"]:
+                x0, z0, x1, z1 = wall["bounds"]
+                self.assertTrue(any(abs(a-b) < 0.00001 for a,b in (
+                    (x1,footprint[0]), (x0,footprint[2]),
+                    (z1,footprint[1]), (z0,footprint[3]))))
+            patches = levels[identity]["floors"]
+            for index, floor in enumerate(patches):
+                self.assertTrue(floor[0] >= footprint[0] and floor[1] >= footprint[1]
+                                and floor[2] <= footprint[2] and floor[3] <= footprint[3])
+                for other in patches[index+1:]:
+                    self.assertTrue(min(floor[2],other[2])-max(floor[0],other[0]) <= .00001
+                                    or min(floor[3],other[3])-max(floor[1],other[1]) <= .00001)
+        area = lambda r: (r[2]-r[0])*(r[3]-r[1])
+        self.assertAlmostEqual(sum(area(r) for r in levels[-1]["floors"]), area(footprint), places=5)
+        up = next(s for s in layout["stairs"] if s["to"] == 1)
+        stair_hole = up["width"]*abs(up["end"][1]-up["start"][1])
+        self.assertAlmostEqual(sum(area(r) for r in levels[1]["floors"]), area(footprint)-stair_hole, places=5)
+        env = self.baseline["presentation"]["environment"]
+        roof_parts = [n for n in env["nodes"] if n["parent"] == env["roof"]]
+        self.assertEqual([n["id"] for n in roof_parts], ["environment.roof.part0"])
+        self.assertEqual(roof_parts[0]["box"]["size"], [footprint[2]-footprint[0], .2, footprint[3]-footprint[1]])
 
     def test_missing_malformed_or_duplicated_lighting_is_refused(self):
         mutations = [lambda d: d.pop("lighting"), lambda d: d.update(version=1),
@@ -135,7 +183,7 @@ class LevelTests(unittest.TestCase):
                     target = root / name
                     target.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copyfile(ROOT/name,target)
-                self.assertEqual(verify(root)["visualNodes"],182)
+                self.assertEqual(verify(root)["visualNodes"],180)
                 with (root/mutation).open("ab") as stream: stream.write(b"changed")
                 with self.assertRaises(ValueError): verify(root)
 

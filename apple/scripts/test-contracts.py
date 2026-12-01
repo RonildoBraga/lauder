@@ -74,7 +74,7 @@ class ContractTests(unittest.TestCase):
     def test_nested_sprite_families_have_independent_canonical_payloads(self):
         self.assertEqual(contracts.problems(self.root), [])
 
-    def test_all_three_sprite_manifests_are_mandatory(self):
+    def test_all_registered_sprite_manifests_are_mandatory(self):
         for name in contracts.SPRITE_MANIFESTS:
             with self.subTest(manifest=name):
                 path = self.root / name

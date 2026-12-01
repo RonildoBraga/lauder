@@ -18,6 +18,7 @@ Records retain their original assignments, alternatives and evidence. An old sta
 | [0030 — Scene sprites](0030-scene-sprite-presentation.md) | Unmerged hero/sentry/modular-house candidate, shared resources and fixed image budgets; current review gates are in the plan |
 | [0031 — Blender level authoring](0031-blender-level-authoring.md) | Implemented single editable house source and generated layout/visual/section data; source/native/rendered checks pass, independent review pending |
 | [0032 — Shared sunset lighting](0032-shared-sunset-lighting.md) | Blender SUN profile shared by capture/native consumers and a checked session preview; source/capture checks pass, app/rendered gates pending |
+| [0033 — Candle-lighting pilot](0033-candle-lighting-pilot.md) | Assigned bounded neutral-sprite/room-light comparison and three-floor footprint alignment; implementation and validation in progress |
 
 These records have different degrees of retained scope. Their inclusion does not approve additional content, new rendering systems or every proposed follow-up.
 
