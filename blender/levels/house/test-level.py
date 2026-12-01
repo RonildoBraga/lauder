@@ -52,6 +52,35 @@ class LevelTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"Stair opening"):
             validate(data)
 
+    def test_nearly_aligned_stair_endpoints_are_refused(self):
+        data = copy.deepcopy(self.baseline)
+        stair = data["layout"]["stairs"][0]
+        stair["start"][0], stair["end"][0] = 0.8, 0.800005
+        with self.assertRaisesRegex(ValueError, "Z-aligned"):
+            validate(data)
+
+    def test_tracked_boxes_have_exactly_one_ancestor_section_owner(self):
+        for mode in ("missing-wall-top", "duplicate-owner", "overlapping-stair-owners", "tracked-group"):
+            data = copy.deepcopy(self.baseline)
+            env = data["presentation"]["environment"]
+            pieces = env["section"]["pieces"]
+            if mode == "missing-wall-top":
+                pieces[:] = [p for p in pieces if p["node"] != "environment.wall-top.ground.6"]
+            elif mode == "duplicate-owner":
+                pieces.append(copy.deepcopy(pieces[0]))
+            else:
+                group = env["stairs"][0]["node"]
+                if mode == "tracked-group":
+                    env["tracked"].append(group)
+                else:
+                    child = next(n["id"] for n in env["nodes"]
+                                 if n["parent"] == group and n["id"] in env["tracked"])
+                    owner = copy.deepcopy(next(p for p in pieces if p["node"] == group))
+                    owner["node"] = child
+                    pieces.append(owner)
+            with self.subTest(mode=mode), self.assertRaisesRegex(ValueError, "section owner|must be a box"):
+                validate(data)
+
     def test_clipping_owners_reject_local_and_parent_world_rotation(self):
         rotation = [0,math.sqrt(0.5),0,math.sqrt(0.5)]
         for domain, mode in (("environment","local"),("environment","parent"),("stage","local")):

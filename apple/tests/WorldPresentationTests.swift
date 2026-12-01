@@ -27,6 +27,60 @@ struct WorldPresentationTests {
     }
   }
 
+  @Test func removingAnExteriorWallOwnerIsRejectedBeforeCutawayConstruction() throws {
+    let root = try document()
+    let presentation = root["presentation"] as! [String: Any]
+    let env = presentation["environment"] as! [String: Any]
+    let target = try #require(
+      (env["nodes"] as! [[String: Any]]).first {
+        $0["name"] as? String == "environment.wall-top.ground.6"
+      }?["id"] as? String)
+    let data = try changed(
+      environment { env in
+        var section = env["section"] as! [String: Any]
+        var pieces = section["pieces"] as! [[String: Any]]
+        pieces.removeAll { $0["node"] as? String == target }
+        section["pieces"] = pieces
+        env["section"] = section
+      })
+    #expect(throws: WorldPresentationDefinition.Failure.self) {
+      try WorldPresentationDefinition.load(data: data)
+    }
+  }
+
+  @Test func aStairGroupOwnsItsTreadsOnceAndCannotOverlapAChildOwner() throws {
+    let root = try document()
+    let presentation = root["presentation"] as! [String: Any]
+    let env = presentation["environment"] as! [String: Any]
+    let nodes = env["nodes"] as! [[String: Any]]
+    let group = try #require(
+      nodes.first {
+        $0["name"] as? String == "environment.stair-group.0"
+      }?["id"] as? String)
+    let tread = try #require(
+      nodes.first {
+        $0["name"] as? String == "environment.tread.0.0"
+      }?["id"] as? String)
+    let section = env["section"] as! [String: Any]
+    let pieces = section["pieces"] as! [[String: Any]]
+    var duplicate = try #require(pieces.first { $0["node"] as? String == group })
+    #expect(!pieces.contains { $0["node"] as? String == tread })
+    #expect((env["tracked"] as! [String]).contains(tread))
+    _ = try WorldPresentationDefinition.load(data: JSONSerialization.data(withJSONObject: root))
+    duplicate["node"] = tread
+    let data = try changed(
+      environment { env in
+        var section = env["section"] as! [String: Any]
+        var pieces = section["pieces"] as! [[String: Any]]
+        pieces.append(duplicate)
+        section["pieces"] = pieces
+        env["section"] = section
+      })
+    #expect(throws: WorldPresentationDefinition.Failure.self) {
+      try WorldPresentationDefinition.load(data: data)
+    }
+  }
+
   @Test func invalidHierarchyCannotCreateCyclesOrDropAuthoredParents() throws {
     let edits: [(inout [String: Any]) -> Void] = [
       environment { env in

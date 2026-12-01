@@ -6,6 +6,51 @@ from the proven scene. It contains real visual box meshes/materials, separate
 semantic volumes/anchors, and explicit ownership links; no legacy level is restored.
 The project MIT licence applies.
 
+## Inspect by floor
+
+The Collections and floor presets are saved in `house.blend`. Each preset has
+been reloaded independently and exported to byte-identical runtime JSON. The
+[current plan](../../../docs/prototype-plan.md#verification-status) records the
+remaining app/capture/review gates; earlier gameplay evidence stays source-bound.
+
+Open `house.blend` and choose a **View Layer** from Blender's top-right dropdown:
+
+| View Layer | Inspection scope |
+| --- | --- |
+| **All levels** (default) | Complete world geometry, including the roof |
+| **Cellar only** | Cellar and cellar-to-ground stairs |
+| **Ground only** | Ground floor and both stair connections |
+| **Upper only** | Upper floor and ground-to-upper stairs |
+
+Use **All levels** to restore the complete scene after inspecting a floor. These
+are editing views, not simulations of in-game roof/wall cutaways.
+
+In the Outliner, expand **World visual meshes**. Its Collections organise the
+existing objects without changing their parent/transform hierarchy:
+
+| Collection | Content |
+| --- | --- |
+| **Outdoors** | Site and outdoor geometry |
+| **Cellar**, **Ground floor**, **Upper floor** | Visual geometry for each level |
+| **Roof** | Roof geometry |
+| **Stairs and connections** | **Cellar to ground stairs** and **Ground to upper stairs** |
+| **Presentation helpers** | Runtime shrouds, cellar context and void geometry; hidden in the viewport |
+
+The separate **Semantic markers - wire** root holds semantic helpers: collision
+footprints, room/mission volumes, stair endpoints and cut planes. It is hidden in
+the viewport by default; reveal it deliberately when editing those markers.
+Keep stable `ld_id` values, object parents, transforms, links and render flags
+intact. Use Collections/View Layers for inspection rather than deleting roofs,
+reparenting objects or changing `hide_render`, which controls exported content.
+The exporter reads the complete scene regardless of the active inspection preset.
+In its separate headless process, it temporarily enables hidden/excluded
+Collections and objects for evaluation, then restores their editor flags. Render
+flags remain unchanged. Use normal Collection/View Layer editing. Saving a
+changed source still requires deliberate export/provenance checks below, even
+when runtime JSON is unchanged.
+
+## Export and validate
+
 Edit the saved source, then explicitly export in a separate background process:
 
 ```sh
@@ -20,9 +65,8 @@ source or drives the open artist scene. Sprite captures consume this exported
 level through the runtime's checked, derived geometry snapshot; they do not
 introduce a second authored layout. Re-export/rebake after an intentional edit.
 
-`World visual meshes` holds the original visual hierarchy and primitive materials.
-`Semantic markers - wire` holds collision footprints, room/mission bounds, stair
-endpoints/widths and cut planes. Stable `ld_id` custom properties identify objects;
+`World visual meshes` retains the original visual hierarchy and primitive materials.
+Stable `ld_id` custom properties identify objects;
 roles, names, links and list order remain explicit metadata. Scene `ld_structure`
 contains only that structure and references to actual geometry objects, never an
 unchanged coordinate copy. Shared `owner.wall.*` parents move the collision marker,

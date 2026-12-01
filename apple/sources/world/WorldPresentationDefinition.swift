@@ -261,6 +261,17 @@ struct WorldPresentationDefinition: Decodable, Sendable {
           ["exterior", "interior", "crossing", "opening"].contains($0.role) && $0.storey.isFinite
             && bounds($0.minimum, $0.maximum)
         }, "section ownership")
+    let owners = Set(environment.section.pieces.map(\.node))
+    let site = Set(environment.site)
+    for tracked in environment.tracked where !site.contains(tracked) {
+      var count = 0
+      var node: String? = tracked
+      while let id = node {
+        if owners.contains(id) { count += 1 }
+        node = envByID[id]?.parent
+      }
+      try require(count == 1, "tracked house box needs exactly one section ancestor owner")
+    }
     try require(
       environment.contexts.allSatisfy { bounds($0.minimum, $0.maximum) }
         && environment.wallTops.allSatisfy { bounds($0.minimum, $0.maximum) }, "visibility bounds")

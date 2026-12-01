@@ -130,7 +130,7 @@ final class GameWorld {
         stage.present(run, deltaTime: 0, projection: camera.projection(aspect: 1))
       #endif
     } catch {
-      spriteFailure = "Scene assets could not load. Please close and reopen Lauder."
+      spriteFailure = Game.assetFailureMessage
       #if DEBUG
         if defaults.bool(forKey: "LauderHouseTextures") {
           spriteFailure = "House texture comparison failed: \(error)"

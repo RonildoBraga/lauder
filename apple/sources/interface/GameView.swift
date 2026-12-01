@@ -69,8 +69,7 @@ struct GameView: View {
       }
       .opacity(spriteCapture || world.spriteFailure != nil ? 0 : 1)
       if let failure = world.spriteFailure {
-        Text(failure).foregroundStyle(.white).padding()
-          .background(.red).allowsHitTesting(false)
+        SceneAssetFailureView(message: failure)
       } else if !world.spriteUnsupported.isEmpty {
         Text("Preview pose: \(world.spriteUnsupported.joined(separator: ", "))")
           .font(.caption2).foregroundStyle(.black).padding(6).background(.orange)
@@ -279,6 +278,15 @@ struct GameView: View {
     }
     .padding(20)
     .frostedPanel(cornerRadius: 14)
+  }
+}
+
+/// Shared guidance for definition failures before construction and image failures afterward.
+struct SceneAssetFailureView: View {
+  let message: String
+  var body: some View {
+    Text(message).foregroundStyle(.white).padding()
+      .background(.red).allowsHitTesting(false)
   }
 }
 

@@ -1,5 +1,6 @@
 """Export actual saved Blender meshes/semantic markers. Run in a separate background Blender."""
 import argparse
+from contextlib import contextmanager
 import json
 from pathlib import Path
 import sys
@@ -172,7 +173,51 @@ def visual_nodes(objects, domain):
     return result
 
 
+@contextmanager
+def complete_scene():
+    """Evaluate saved geometry independently of reversible editor isolation flags."""
+    layer = bpy.context.view_layer
+    def descendants(item):
+        for child in item.children:
+            yield child
+            yield from descendants(child)
+    collections = [(item, item.hide_viewport) for item in descendants(bpy.context.scene.collection)]
+    layer_collections = [(item, item.exclude, item.hide_viewport) for item in descendants(layer.layer_collection)]
+    objects = [(obj, obj.hide_viewport) for obj in bpy.context.scene.objects]
+    hidden_objects = []
+    try:
+        for item, _ in collections:
+            item.hide_viewport = False
+        for item, _, _ in layer_collections:
+            item.exclude = False
+            item.hide_viewport = False
+        for obj, _ in objects:
+            obj.hide_viewport = False
+        layer.update()
+        hidden_objects = [(obj, obj.hide_get(view_layer=layer)) for obj in layer.objects]
+        for obj, _ in hidden_objects:
+            obj.hide_set(False, view_layer=layer)
+        layer.update()
+        yield
+    finally:
+        for obj, hidden in hidden_objects:
+            obj.hide_set(hidden, view_layer=layer)
+        for obj, hidden in objects:
+            obj.hide_viewport = hidden
+        for item, excluded, hidden in layer_collections:
+            item.exclude = excluded
+            item.hide_viewport = hidden
+        for item, hidden in collections:
+            item.hide_viewport = hidden
+        layer.update()
+
+
 def read_scene():
+    with complete_scene():
+        return read_complete_scene()
+
+
+def read_complete_scene():
     scene = bpy.context.scene
     require(scene.get("ld_world_version") == 1 and scene.get("ld_world_id") == "house", "Not an authored house level")
     objects = {}
@@ -262,9 +307,12 @@ def main():
     require(source.is_file(), "Saved level source is missing")
     output = ROOT / OUTPUT if args.publish else args.output
     require(output is not None, "Supply --output for a scratch export or --publish for the canonical saved source")
+    require(not output.is_symlink(), "Export destination must not be a symbolic link")
     output = output.resolve()
     require(output == (ROOT / OUTPUT).resolve() if args.publish else output.is_relative_to((ROOT / ".local").resolve()), "Invalid export destination")
-    require(not output.is_symlink() and (not args.publish or source == (ROOT / SOURCE).resolve()), "Canonical export requires the canonical authored source")
+    require(output != source and (not output.exists() or not output.samefile(source)),
+            "Export destination must not alias its authored source")
+    require(not args.publish or source == (ROOT / SOURCE).resolve(), "Canonical export requires the canonical authored source")
     before = sha(source)
     bpy.ops.wm.open_mainfile(filepath=str(source), load_ui=False)
     data = read_scene()

@@ -1,6 +1,6 @@
 # Lauder architecture
 
-This document owns software responsibilities. The [prototype plan](prototype-plan.md) owns active scope and verification; the [asset pipeline](sprite-asset-pipeline.md) owns content production. [ADR 0031](decisions/0031-blender-level-authoring.md) records the implemented Blender authoring migration in #329 on the unmerged scene-sprite candidate. [Source, native and rendered Simulator checks pass](reviews/blender-world-authoring.md); independent review remains pending. The existing TestFlight 59 binary is a separate delivered control.
+This document owns software responsibilities. The [prototype plan](prototype-plan.md) owns active scope, verification and delivery; the [asset pipeline](sprite-asset-pipeline.md) owns content production. [ADR 0031](decisions/0031-blender-level-authoring.md) records the implemented Blender authoring migration in #329 on the unmerged scene-sprite candidate.
 
 ## Platform and boundaries
 

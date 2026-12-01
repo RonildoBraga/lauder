@@ -86,7 +86,7 @@ def validate(data):
         vector(stair["start"], 2)
         vector(stair["end"], 2)
         require(stair["from"] in LEVELS and stair["to"] in LEVELS and stair["from"] != stair["to"], "Invalid stair level link")
-        require(abs(stair["start"][0] - stair["end"][0]) <= 0.00001
+        require(stair["start"][0] == stair["end"][0]
                 and abs(stair["start"][1] - stair["end"][1]) > 0.1
                 and stair["width"] > 0.8, "Only nonempty Z-aligned stairs are supported")
         levels = {item["id"]:item for item in layout["levels"]}
@@ -137,11 +137,24 @@ def validate(data):
         section(item["cut"])
     section(env["section"]["definition"])
     vector(env["section"]["capColour"], 3)
+    owner_ids = [piece["node"] for piece in env["section"]["pieces"]]
+    require(len(set(owner_ids)) == len(owner_ids), "Duplicate section owner")
     for piece in env["section"]["pieces"]:
         require(piece["node"] in env_ids and piece["role"] in ("exterior", "interior", "crossing", "opening"), "Invalid section ownership")
         bounds(piece)
         if piece["role"] in ("opening", "crossing"):
             require_unrotated_owner(env["nodes"], piece["node"])
+    env_nodes = {node["id"]: node for node in env["nodes"]}
+    for identity in env["tracked"]:
+        require(env_nodes[identity]["box"] is not None, "Tracked environment node must be a box")
+        if identity in env["site"]:
+            continue
+        owners = 0
+        ancestor = identity
+        while ancestor is not None:
+            owners += ancestor in owner_ids
+            ancestor = env_nodes[ancestor]["parent"]
+        require(owners == 1, "Tracked indoor box requires exactly one ancestor section owner: " + identity)
     for opening in env["openings"]:
         require(set(opening.values()) <= env_ids, "Missing opening source")
     require(set(stage["bindings"].values()) <= stage_ids and set(stage["doorways"]) <= stage_ids
