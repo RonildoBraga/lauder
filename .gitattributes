@@ -66,3 +66,8 @@ apple/sources/content/lighting/house-indirect.rgba16f filter=lfs diff=lfs merge=
 # Original physical iPhone lighting captures above the explicit-path 1 MiB threshold.
 docs/reviews/room-lighting-phone/mesh.png filter=lfs diff=lfs merge=lfs -text
 docs/reviews/room-lighting-phone/sprite.png filter=lfs diff=lfs merge=lfs -text
+
+# Original full-house physical iPhone captures above 1 MiB.
+docs/reviews/playable-house-lighting/phone-workshop.png filter=lfs diff=lfs merge=lfs -text
+docs/reviews/playable-house-lighting/phone-outside.png filter=lfs diff=lfs merge=lfs -text
+docs/reviews/playable-house-lighting/phone-playable.png filter=lfs diff=lfs merge=lfs -text

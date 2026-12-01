@@ -10,9 +10,23 @@ Source: the [linked lighting rig](../../blender/lighting/house/README.md), not a
 
 ## Verification status
 
-Implementation and rendered/device checks are in progress. No phone installation or successful gameplay validation is claimed by this draft.
+**Installed:** signed Debug **0.1.0 (59.340)**, source `c2163c7`, directly on the baseline iPhone 13 Pro Max. Signature, team, device provisioning and all packaged lighting hashes were verified. The preview reopens into playable house lighting without launch flags; the final fresh readiness report is non-static with an advancing rule clock and no lighting errors. Both pre-existing Documents files remain byte-identical; Preferences had no files before or after. No uninstall, TestFlight change or merge occurred.
+
+The full `./scripts/check` passed: source/resource contracts, producer checks, 18 house mutations, existing room/image controls, Swift formatting, shared scheme build and hosted Swift Testing. Read-only Blender checks also verified relative linking, source immutability and complete owner coverage. A test-script import needed an explicit local path for the standard isolated Python invocation; that correction is tooling-only and does not change the installed binary.
+
+Six rendered Simulator routes passed **40/40 steps and 11,084/11,084 lighting-validated frames**, covering journey/cellar, upstairs pursuit, wall contact, cutaways, recovery and pressure. Those captures exercise the core implementation at `d56cfad`; the later `c2163c7` change adds the cable preview's persistent startup condition, leaving ordinary Simulator behaviour unchanged. All three floors were visited. The final standard check compiles and tests the current source.
+
+Twenty physical still controls cover workshop, upper, cellar, east exterior and a doorway with an outside hero/inside guard. Every render model has explicit no-IBL binding; each enabled candle has an actual shadow component. Actor metadata confirms separate ground/upper/cellar/outside receivers, including different hero and guard zones at the doorway. Central indoor image regions respond strongly to candles (mean absolute RGB differences **30.69–39.16** on removal), while SUN removal changes them only **0.03–0.13**. The outdoor region responds to SUN removal (**71.31**) and is byte-identical with candles disabled. Indoor pairs are not pixel-identical, so this is strong candle/sunset separation evidence, not a claim of mathematically exact raster isolation. The [evidence](playable-house-lighting/evidence.json) records exact regions, actual component states and limits.
+
+Two ordinary scripted routes also passed on the physical phone: journey and upstairs pursuit, **12/12 steps and 6,415 lighting-validated frames**. They verify actual movement, stairs, combat, pursuit and floor transitions in the lit renderer. Journey mean/p99 frame intervals were **17.84/42.02 ms**; pursuit **18.67/39.85 ms**. These short Debug runs include instrumentation and initial resource work; they do not establish sustained 60fps, thermal behaviour or memory use. No new human touch/controller acceptance is inferred from scripted input.
 
 The separate native-Mac shadow proof compiled the actual `HouseShadowBlockers` helper. With shadows disabled, proxy and absent captures were byte-identical across 786,432 pixels. With shadows enabled, the invisible proxy matched the opaque caster across 438,876 visible-floor pixels for both spot and fixed-projection sun. Compared with no caster, shadows affected 74,002 spotlight pixels and 54,128 sun pixels. These are native Mac results, not iPhone acceptance.
+
+The first low-sample Simulator pass showed noisy interior shading and an unreadable backlit hero. The final actual 512-sample bake and front-wall workshop candle improve that view. A zero SUN bias experiment introduced exterior acne, so the preview retains the native default bias. Small Simulator contact speckles were not reproduced in the inspected physical captures. The retained neutral diagnostic was genuinely recaptured after scene-builder changes; its PNG/pose bytes remained identical. The saved room's derived reference collection and real 512-sample bake were refreshed with all authored room geometry, UVs, materials, camera and lights unchanged; its JSON/HDR bytes also remained identical. Earlier physical reports retain their original source hashes.
+
+![Physical workshop lighting control](playable-house-lighting/phone-workshop.png)
+
+The image above is deliberately frozen for lighting comparison. The installed game is left in the [normal playable view](playable-house-lighting/phone-playable.png), with movement enabled.
 
 ## Reproduce
 
@@ -26,4 +40,4 @@ Use fresh capture directories. Each still requires a current readiness record an
 
 ## Known limits
 
-The approximation supplies static indirect diffuse colour, live shadowed direct light and fixed floor isolation. It does not provide dynamic global illumination, indirect lighting on animated actors, neutral production sprites, ray tracing or rebakes when doors move. The current camera orientation is required for the invisible physical shadow shell. Multi-floor stair transitions may temporarily enable more candles than a single floor. Sustained phone frame pacing, memory and visual acceptance must be reported independently.
+The approximation supplies static indirect diffuse colour, live shadowed direct light and fixed floor isolation. It does not provide dynamic global illumination, indirect lighting on animated actors, neutral production sprites, ray tracing or rebakes when doors move. The current camera orientation is required for the invisible physical shadow shell. Multi-floor stair transitions may temporarily enable more candles than a single floor. Sustained phone frame pacing, memory, human controls and visual acceptance remain open after the short scripted checks.
