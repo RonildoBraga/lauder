@@ -1,6 +1,6 @@
 # ADR 0033 — bounded candle-lighting comparison and aligned house floors
 
-**Date:** 1 December 2026. **Status:** implemented comparison; lighting acceptance pending supported-target evidence and review. **Tracking:** [#335](https://github.com/RonildoBraga/lauder/issues/335), following [#333](https://github.com/RonildoBraga/lauder/issues/333). The [plan](../prototype-plan.md) owns verification and review gates. No merge or delivery is assigned.
+**Date:** 1 December 2026. **Status:** implemented comparison; two basic physical pairs verified, full lighting acceptance pending effective positive controls and review. **Tracking:** [#335](https://github.com/RonildoBraga/lauder/issues/335), following [#333](https://github.com/RonildoBraga/lauder/issues/333). The [plan](../prototype-plan.md) owns verification and review gates. The later static phone check is authorised; no merge or TestFlight upload is assigned.
 
 ## Context
 
@@ -41,6 +41,8 @@ Camera cutaways must not change lighting ownership. Render-layer membership is d
 The fixture must cover actor independence across the doorway, candle falloff, sun exclusion indoors, room/floor isolation, covered/open roof comparison and white hit flashes. Actual captures must establish renderer behaviour; reading layer metadata alone is insufficient. Paired controls preserve marker geometry, use opaque sprite-alpha masks and include deliberately unfiltered candle controls to establish response at the same position. Partial comparisons cannot report acceptance. Simulator timing is not sustained iPhone performance evidence.
 
 The tested Simulator GPU reports no Apple6 support, which Apple's light-filtering APIs require. It visibly fails indoor sun exclusion; the fixture and runner identify this as an unsupported diagnostic rather than passing or silently selecting a new renderer. A private Mac Catalyst diagnostic on a supported GPU gives limited qualitative evidence, not a product-platform change or complete numeric/mobile acceptance. The [source-bound report](../reviews/candle-lighting-pilot.md) records the results. Normal gameplay retains its baked controls while the supported-target gate remains open.
+
+The later [physical iPhone follow-up](../reviews/candle-lighting-phone.md) passes the fixed-pose indoor sun-exclusion and candle-response pairs on A15 hardware. The extended exterior/upper positive controls remain ineffective, so zero change in their negative pairs does not establish isolation. The maintainer did not accept the appearance and requested a review of the lighting approach before further implementation. If this pilot is continued, fix its bounded probes and inspect placement, falloff/power, visible-face normals and renderer response before attributing the result or extending the technique. No full renderer adoption, animated gameplay or sustained phone performance follows from this static result.
 
 ## Verification and next gate
 

@@ -4,6 +4,8 @@ Codex — implementer. Checked on 1 December 2026 for [#335](https://github.com/
 
 Implementation/evidence commit `22413c59e09087d49871c6c1a7c8d3ed2380f747`; subsequent report-only changes do not change application or capture inputs.
 
+**Later physical follow-up:** the [iPhone report](candle-lighting-phone.md) records the authorised cable preview and two passing basic comparisons, plus ineffective exterior/upper positive controls. The sections below retain the original pre-phone checkpoint and its limitations.
+
 **Outcome:** the house alignment is implemented. The candle diagnostic is implemented, but room lighting is **not accepted for normal gameplay**. The tested Simulator GPU lacks the required light-filtering capability and visibly leaks sun indoors. Limited native-Mac observations are recorded separately; iPhone acceptance and performance remain unverified. No merge or deployment is assigned.
 
 ## Saved source and house alignment
