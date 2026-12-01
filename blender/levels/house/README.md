@@ -49,6 +49,32 @@ flags remain unchanged. Use normal Collection/View Layer editing. Saving a
 changed source still requires deliberate export/provenance checks below, even
 when runtime JSON is unchanged.
 
+## Lighting preview
+
+The [shared sunset profile](../../../docs/decisions/0032-shared-sunset-lighting.md)
+uses actual key/fill SUNs in the saved **Lighting** Collection. Edit their
+orientation, colour and energy, and the scene exposure; export reads those saved
+properties. Saved-light export, all four floor presets and preview behaviour are
+checked; the plan records remaining app/rendered gates.
+Keep the four existing floor View Layers and structural ownership unchanged.
+
+For the current project preview, open `blender/lighting/preview.py` in Blender's
+Text Editor and run it once per session, or use the MCP equivalent. Return to
+the 3D Viewport; its **Lauder** tab contains the **Lauder lighting** panel.
+**Sunset preview** validates the profile and selects scene-lit Material Preview; **Solid editing** returns to
+neutral Solid shading. Colour, Energy and Exposure controls edit the scene
+intentionally; mode selection itself does not save, export or start play. This
+session script replaces the obsolete Game Look preview and is not an
+installed/autoloaded extension. Invalid/hidden SUN data refuses preview without
+changing its mode. Registration preserves the MCP connection; source-file hashes
+remain unchanged by registration/mode selection. App/sprite appearance and review
+gates remain in the [plan](../../../docs/prototype-plan.md).
+
+Use the [pipeline lighting contract](../../../docs/sprite-asset-pipeline.md#shared-lighting)
+for direction/colour units, native calibration and affected capture requirements.
+The editor preview does not establish the final Unlit sprite appearance: lighting
+edits require deliberate export and fresh captures.
+
 ## Export and validate
 
 Edit the saved source, then explicitly export in a separate background process:

@@ -8,7 +8,7 @@ Use Swift 6, RealityKit, SwiftUI and Swift Testing, with one app/module and one 
 
 | Owner | Responsibility | Boundary |
 | --- | --- | --- |
-| Saved Blender level + exporter | Authored spatial content, visual hierarchy, level/section tags and a validated generated level resource | No runtime action, input or damage authority |
+| Saved Blender level + exporter | Authored spatial content, visual hierarchy, level/section tags and checked lighting/content resources | No runtime action, input or damage authority |
 | Level loader / DungeonLayout | Decode/check generated data and expose typed geometry, connections, markers and render definitions | No independently maintained Swift copy of the authored level |
 | Game / LauderApp / GameSession | Stable world lifetime, activity/idle timer, exploring/Pause/Resume/Restart modes | No duplicate spatial or combat state |
 | GameControls / InputRules / TouchInput | Shared keyboard/controller/touch intents, capture generations, command priority and neutral gates | No action legality, stamina or damage |
@@ -36,6 +36,8 @@ Blender owns where content is and how it is grouped. Swift owns how movement, co
 
 The migration preserves existing structure, IDs, ordering and labels, with only bounded numeric export differences recorded in the [plan](prototype-plan.md#verification-status). It introduces no second map, arbitrary mesh collider, navmesh or streamed world. New geometry support follows a demonstrated need and a separate bounded task. Earlier editable Swift literals remain historical migration evidence. For image production, a derived Simulator snapshot records the actual construction from exported data, including Swift Float32 transforms and generated caps. That bridge shares runtime geometry without duplicating its resolver in Python; it is not another authoring source.
 
+[ADR 0032](decisions/0032-shared-sunset-lighting.md) defines shared sunset lighting. Saved SUN objects and exposure export through the world definition; capture and native-light consumers resolve that checked profile rather than owning separate lighting constants. The [pipeline](sprite-asset-pipeline.md#shared-lighting) owns calibration and baked-image limits. The preview script is editor tooling and has no runtime, export or save authority. Implementation/check status belongs in the plan.
+
 ## Rules and presentation
 
 `GameWorld` samples shared input, retains fresh edges until a fixed tick and advances one authoritative simulation at 120 Hz with bounded catch-up. Slow direct callers also subdivide contact intervals. Accepted attacks/dodges commit direction and spend stamina once; animation and pictures consume their phase/progress. The [input contract](prototype-plan.md#input-and-interaction-contract) owns mapping and priority.
@@ -54,7 +56,7 @@ The scene-sprite candidate uses two actor appearances and modular house images. 
 
 Visual parents retain authored storey/section ownership after image children attach. Outdoor house reductions select existing storey/base lines and add an opaque cap; indoor floors, partitions and props remain ineligible while outside. Entering shows the occupied room/floor and hides overhead content. Stable body boxes and restoration holds avoid pose-triggered flicker. Crossing groups use child clipping in their aligned parent frame. The low retained base/cap is an explicit readability trade-off. [ADR 0029](decisions/0029-sealed-section-cutaway-pilot.md) preserves the house/tall/passage evidence.
 
-Native outdoor terrain, spatial cues and UI keep their own presentation. Baked images do not receive live relighting or dynamic cast shadows. Exported RGB/unlit intent uses the fixed capture shader/light profile rather than arbitrary source textures or shader nodes. Native 3D controls receive exported roughness/metallic values; image captures retain their fixed profile. Unsupported source material settings are rejected. Part captures exclude cross-part shadows/AO so hiding a roof cannot leave its shadow painted on the floor. The old workshop face atlas is a mutually exclusive Debug control. Scene preparation blocks input/simulation until every required family and binding validates, then requires neutral input; there is no silent mesh fallback.
+Native outdoor terrain, spatial cues and UI keep their own presentation. Baked images do not receive live relighting or dynamic cast shadows. Exported RGB/unlit intent retains the bounded capture shader; the checked world lighting profile supplies shared lighting intent rather than arbitrary source textures or shader nodes. Native 3D controls receive exported roughness/metallic values; image captures retain their fixed profile. Unsupported source material settings are rejected. Part captures exclude cross-part shadows/AO so hiding a roof cannot leave its shadow painted on the floor. The old workshop face atlas is a mutually exclusive Debug control. Scene preparation blocks input/simulation until every required family and binding validates, then requires neutral input; there is no silent mesh fallback.
 
 ## Lifecycle and verification
 
