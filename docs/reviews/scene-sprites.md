@@ -2,6 +2,8 @@
 
 Codex — implementer. Candidate for [#327](https://github.com/RonildoBraga/lauder/issues/327), checked on 1 December 2026 with Xcode 27.2 and an iPhone 17 Simulator. This is source/Simulator evidence, not phone acceptance or a new TestFlight delivery.
 
+**Historical source:** `ad03605`. Counts and commands below describe that capture. [The Blender migration report](blender-world-authoring.md) records current inputs and results. In #331, `--sprite-pilot` alone selects the full scene; adding `--house-textures` explicitly selects the separate legacy workshop control.
+
 ## Actual coverage
 
 Hero and equipment use the unchanged 416-frame appearance. Both sentries use the separate orange, long-sword/no-shield appearance: 736 frames covering idle, walk/run, backward/strafe, sweep, thrust and hit. The house uses 74 pre-rendered primitive archetypes serving 133 independently visible instances, including floors, stairs, caps, doors and retained fixtures. Images use ordinary capture-matched 3D depth surfaces; existing rules still own collision, elevation, membership and combat.

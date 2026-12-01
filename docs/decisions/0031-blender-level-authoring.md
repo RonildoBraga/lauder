@@ -1,6 +1,6 @@
 # ADR 0031 — Blender-authored level content
 
-**Date:** 1 December 2026. **Status:** implemented; export/capture parity and the standard check pass. Rendered validation and independent review remain pending. **Tracking:** [#329](https://github.com/RonildoBraga/lauder/issues/329). This is an unmerged candidate, not a release. The [current plan](../prototype-plan.md) owns live status.
+**Date:** 1 December 2026. **Status:** implemented; [source, native and rendered Simulator checks pass](../reviews/blender-world-authoring.md). Independent review remains pending. **Tracking:** [#329](https://github.com/RonildoBraga/lauder/issues/329) / [PR #331](https://github.com/RonildoBraga/lauder/pull/331). This is an unmerged candidate, not a release. The [current plan](../prototype-plan.md) owns live status.
 
 ## Context and authority
 
@@ -31,7 +31,7 @@ The exporter/loader contract is a maintained boundary. Source primitive RGB/unli
 
 ## Verification gates
 
-Export/capture parity, portable and scratch-source controls, the full standard check and built Release bundle resource bytes pass. The [plan](../prototype-plan.md#verification-status) records measurements and remaining rendered/review gates; phone performance, merge and delivery are not claimed. Preserve these gates for later content changes:
+Export/capture parity, portable and scratch-source controls, the full standard check, twelve rendered routes, ten static views and normal Release startup pass. The [verification report](../reviews/blender-world-authoring.md) records source-bound evidence; the [plan](../prototype-plan.md#verification-status) owns remaining review gates. Phone performance, merge and delivery are not claimed. Preserve these gates for later content changes:
 
 1. Export the current house with complete layout/visual/section coverage and compare it with the pre-migration content, including both stairs, doors, floors, encounter and pickup markers.
 2. Reject malformed resources and stale exports; verify source/provenance and packaged bytes without requiring Blender in normal app checks.

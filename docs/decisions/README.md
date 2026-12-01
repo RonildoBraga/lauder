@@ -16,7 +16,7 @@ Records retain their original assignments, alternatives and evidence. An old sta
 | [0027 — Workshop textures](0027-workshop-texture-pilot.md) | Retained bounded Debug control; its build-59 Release use is historical and the scene candidate uses ADR 0030 |
 | [0029 — Sealed sections](0029-sealed-section-cutaway-pilot.md) | Adopted opaque cutaways and concealed interior ownership; house/tall/passage evidence remains source-bound |
 | [0030 — Scene sprites](0030-scene-sprite-presentation.md) | Unmerged hero/sentry/modular-house candidate, shared resources and fixed image budgets; current review gates are in the plan |
-| [0031 — Blender level authoring](0031-blender-level-authoring.md) | Implemented single editable house source and generated layout/visual/section data; export/check parity passes, rendered validation and review pending |
+| [0031 — Blender level authoring](0031-blender-level-authoring.md) | Implemented single editable house source and generated layout/visual/section data; source/native/rendered checks pass, independent review pending |
 
 These records have different degrees of retained scope. Their inclusion does not approve additional content, new rendering systems or every proposed follow-up.
 

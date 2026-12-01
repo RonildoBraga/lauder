@@ -1,6 +1,6 @@
 # Asset pipeline
 
-This is the canonical contract for level, pose and image production. [CONTRIBUTING](../CONTRIBUTING.md#world-and-animation-authoring) owns contributor commands; the [prototype plan](prototype-plan.md) owns implementation/review/delivery status. The filename is retained for stable links. [ADR 0031](decisions/0031-blender-level-authoring.md) defines the implemented Blender level migration; remaining rendered/review gates are in the plan. Historical captures and release reports remain in [history](history/README.md).
+This is the canonical contract for level, pose and image production. [CONTRIBUTING](../CONTRIBUTING.md#world-and-animation-authoring) owns contributor commands; the [prototype plan](prototype-plan.md) owns implementation/review/delivery status. The filename is retained for stable links. [ADR 0031](decisions/0031-blender-level-authoring.md) defines the implemented Blender level migration. Historical captures and release reports remain in [history](history/README.md).
 
 ## Sources and generated outputs
 
@@ -16,7 +16,7 @@ Generated JSON/PNG files are delivery artifacts, not another editable model. Aut
 
 ## Level authoring
 
-The #329 direction is saved Blender source → exporter → validated level JSON → Swift gameplay/presentation. One export carries layout and visual/section data so moving a wall does not require an independently edited Swift literal or another manually maintained Blender copy. The migration preserves existing structure/IDs/order/labels and passes export/capture parity plus the standard check; ordinary rendered routes, static inspection and actual Release startup remain separate pending gates in the plan.
+The #329 direction is saved Blender source → exporter → validated level JSON → Swift gameplay/presentation. One export carries layout and visual/section data so moving a wall does not require an independently edited Swift literal or another manually maintained Blender copy. The migration preserves existing structure/IDs/order/labels; the [source-bound report](reviews/blender-world-authoring.md) records export/capture parity, native checks, rendered routes, static inspection and actual Release startup. The plan owns remaining review/delivery gates.
 
 The source supplies actual editable visual meshes, semantic marker geometry, transforms, floors, stairs/connections, named markers and visibility grouping; unchanged bootstrap JSON embedded in a scene is not a geometry export. Swift retains movement/collision/navigation algorithms, room/door membership, combat/action timing, input and progression. Runtime does not execute Blender or authoring scripts. Content validation must reject missing/duplicate IDs, broken references, invalid numeric/transform data and incomplete ownership before play. Do not fall back to a stale built-in layout after a load failure.
 
