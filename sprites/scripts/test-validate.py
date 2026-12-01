@@ -310,6 +310,13 @@ class PilotMutations(unittest.TestCase):
         self.data["capture"]["actualSettings"]["exposure"] = struct.unpack(">f", struct.pack(">I", bits + 1))[0]
         self.refuses("Actual render setting mismatch: exposure")
 
+    def test_actual_world_lamp_colour_energy_and_direction_must_match(self):
+        for name in ("key", "fill"):
+            for field, value in (("colour", [1,1,1]), ("energy", 9), ("direction", [0,-1,0])):
+                self.data = copy.deepcopy(self.baseline)
+                self.data["capture"]["actualSettings"][name][field] = value
+                with self.subTest(name=name, field=field): self.refuses("differs from world profile")
+
     def test_changed_source_during_capture_is_rejected(self):
         self.data["capture"]["sourceAfter"] = "0" * 64
         self.refuses()

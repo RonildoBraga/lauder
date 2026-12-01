@@ -3,12 +3,15 @@ import hashlib
 import json
 import math
 from pathlib import Path
+import sys
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "blender"))
+from lighting.profile import PROFILE_TOOL, validate_profile
 SOURCE = "blender/levels/house/house.blend"
 OUTPUT = "apple/sources/content/house-level.json"
 TOOLS = ["blender/levels/house/" + name for name in ("build.py", "export.py", "level.py")]
-TOOLS += ["blender/scripts/privacy.py"]
+TOOLS += ["blender/scripts/privacy.py", PROFILE_TOOL]
 LEVELS = {-1, 0, 1}
 
 
@@ -50,8 +53,9 @@ def section(value):
 
 
 def validate(data):
-    require(set(data) == {"version", "id", "layout", "presentation"}
-            and data["version"] == 1 and data["id"] == "house", "Unsupported world schema")
+    require(set(data) == {"version", "id", "layout", "presentation", "lighting"}
+            and data["version"] == 2 and data["id"] == "house", "Unsupported world schema")
+    validate_profile(data["lighting"])
     layout = data["layout"]
     expected = {"siteBounds", "buildingBounds", "interiorVolumes", "anchors", "areas", "anchorLevels",
                 "levels", "stairs", "encounters", "gate", "doorways", "spaces"}
@@ -162,7 +166,7 @@ def validate(data):
     require_unrotated_owner(stage["nodes"], stage["bindings"]["shortcutDoor"])
     for item in stage["cleared"]:
         require(item["node"] in stage_ids and item["encounter"] in {e["id"] for e in encounters}, "Missing cleared-enemy binding")
-    return {"version": 1, "levels": len(layout["levels"]), "stairs": len(stairs),
+    return {"version": 2, "levels": len(layout["levels"]), "stairs": len(stairs),
             "visualNodes": len(env["nodes"]) + len(stage["nodes"])}
 
 

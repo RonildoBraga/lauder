@@ -62,6 +62,7 @@ def main():
             output / "mannequin.log",
         )
         print("Checking the Blender-authored world export.", flush=True)
+        run([sys.executable, "-I", "-B", "blender/lighting/test-profile.py"], output / "lighting-tests.log")
         run([sys.executable, "-I", "-B", "blender/levels/house/verify.py"], output / "world.log")
         run([sys.executable, "-I", "-B", "blender/levels/house/test-level.py"], output / "world-tests.log")
         print("Checking bounded sprite capture payloads and provenance.", flush=True)

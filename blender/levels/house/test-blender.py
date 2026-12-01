@@ -37,7 +37,7 @@ baseline=read_scene()
 scene=bpy.context.scene
 checks=[]
 world=scene.collection.children['World visual meshes']
-assert set(scene.collection.children.keys())=={'World visual meshes','Semantic markers - wire'}
+assert set(scene.collection.children.keys())=={'World visual meshes','Semantic markers - wire','Lighting'}
 assert set(world.children.keys())=={'Outdoors','Cellar','Ground floor','Upper floor','Roof','Stairs and connections','Presentation helpers'}
 assert set(world.children['Stairs and connections'].children.keys())=={'Cellar to ground stairs','Ground to upper stairs'}
 assert all(not world.children[name].children for name in ('Outdoors','Cellar','Ground floor','Upper floor','Roof','Presentation helpers'))
@@ -58,6 +58,7 @@ def editor_state():
 for name,visible in presets.items():
  bpy.context.window.view_layer=scene.view_layers[name]
  bpy.context.view_layer.update()
+ assert all(find(identity).visible_get(view_layer=bpy.context.view_layer) for identity in ('lighting.key','lighting.fill'))
  for collection in bpy.data.collections:
   if collection.name in set.union(*presets.values())|{'Presentation helpers','Semantic markers - wire'}:
    for obj in collection.objects:
@@ -69,6 +70,17 @@ for name,visible in presets.items():
 bpy.context.window.view_layer=scene.view_layers['All levels']
 checks.append('saved All levels and three isolation presets show exactly their physical Collections')
 checks.append('all saved inspection presets preserve runtime export and editor state')
+load()
+lamp=find('lighting.key')
+lamp.data.energy=4.1
+lamp.data.color=(.8,.4,.2)
+lamp.rotation_euler.z+=.2
+bpy.context.view_layer.update()
+lit=read_scene()
+assert lit['lighting']!=baseline['lighting']
+assert {k:v for k,v in lit.items() if k!='lighting'}=={k:v for k,v in baseline.items() if k!='lighting'}
+checks.append('actual lamp edits change only exported lighting')
+load()
 wall=find('owner.wall.ground.6')
 wall.location.x-=0.125
 base=find('visual.environment.environment.wall-base.ground.6')
@@ -101,6 +113,19 @@ def refuse(label,mutation):
   checks.append(label);return
  raise AssertionError('invalid saved-object state accepted: '+label)
 refuse('duplicate stable IDs rejected',lambda:find('owner.wall.ground.6').__setitem__('ld_id','owner.wall.ground.5'))
+refuse('missing source lighting links rejected',lambda:bpy.context.scene.__delitem__('ld_lighting'))
+refuse('malformed source lighting links rejected',lambda:bpy.context.scene.__setitem__('ld_lighting','{'))
+refuse('missing source SUN rejected',lambda:bpy.data.objects.remove(find('lighting.fill'),do_unlink=True))
+refuse('wrong source lamp type rejected',lambda:setattr(find('lighting.key').data,'type','POINT'))
+refuse('hidden source SUN rejected',lambda:setattr(find('lighting.key'),'hide_render',True))
+refuse('hidden source Lighting collection rejected',lambda:setattr(bpy.context.scene.collection.children['Lighting'],'hide_viewport',True))
+refuse('shadowed source SUN rejected',lambda:setattr(find('lighting.key').data,'use_shadow',True))
+refuse('scaled source SUN rejected',lambda:setattr(find('lighting.key'),'scale',(1,2,1)))
+refuse('wrong source colour management rejected',lambda:setattr(bpy.context.scene.view_settings,'gamma',1.2))
+def extra_lamp():
+ data=bpy.data.lights.new('extra','SUN');obj=bpy.data.objects.new('extra',data)
+ obj['ld_id']='lighting.extra';obj['ld_kind']='light';bpy.context.scene.collection.objects.link(obj)
+refuse('extra source lamp rejected',extra_lamp)
 refuse('nonunit scale rejected',lambda:setattr(find('visual.environment.environment.wall-base.ground.6'),'scale',(1.2,1,1)))
 refuse('nonrectangular mesh rejected',lambda:setattr(find('visual.environment.environment.wall-base.ground.6').data.vertices[0].co,'x',0.01))
 refuse('rotated collision box rejected',lambda:setattr(find('marker.collision.wall.ground.6'),'rotation_euler',(0,0,0.1)))

@@ -13,6 +13,8 @@ assert bpy.app.background, "Never execute this recipe in the open artist session
 job_path = Path(sys.argv[sys.argv.index("--") + 1])
 job = json.loads(job_path.read_text())
 root = Path(job["root"])
+sys.path.insert(0, str(root / "blender"))
+from lighting.profile import actual_lights, linear
 recipe = job["recipe"]
 source = root / recipe["blend"]
 sha = lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
@@ -54,8 +56,6 @@ for box in job["frames"][0]["boxes"]:
     material = bpy.data.materials.new("Sprite / " + name)
     material.use_nodes = True
     node = material.node_tree.nodes.get("Principled BSDF")
-    def linear(value):
-        return value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4
     node.inputs["Base Color"].default_value = (*[linear(value) for value in box["colour"]], 1)
     node.inputs["Roughness"].default_value = 0.9
     obj.data.materials.append(material)
@@ -84,6 +84,7 @@ for name in ("key", "fill"):
     position = C @ Vector(light["position"])
     obj.rotation_euler = (-position).to_track_quat("-Z", "Y").to_euler()
     obj.data.energy = light["energy"]
+    obj.data.color = [linear(v) for v in light["colour"]]
     obj.data.use_shadow = False
     lights[name] = obj
 world = bpy.data.worlds.new("Sprite fixed world")
@@ -149,9 +150,7 @@ actual = {"engine": scene.render.engine, "samples": scene.eevee.taa_render_sampl
           "sequencer": scene.render.use_sequencer, "format": scene.render.image_settings.file_format,
           "colourMode": scene.render.image_settings.color_mode, "depth": scene.render.image_settings.color_depth,
           "pixelAspect": [scene.render.pixel_aspect_x, scene.render.pixel_aspect_y]}
-for name, light in lights.items():
-    direction = C.to_3x3() @ (light.rotation_euler.to_quaternion() @ Vector((0, 0, -1)))
-    actual[name] = {"direction": list(direction), "energy": light.data.energy}
+actual.update(actual_lights(lights, C))
 record = {"blenderVersion": bpy.app.version_string, "blenderBuildHash": bpy.app.build_hash.decode(),
           "actualSettings": actual, "sourceBefore": before, "sourceAfter": sha(source),
           "linkedInputs": linked, "maximumProjectionErrorPixels": maximum_projection_error,

@@ -128,6 +128,7 @@
     "weaponHeight": 1.08
   },
   "hasShield": false,
+  "lightingSource": "apple/sources/content/house-level.json",
   "maximumPageDimension": 2048,
   "maximumRuntimeRGBABytes": 67108864,
   "packingGutterPixels": 1,
@@ -165,25 +166,7 @@
     "displayDevice": "sRGB",
     "ditherIntensity": 0,
     "engine": "BLENDER_EEVEE",
-    "exposure": 0.63,
-    "fill": {
-      "energy": 1.2,
-      "position": [
-        -5,
-        4,
-        -2
-      ]
-    },
     "gamma": 1,
-    "key": {
-      "energy": 3.4,
-      "position": [
-        3,
-        8,
-        5
-      ]
-    },
-    "lightUnits": "Initial Blender SUN energies, preserving world directions and 3400:1200 ratio; not a lux conversion or measured RealityKit colour match",
     "look": "None",
     "motionBlur": false,
     "outputColourSpace": "sRGB",

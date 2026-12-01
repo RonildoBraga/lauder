@@ -1,20 +1,29 @@
 {
-  "version": 1,
-  "camera": {"pitchDegrees": 35, "yawDegrees": 45},
-  "pixelsPerMetre": 40,
+  "camera": {
+    "pitchDegrees": 35,
+    "yawDegrees": 45
+  },
   "canvasPaddingPixels": 4,
-  "packingGutterPixels": 1,
-  "transparentRGBBleedPixels": 2,
+  "lightingSource": "apple/sources/content/house-level.json",
   "maximumPageDimension": 2048,
-  "targetRGBABytes": 8388608,
   "maximumRGBABytes": 33554432,
+  "packingGutterPixels": 1,
+  "pixelsPerMetre": 40,
   "render": {
-    "engine": "BLENDER_EEVEE", "samples": 16,
-    "key": {"position": [3, 8, 5], "energy": 3.4},
-    "fill": {"position": [-5, 4, -2], "energy": 1.2},
-    "displayDevice": "sRGB", "viewTransform": "Standard", "look": "None",
-    "exposure": 0.63, "gamma": 1, "ditherIntensity": 0,
-    "shadows": false, "motionBlur": false, "depthOfField": false,
-    "compositing": false, "sequencer": false
-  }
+    "compositing": false,
+    "depthOfField": false,
+    "displayDevice": "sRGB",
+    "ditherIntensity": 0,
+    "engine": "BLENDER_EEVEE",
+    "gamma": 1,
+    "look": "None",
+    "motionBlur": false,
+    "samples": 16,
+    "sequencer": false,
+    "shadows": false,
+    "viewTransform": "Standard"
+  },
+  "targetRGBABytes": 8388608,
+  "transparentRGBBleedPixels": 2,
+  "version": 1
 }

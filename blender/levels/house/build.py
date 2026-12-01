@@ -12,6 +12,7 @@ from mathutils import Matrix, Quaternion, Vector
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from level import ROOT, SOURCE, require, validate
+from lighting.profile import LIGHT_IDS, linear
 sys.path.insert(0, str(ROOT / "blender/scripts"))
 from privacy import forget_local_paths
 
@@ -31,16 +32,35 @@ def main():
     original = json.loads(source.read_text())
     validate(original)
     document = copy.deepcopy(original)
+    lighting = document.pop("lighting")
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     scene.unit_settings.system = "METRIC"
     scene.unit_settings.scale_length = 1
-    scene["ld_world_version"] = 1
+    scene["ld_world_version"] = 2
     scene["ld_world_id"] = "house"
     visuals = bpy.data.collections.new("World visual meshes")
     semantics = bpy.data.collections.new("Semantic markers - wire")
     scene.collection.children.link(visuals)
     scene.collection.children.link(semantics)
+    lamps = bpy.data.collections.new("Lighting")
+    scene.collection.children.link(lamps)
+    scene["ld_lighting"] = json.dumps({"version": 1, "id": "sunset", **LIGHT_IDS}, sort_keys=True)
+    scene.view_settings.exposure = lighting["exposure"]
+    scene.display_settings.display_device = "sRGB"
+    scene.view_settings.view_transform = "Standard"
+    scene.view_settings.look = "None"
+    scene.view_settings.gamma = 1
+    for name, identity in LIGHT_IDS.items():
+        spec = lighting[name]
+        data = bpy.data.lights.new(identity, "SUN")
+        data.energy = spec["energy"]
+        data.color = [linear(v) for v in spec["colour"]]
+        data.use_shadow = False
+        lamp = bpy.data.objects.new(identity, data)
+        lamp["ld_id"], lamp["ld_kind"] = identity, "light"
+        lamp.rotation_euler = (C.to_3x3() @ Vector(spec["direction"])).to_track_quat("-Z", "Y").to_euler()
+        lamps.objects.link(lamp)
     objects = {}
 
     def material(colour, unlit=False, roughness=1, metallic=0):

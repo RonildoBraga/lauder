@@ -14,6 +14,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from png import alpha_bounds, read
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "blender"))
+from lighting.profile import PROFILE_TOOL, WORLD_SOURCE, resolve_recipe, validate_capture_lights
 OUTPUT = "sprites/atlas"
 FAMILIES = {
     "hero": {"recipe": "sprites/mannequin.json", "output": OUTPUT, "prefix": "mannequin-atlas",
@@ -64,6 +66,7 @@ def validate_recipe(recipe, actor):
 
 
 TOOLS = ["sprites/scripts/" + name for name in ("export.py", "bake.py", "Sample.swift", "png.py", "validate.py")]
+TOOLS += [PROFILE_TOOL, WORLD_SOURCE]
 
 
 def sha(path):
@@ -209,7 +212,7 @@ def validate(root=ROOT, output=None, runtime=True, actor="hero"):
     root = Path(root)
     profile = family(actor)
     output = Path(output) if output else root / profile["output"]
-    recipe = json.loads((root / profile["recipe"]).read_text())
+    recipe = resolve_recipe(json.loads((root / profile["recipe"]).read_text()), root)
     data = json.loads((output / (profile["prefix"] + ".json")).read_text())
     validate_recipe(recipe, actor)
     finite(recipe)
@@ -253,12 +256,7 @@ def validate(root=ROOT, output=None, runtime=True, actor="hero"):
         require(actual[key] == expected, "Actual render setting mismatch: " + key)
     require(actual["format"] == "PNG" and actual["colourMode"] == "RGBA" and actual["depth"] == "8"
             and actual["pixelAspect"] == [1, 1], "Actual image encoding mismatch")
-    for name in ("key", "fill"):
-        position = recipe["render"][name]["position"]
-        length = math.sqrt(sum(value * value for value in position))
-        require(abs(actual[name]["energy"] - recipe["render"][name]["energy"]) < 0.00001
-                and max(abs(a + b / length) for a, b in zip(actual[name]["direction"], position)) < 0.00001,
-                "Actual fixed world light mismatch")
+    validate_capture_lights(actual, recipe["render"])
     require(data["directionsDegrees"] == recipe["directionsDegrees"] == [-135, -90, -45, 0, 45, 90, 135, 180],
             "Heading convention/mirroring mismatch")
     require(data["camera"] == recipe["camera"] and data["render"] == recipe["render"], "Capture settings drift")

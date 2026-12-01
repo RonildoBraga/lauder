@@ -4,6 +4,7 @@ import copy
 import hashlib
 import importlib.util
 import json
+import struct
 from pathlib import Path
 import tempfile
 import unittest
@@ -23,7 +24,7 @@ class HouseTests(unittest.TestCase):
         return {'version':1,'boxes':[first,second]}
 
     def fixture(self,folder):
-        recipe=json.loads((house.ROOT/house.RECIPE).read_text())
+        recipe=house.resolve_recipe(json.loads((house.ROOT/house.RECIPE).read_text()),house.ROOT)
         source=self.source();frames=export.plan(source,recipe);self.assertEqual(len(frames),1)
         frame=frames[0];width,height=frame['canvas']['size']
         pixels=bytearray(width*height*4)
@@ -41,7 +42,12 @@ class HouseTests(unittest.TestCase):
               'sourceSnapshotSHA256':hashlib.sha256(house.canonical(source)).hexdigest(),
               'codeProvenance':{n:house.sha(house.ROOT/n) for n in house.CODE},
               'capture':{'mode':'isolated-fixed-camera-box-sprites','frames':1,
-                         'maximumProjectionErrorPixels':0,'shadows':False,'ambientOcclusion':False}}
+                         'maximumProjectionErrorPixels':0,'shadows':False,'ambientOcclusion':False,
+                         'exposure':struct.unpack('>f',struct.pack('>f',recipe['render']['exposure']))[0],
+                         'lights':{name:{'direction':[-v for v in recipe['render'][name]['position']],
+                                         'energy':recipe['render'][name]['energy'],
+                                         'colour':recipe['render'][name]['colour']}
+                                   for name in ('key','fill')}}}
         (folder/'house-sprites.json').write_bytes(house.canonical(data))
         return data
 
@@ -71,6 +77,9 @@ class HouseTests(unittest.TestCase):
                        lambda d:d['pages'][0].update(sha256='0'*64),
                        lambda d:d.update(rgba8BaseBytes=d['rgba8BaseBytes']+4),
                        lambda d:d['capture'].update(shadows=True),
+                       lambda d:d['capture'].update(exposure=0),
+                       lambda d:d['capture']['lights']['key'].update(colour=[1,1,1]),
+                       lambda d:d['capture']['lights']['fill'].update(direction=[0,-1,0]),
                        lambda d:d['capture'].update(mode='whole-scene-backdrop'),
                        lambda d:d['inputs'].update({house.RECIPE:'0'*64}),
                        lambda d:d['frames'][0].update(alphaBounds=[0,0,1,1])]

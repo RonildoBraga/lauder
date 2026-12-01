@@ -5,6 +5,7 @@ import itertools
 import json
 import math
 import re
+import struct
 from pathlib import Path
 import sys
 
@@ -12,6 +13,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from png import alpha_bounds, read
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "blender"))
+from lighting.profile import PROFILE_TOOL, resolve_recipe, validate_capture_lights
 OUTPUT = 'sprites/atlas/environment/house'
 RECIPE = 'sprites/environment/house.json'
 TOOLS = [RECIPE, 'sprites/scripts/house-export.py', 'sprites/scripts/house-bake.py',
@@ -21,6 +24,7 @@ TOOLS = [RECIPE, 'sprites/scripts/house-export.py', 'sprites/scripts/house-bake.
          'blender/levels/house/house.blend', 'blender/levels/house/manifest.json',
          'blender/levels/house/export.py', 'blender/levels/house/level.py',
          'apple/sources/content/house-level.json']
+TOOLS += [PROFILE_TOOL]
 CODE = ['apple/sources/world/EnvironmentPresentation.swift', 'apple/sources/world/DuelStage.swift',
         'apple/sources/world/SealedSectionPresentation.swift', 'apple/sources/gameplay/DungeonLayout.swift',
         'apple/sources/content/WorldDefinition.swift', 'apple/sources/world/WorldPresentationDefinition.swift']
@@ -101,7 +105,7 @@ def canvas(box, recipe):
 def validate(root=None, folder=None):
     root = Path(root or ROOT)
     folder = Path(folder or root / OUTPUT)
-    recipe = json.loads((root / RECIPE).read_text())
+    recipe = resolve_recipe(json.loads((root / RECIPE).read_text()), root)
     data = json.loads((folder / 'house-sprites.json').read_text())
     require(data['version'] == 1 and data['recipe'] == recipe and data['mipmaps'] is False, 'recipe/schema')
     require(data['camera'] == recipe['camera'] == {'pitchDegrees':35,'yawDegrees':45}
@@ -161,6 +165,9 @@ def validate(root=None, folder=None):
         require(bounds[0]>=1 and bounds[1]>=1 and bounds[2]<=r[2]-1 and bounds[3]<=r[3]-1,
                 'transparent alpha-test packing border')
     capture=data['capture']
+    require(capture['exposure'] == struct.unpack('>f', struct.pack('>f', recipe['render']['exposure']))[0],
+            'actual capture exposure mismatch')
+    validate_capture_lights(capture['lights'], recipe['render'])
     require(capture['mode']=='isolated-fixed-camera-box-sprites' and capture['frames']==len(frames)
             and capture['maximumProjectionErrorPixels']<=.02 and capture['shadows'] is False
             and capture['ambientOcclusion'] is False, 'actual camera and isolation evidence')

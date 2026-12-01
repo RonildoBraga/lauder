@@ -4,6 +4,59 @@ import simd
 /// The checked export owns authored layout values. Swift owns movement and gameplay policy.
 /// Presentation is decoded separately, keeping this reader usable by the standalone pose sampler.
 struct WorldDefinition: Decodable, Sendable {
+  struct Lighting: Decodable, Sendable {
+    struct Light: Decodable, Sendable {
+      let direction: [Float]
+      let colour: [Float]
+      let energy: Float
+
+      private enum CodingKeys: String, CodingKey { case direction, colour, energy }
+
+      init(from decoder: Decoder) throws {
+        try WorldDefinition.requireFields(["direction", "colour", "energy"], from: decoder)
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        direction = try values.decode([Float].self, forKey: .direction)
+        colour = try values.decode([Float].self, forKey: .colour)
+        energy = try values.decode(Float.self, forKey: .energy)
+      }
+
+      fileprivate func validate() throws {
+        guard direction.count == 3 && direction.allSatisfy(\.isFinite),
+          abs(simd_length(SIMD3<Float>(direction[0], direction[1], direction[2])) - 1)
+            <= 0.0001,
+          colour.count == 3 && colour.allSatisfy({ $0.isFinite && (0...1).contains($0) }),
+          energy.isFinite && energy > 0 && energy <= 20
+        else { throw Failure.invalid("lighting direction/colour/energy") }
+      }
+    }
+
+    let version: Int
+    let id: String
+    let exposure: Float
+    let key: Light
+    let fill: Light
+
+    private enum CodingKeys: String, CodingKey { case version, id, exposure, key, fill }
+
+    init(from decoder: Decoder) throws {
+      try WorldDefinition.requireFields(
+        ["version", "id", "exposure", "key", "fill"], from: decoder)
+      let values = try decoder.container(keyedBy: CodingKeys.self)
+      version = try values.decode(Int.self, forKey: .version)
+      id = try values.decode(String.self, forKey: .id)
+      exposure = try values.decode(Float.self, forKey: .exposure)
+      key = try values.decode(Light.self, forKey: .key)
+      fill = try values.decode(Light.self, forKey: .fill)
+    }
+
+    func validate() throws {
+      guard version == 1 && id == "sunset" && exposure.isFinite && (-4...4).contains(exposure)
+      else { throw Failure.invalid("lighting profile/exposure") }
+      try key.validate()
+      try fill.validate()
+    }
+  }
+
   struct Volume: Decodable, Sendable {
     let level: Int
     let bounds: [Float]
@@ -122,6 +175,21 @@ struct WorldDefinition: Decodable, Sendable {
   let version: Int
   let id: String
   let layout: Layout
+  let lighting: Lighting
+
+  private struct FieldKey: CodingKey {
+    let stringValue: String
+    var intValue: Int? { nil }
+    init?(stringValue: String) { self.stringValue = stringValue }
+    init?(intValue: Int) { return nil }
+  }
+
+  private static func requireFields(_ expected: Set<String>, from decoder: Decoder) throws {
+    let fields = try decoder.container(keyedBy: FieldKey.self).allKeys
+    guard Set(fields.map(\.stringValue)) == expected else {
+      throw Failure.invalid("lighting fields")
+    }
+  }
 
   static let shared: Self = {
     guard let url = Bundle.main.url(forResource: "house-level", withExtension: "json") else {
@@ -179,7 +247,8 @@ struct WorldDefinition: Decodable, Sendable {
         && min(a.maximum.y, b.maximum.y) - max(a.minimum.y, b.minimum.y) > 0.00001
     }
     let l = layout
-    try require(version == 1 && id == "house", "unsupported schema/world identity")
+    try require(version == 2 && id == "house", "unsupported schema/world identity")
+    try lighting.validate()
     try require(rectangle(l.siteBounds) && rectangle(l.buildingBounds), "site/building bounds")
     let site = Self.rect(l.siteBounds)
     let building = Self.rect(l.buildingBounds)

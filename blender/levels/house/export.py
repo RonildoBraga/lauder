@@ -11,6 +11,7 @@ from mathutils import Matrix, Vector
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from level import ROOT, SOURCE, OUTPUT, TOOLS, canonical, require, sha, validate
+from lighting.profile import read_blender
 
 C = Matrix(((-1, 0, 0, 0), (0, 0, 1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
 _principled_defaults = None
@@ -213,13 +214,14 @@ def complete_scene():
 
 
 def read_scene():
+    lighting = read_blender(bpy.context.scene, C)
     with complete_scene():
-        return read_complete_scene()
+        return read_complete_scene(lighting)
 
 
-def read_complete_scene():
+def read_complete_scene(lighting):
     scene = bpy.context.scene
-    require(scene.get("ld_world_version") == 1 and scene.get("ld_world_id") == "house", "Not an authored house level")
+    require(scene.get("ld_world_version") == 2 and scene.get("ld_world_id") == "house", "Not an authored house level")
     objects = {}
     for obj in scene.objects:
         identity = obj.get("ld_id")
@@ -273,6 +275,8 @@ def read_complete_scene():
         if component == "maximum": return values(high)
         raise ValueError("Unsupported semantic marker component")
     data = resolve(template)
+    require("lighting" not in data, "Lighting must come from actual SUN objects, not source structure numbers")
+    data["lighting"] = lighting
     # Clipping bounds are authored in these owners' world-aligned frames. Rotated roofs
     # and ramps remain supported; opening/crossing owners cannot rotate those bounds.
     clip_ids = [("environment", item["node"]) for item in data["presentation"]["environment"]["section"]["pieces"]

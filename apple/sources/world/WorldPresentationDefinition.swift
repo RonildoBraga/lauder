@@ -132,7 +132,7 @@ struct WorldPresentationDefinition: Decodable, Sendable {
 
   static func load(data: Data) throws -> Self {
     let document = try JSONDecoder().decode(Document.self, from: data)
-    guard document.version == 1 && document.id == "house" else {
+    guard document.version == 2 && document.id == "house" else {
       throw Failure.invalid("unsupported document")
     }
     try document.presentation.validate(layout: WorldDefinition.load(data: data).layout)

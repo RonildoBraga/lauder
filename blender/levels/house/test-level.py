@@ -25,6 +25,20 @@ class LevelTests(unittest.TestCase):
         self.assertEqual(proof["stairs"], 2)
         self.assertEqual(proof["visualNodes"], 182)
 
+    def test_missing_malformed_or_duplicated_lighting_is_refused(self):
+        mutations = [lambda d: d.pop("lighting"), lambda d: d.update(version=1),
+                     lambda d: d["lighting"].update(version=2),
+                     lambda d: d["lighting"].update(id="daytime"),
+                     lambda d: d["lighting"].update(exposure=float("nan")),
+                     lambda d: d["lighting"]["key"].update(direction=[0,0,0]),
+                     lambda d: d["lighting"]["key"].update(energy=0),
+                     lambda d: d["lighting"]["fill"].update(colour=[1,1,2]),
+                     lambda d: d["lighting"].update(ambient={})]
+        for mutate in mutations:
+            data = copy.deepcopy(self.baseline)
+            mutate(data)
+            with self.subTest(mutation=mutate), self.assertRaises(ValueError): validate(data)
+
     def test_visual_duplicate_ids_and_parent_cycles_are_refused(self):
         for mode in ("duplicate", "cycle", "missing-parent"):
             data = copy.deepcopy(self.baseline)

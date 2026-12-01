@@ -14,7 +14,7 @@ struct GameStartupTests {
     let readers: [@MainActor @Sendable () throws -> Data] = [
       { throw CocoaError(.fileNoSuchFile) },
       { Data("{not-json}".utf8) },
-      { Data("{\"version\":1,\"id\":\"house\",\"layout\":{}}".utf8) },
+      { Data("{\"version\":2,\"id\":\"house\",\"layout\":{}}".utf8) },
     ]
     for read in readers {
       let game = Game()

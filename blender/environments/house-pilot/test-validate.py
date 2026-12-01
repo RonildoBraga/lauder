@@ -158,6 +158,13 @@ class PayloadTests(unittest.TestCase):
         self.data["capture"]["exposure"] = struct.unpack(">f", struct.pack(">I", bits + 1))[0]
         self.refuses("Actual capture exposure mismatch")
 
+    def test_actual_world_lamp_colour_energy_and_direction_must_match(self):
+        for name in ("key", "fill"):
+            for field, value in (("colour", [1,1,1]), ("energy", 9), ("direction", [0,-1,0])):
+                self.data = copy.deepcopy(self.baseline)
+                self.data["capture"]["lights"][name][field] = value
+                with self.subTest(name=name, field=field): self.refuses("differs from world profile")
+
     def test_capture_projection_source_and_light_recipe_cannot_be_faked(self):
         self.data["capture"]["sourceAfter"] = "0" * 64
         self.refuses("Capture/source")

@@ -33,7 +33,7 @@ def main():
     parser.add_argument('--publish',action='store_true')
     parser.add_argument('--plan-only',action='store_true',help='report full-canvas upper bound without rendering or writing')
     args=parser.parse_args()
-    root=house.ROOT;recipe=json.loads((root/house.RECIPE).read_text())
+    root=house.ROOT;recipe=house.resolve_recipe(json.loads((root/house.RECIPE).read_text()),root)
     source=house.geometry(json.loads(args.layout.read_text()))
     frames=plan(source,recipe)
     dimensions,_=layout(frames,{f['id']:f['canvas']['size'] for f in frames},recipe['maximumPageDimension'])

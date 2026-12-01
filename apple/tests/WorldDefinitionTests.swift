@@ -19,7 +19,7 @@ struct WorldDefinitionTests {
 
   @Test func exportedHouseRetainsReviewedLayoutAndExistingAccessors() throws {
     let world = try WorldDefinition.load(url: resource())
-    #expect(world.version == 1 && world.id == "house")
+    #expect(world.version == 2 && world.id == "house")
     #expect(world.layout.levels.map(\.id) == [0, 1, -1])
     #expect(world.layout.levels.count == 3 && world.layout.stairs.count == 2)
     #expect(world.layout.doorways.count == 4 && world.layout.encounters.count == 2)
@@ -72,7 +72,7 @@ struct WorldDefinitionTests {
   @Test func malformedDefinitionsFailWithoutChangingTheLoadedWorld() throws {
     let before = DungeonLayout.heroSpawn
     let mutations: [(inout [String: Any]) -> Void] = [
-      { $0["version"] = 2 },
+      { $0["version"] = 3 },
       { $0["id"] = "unknown-world" },
       { data in
         var layout = data["layout"] as! [String: Any]

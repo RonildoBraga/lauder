@@ -8,6 +8,8 @@ import sys
 import bpy
 from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Matrix,Quaternion,Vector
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "blender"))
+from lighting.profile import actual_lights, linear
 
 assert bpy.app.background, 'Use a separate headless process'
 job_path=Path(sys.argv[sys.argv.index('--')+1]);job=json.loads(job_path.read_text())
@@ -20,11 +22,12 @@ right=Vector((math.cos(yaw),0,-math.sin(yaw)));up=back.cross(right)
 bpy.ops.object.camera_add();camera=bpy.context.object
 camera.data.type='ORTHO';camera.data.sensor_fit='VERTICAL';camera.data.dof.use_dof=False
 camera.data.clip_start=.01;camera.data.clip_end=200;scene.camera=camera
-lights=[]
+lights={}
 for name in ('key','fill'):
     value=render[name];bpy.ops.object.light_add(type='SUN');light=bpy.context.object
     position=C@Vector(value['position']);light.rotation_euler=(-position).to_track_quat('-Z','Y').to_euler()
-    light.data.energy=value['energy'];light.data.use_shadow=False;lights.append(light)
+    light.data.energy=value['energy'];light.data.color=[linear(v) for v in value['colour']]
+    light.data.use_shadow=False;lights[name]=light
 world=bpy.data.worlds.new('Fixed house-sprite world');world.use_nodes=True
 world.node_tree.nodes['Background'].inputs['Strength'].default_value=0;scene.world=world
 scene.render.engine=render['engine'];scene.eevee.taa_render_samples=render['samples']
@@ -71,4 +74,5 @@ record={'mode':'isolated-fixed-camera-box-sprites','frames':len(job['frames']),
         'maximumProjectionErrorPixels':maximum_error,'shadows':False,'ambientOcclusion':False,
         'blenderVersion':bpy.app.version_string,'exposure':scene.view_settings.exposure,
         'sourceBefore':before,'sourceAfter':hashlib.sha256(source.read_bytes()).hexdigest()}
+record['lights']=actual_lights(lights,C)
 (job_path.parent/'render-record.json').write_text(json.dumps(record,sort_keys=True)+'\n')

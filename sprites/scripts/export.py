@@ -14,6 +14,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from png import alpha_bounds, bleed, read, write
 from validate import ROOT, FAMILIES, family, all_inputs, inputs, provenance, relative, sha, validate, validate_recipe
+from lighting.profile import resolve_recipe
 
 sys.path.insert(0, str(ROOT / "blender/animations/mannequin"))
 from verify import add, rot  # Checked existing pose exporter maths; no Blender import.
@@ -132,7 +133,7 @@ def main():
         parser.error("The256 tier is an offline quality comparison, not a runtime payload")
     profile = family(args.actor)
     recipe_path = ROOT / profile["recipe"]
-    recipe = json.loads(recipe_path.read_text())
+    recipe = resolve_recipe(json.loads(recipe_path.read_text()), ROOT)
     validate_recipe(recipe, args.actor)
     before = {relative(path): sha(ROOT / relative(path)) for path in all_inputs(recipe)}
     subprocess.run([sys.executable, "-I", "-B", str(ROOT / "blender/animations/mannequin/verify.py")], check=True)

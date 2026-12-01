@@ -437,14 +437,9 @@ final class DuelStage {
     }
     root.addChild(focusRing)
     buildDungeon()
-    let key = DirectionalLight()
-    key.light.intensity = 3_400
-    key.look(at: .zero, from: [3, 8, 5], relativeTo: nil)
-    root.addChild(key)
-    let fill = DirectionalLight()
-    fill.light.intensity = 1_200
-    fill.look(at: .zero, from: [-5, 4, -2], relativeTo: nil)
-    root.addChild(fill)
+    let lighting = WorldDefinition.shared.lighting
+    addLight(lighting.key, role: "key")
+    addLight(lighting.fill, role: "fill")
     for sound in CombatSound.allCases {
       guard let url = Bundle.main.url(forResource: sound.rawValue, withExtension: "wav"),
         let player = try? AVAudioPlayer(contentsOf: url)
@@ -455,6 +450,20 @@ final class DuelStage {
       player.prepareToPlay()
       players[sound] = player
     }
+  }
+
+  private func addLight(_ specification: WorldDefinition.Lighting.Light, role: String) {
+    let light = DirectionalLight()
+    light.name = "world.light.\(role)"
+    light.light.color = UIColor(
+      red: CGFloat(specification.colour[0]), green: CGFloat(specification.colour[1]),
+      blue: CGFloat(specification.colour[2]), alpha: 1)
+    light.light.intensity = specification.energy * 1_000
+    // Local -Z emits along the exported ray direction. Exposure is already baked into sprites.
+    light.look(
+      at: SIMD3(specification.direction[0], specification.direction[1], specification.direction[2]),
+      from: .zero, relativeTo: nil)
+    root.addChild(light)
   }
 
   private func enemyVisual(for id: Int) -> EnemyVisual {
