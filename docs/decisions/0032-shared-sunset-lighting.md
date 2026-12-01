@@ -1,12 +1,14 @@
 # ADR 0032 — shared Blender-authored sunset lighting
 
-**Date:** 1 December 2026. **Status:** authoring/export, session preview and genuine captures implemented and checked; full app/rendered verification in progress. **Tracking:** [#333](https://github.com/RonildoBraga/lauder/issues/333). The [plan](../prototype-plan.md) owns current checks, review and delivery gates. No merge or deployment is authorised by this record.
+**Date:** 1 December 2026. **Status:** implemented candidate; interior-lighting refinement pending. **Tracking:** [#333](https://github.com/RonildoBraga/lauder/issues/333). The [plan](../prototype-plan.md) owns current checks, review and delivery gates. No merge or deployment is authorised by this record.
 
 ## Context
 
 The maintainer accepts shared Blender lighting for the authored world, sprite production and native presentation, replacing the obsolete black Game Look preview, and requests a sunset atmosphere. Existing captures used independently fixed lighting settings. Changing only native lights cannot relight already baked Unlit images, while a separate editor look can misrepresent the game's content.
 
 Keep the current house, four floor-isolation View Layers, fixed camera, gameplay and depth/visibility ownership. This task changes lighting ownership and atmosphere; it adds no time-of-day simulation, new environment or rendering engine.
+
+After viewing the candidate, the maintainer clarified: the house interior is lit by candles. The single global sunset profile implemented below is a verified pipeline experiment, not the final interior design. Keep #334 a draft. A bounded exterior/room-lighting pilot is proposed in the plan; no alternative renderer or new light schema is silently adopted here.
 
 ## Decision
 

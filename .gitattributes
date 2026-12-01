@@ -54,3 +54,7 @@ docs/reviews/blender-world/release-startup.png filter=lfs diff=lfs merge=lfs -te
 
 # Original Release startup evidence for the saved floor Collections follow-up.
 docs/reviews/blender-floor-collections/release-startup.png filter=lfs diff=lfs merge=lfs -text
+
+# Original sunset authoring and Simulator evidence above 1 MiB.
+docs/reviews/sunset-lighting/blender-preview.png filter=lfs diff=lfs merge=lfs -text
+docs/reviews/sunset-lighting/release-startup.png filter=lfs diff=lfs merge=lfs -text

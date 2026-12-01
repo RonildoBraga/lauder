@@ -8,7 +8,7 @@ Explore one outdoor site and a house with ground, upper and cellar levels. Recov
 
 **Delivered control:** TestFlight 0.1.0 (59), source `b6afe34`, with [verified processing and existing-tester access](https://github.com/RonildoBraga/lauder/pull/326#issuecomment-7292934225). The scene-sprite extension in [PR #328](https://github.com/RonildoBraga/lauder/pull/328) remains an unmerged candidate. [PR #331](https://github.com/RonildoBraga/lauder/pull/331), tracked in [#329](https://github.com/RonildoBraga/lauder/issues/329), makes Blender the level source and adds saved floor-browsing presets while preserving the existing game. The [plan](docs/prototype-plan.md#verification-status) owns current verification and review gates; the [follow-up report](docs/reviews/blender-floor-collections.md) records source-bound evidence.
 
-The [sunset lighting task](https://github.com/RonildoBraga/lauder/issues/333) shares saved Blender SUNs across captures and native presentation, with a working session preview. Source/preset checks and genuine image captures pass. Full app/rendered verification is in progress; the [plan](docs/prototype-plan.md) owns its gates.
+The [lighting candidate](https://github.com/RonildoBraga/lauder/pull/334) shares saved Blender SUNs across captures and native presentation, with a working session preview. Source, app and rendered checks pass in the [source-bound report](docs/reviews/sunset-lighting.md). The maintainer clarified that interiors must be candlelit; the current global sunset is a draft pending that refinement. The [plan](docs/prototype-plan.md) owns the next gate.
 
 Swift/RealityKit retains movement, collision, elevation, navigation and visibility. The Blender level and saved animation sources supply authored content; generated data and fixed-camera images supply the candidate app's content. The camera stays orthographic at 35° pitch / 45° yaw. See the [architecture](docs/architecture.md) and canonical [asset pipeline](docs/sprite-asset-pipeline.md) for ownership and rendering limits.
 
@@ -39,6 +39,7 @@ apple/
   scripts/               Checks, Simulator and release tools
 blender/
   levels/house/          Saved house source and level exporter
+  lighting/              Profile validation and session preview
   animations/mannequin/  Saved body rig, Actions and pose export
   environments/          Retained workshop comparison tooling
 sprites/

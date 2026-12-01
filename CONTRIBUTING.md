@@ -99,6 +99,8 @@ The canonical [asset pipeline](docs/sprite-asset-pipeline.md) defines sources, g
 
 For floor inspection and Outliner navigation, follow the single [house authoring guide](blender/levels/house/README.md#inspect-by-floor). Its Collections and floor View Layers change editor visibility only; preserve object parenting, stable IDs, transforms and render flags. Saved-preset/export parity is verified; the [plan](docs/prototype-plan.md#verification-status) tracks current app/capture/review gates separately from earlier source-bound gameplay evidence.
 
+The same guide covers the [session lighting preview](blender/levels/house/README.md#lighting-preview). Saved SUNs and scene exposure drive the shared sunset profile; lighting edits require export and fresh affected sprite captures, as defined by the [pipeline](docs/sprite-asset-pipeline.md#shared-lighting). Changing native lights alone cannot update baked images.
+
 Use the existing Blender executable (shown as `blender` below) to export the saved source in a separate headless process. Export and validate from the repository root:
 
 ```sh
