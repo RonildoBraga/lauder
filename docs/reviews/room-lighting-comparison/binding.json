@@ -1,0 +1,12 @@
+{
+  "nativeEvidence": "native/controls.json",
+  "nativeReuseReason": "Final source adds input provenance; certified rebake asserts exported JSON and HDR are byte-identical to the native captured calibration.",
+  "runtimeOutputs": {
+    "apple/sources/content/lighting/room-comparison-indirect.rgba16f": "bcd0a925c2597011d4a852ccec341c93a418cdcd7dc46d6716384d210db1e51b",
+    "apple/sources/content/lighting/room-comparison.json": "ad13e4998568b29567f6bb0135f1ca75859317b8ed2858faabecf9a4ee75e748"
+  },
+  "simulatorControlScope": "Top75percent excludes HUD; six-view controls precede a label-only wording change. Final mesh/sprite captures include the diagnostic label.",
+  "simulatorEvidence": "simulator/controls.json",
+  "source": "blender/lighting/room-comparison/room.blend",
+  "sourceSHA256": "9a323011ebadf9dce22719700feb60cfa6bab86e5d3120026901a3b330518bad"
+}

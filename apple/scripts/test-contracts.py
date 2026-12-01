@@ -31,7 +31,7 @@ class ContractTests(unittest.TestCase):
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(contracts.ROOT / name, target)
         sources = [source for source in (contracts.ROOT / "apple/sources").rglob("*")
-                   if source.is_file() and (source.suffix in (".usdz", ".wav", ".png")
+                   if source.is_file() and (source.suffix in (".usdz", ".wav", ".png", ".rgba16f")
                        or (source.suffix == ".json" and source.is_relative_to(contracts.ROOT / "apple/sources/content")))]
         sources += [source for source in (contracts.ROOT / contracts.SPRITE_ATLAS).rglob("*") if source.is_file()]
         for source in sources:

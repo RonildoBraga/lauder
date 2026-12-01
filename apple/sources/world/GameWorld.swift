@@ -16,7 +16,7 @@ final class GameWorld {
   private(set) var retries = 0
   private(set) var hasReceivedInput = false
 
-  @ObservationIgnored private let camera = WorldCamera()
+  @ObservationIgnored private let camera: WorldCamera
   @ObservationIgnored private let stage: DuelStage
   @ObservationIgnored private var subscription: EventSubscription?
   @ObservationIgnored private var applicationActive = false
@@ -40,7 +40,8 @@ final class GameWorld {
     @ObservationIgnored private var spriteDisplayScale: Float = 1
     @ObservationIgnored private var houseComparison: HouseTextureComparison?
     @ObservationIgnored private var candleComparison: CandleLightingPilot?
-    var candleLightingLabel: String? { candleComparison?.label }
+    private var roomComparison: RoomLightingComparison?
+    var lightingComparisonLabel: String? { roomComparison?.label ?? candleComparison?.label }
     var spritePresentation: SpritePresentation? { stage.spritePresentation }
     var sceneSpritePieceCount: Int { stage.sceneSpritePieceCount }
     var sceneSpriteRGBABytes: Int { stage.sceneSpriteRGBABytes }
@@ -50,6 +51,7 @@ final class GameWorld {
     var sentryResourceFamilyCount: Int { stage.sentryResourceFamilyCount }
     var isSpriteCapture: Bool {
       spriteProbe != nil || houseComparison != nil || candleComparison != nil
+        || roomComparison != nil
     }
 
     func setSpriteViewport(rect: CGRect, displayScale: CGFloat) {
@@ -75,9 +77,10 @@ final class GameWorld {
       let candleView =
         defaults.bool(forKey: "LauderCandlePilot")
         ? defaults.string(forKey: "LauderCandleView") ?? "inside" : nil
+      let roomView = defaults.string(forKey: "LauderRoomLightingView")
       guard
         load != nil || defaults.bool(forKey: "LauderSpritePilot") || name != nil
-          || candleView != nil
+          || candleView != nil || roomView != nil
       else {
         return
       }
@@ -96,7 +99,14 @@ final class GameWorld {
       } else {
         #if DEBUG
           // Frozen hero/room calibration controls remain separate from ordinary candidate play.
-          if let candleView {
+          if let roomView {
+            if session.mode != .paused { session.togglePause() }
+            cancelPending()
+            roomComparison = try await RoomLightingComparison(
+              view: roomView,
+              token: defaults.string(forKey: "LauderRoomCaptureToken") ?? "",
+              stage: stage, camera: camera, owner: root)
+          } else if let candleView {
             if session.mode != .paused { session.togglePause() }
             cancelPending()
             candleComparison = try await CandleLightingPilot(
@@ -126,7 +136,7 @@ final class GameWorld {
       houseTexturesEnabled = stage.houseTexturesEnabled
       spriteFailure = nil
       #if DEBUG
-        if candleComparison != nil {
+        if candleComparison != nil || roomComparison != nil {
           // The lighting proof owns only render fixtures; its tick never advances the run.
         } else if let name {
           if session.mode != .paused { session.togglePause() }
@@ -150,6 +160,9 @@ final class GameWorld {
     } catch {
       spriteFailure = Game.assetFailureMessage
       #if DEBUG
+        if defaults.string(forKey: "LauderRoomLightingView") != nil {
+          spriteFailure = "Room lighting comparison failed: \(error)"
+        }
         if defaults.bool(forKey: "LauderHouseTextures") {
           spriteFailure = "House texture comparison failed: \(error)"
         }
@@ -165,6 +178,15 @@ final class GameWorld {
   var visualStyle: MannequinStyle { stage.visualStyle }
 
   init(style: MannequinStyle = .current) {
+    #if DEBUG
+      if UserDefaults.standard.string(forKey: "LauderRoomLightingView") != nil {
+        camera = WorldCamera(orthographicHeight: 9, offset: WorldCamera.offset(forPitch: 35))
+      } else {
+        camera = WorldCamera()
+      }
+    #else
+      camera = WorldCamera()
+    #endif
     stage = DuelStage(style: style)
 
     root.name = "dungeon"
@@ -255,6 +277,11 @@ final class GameWorld {
   func step(deltaTime: TimeInterval) {
     guard isActive else { return }
     #if DEBUG
+      if let roomComparison {
+        roomComparison.tick(
+          viewport: spriteViewport, displayScale: spriteDisplayScale, ruleClock: simulation.elapsed)
+        return
+      }
       if let candleComparison {
         candleComparison.tick(
           camera: camera, ruleClock: simulation.elapsed,
@@ -301,6 +328,9 @@ final class GameWorld {
   func update(
     with input: InputRules.Input, sampledIn mode: GameSession.Mode, deltaTime: Float
   ) {
+    #if DEBUG
+      guard roomComparison == nil else { return }
+    #endif
     guard !spriteLoading, spriteFailure == nil else { return }
     guard deltaTime.isFinite, deltaTime > 0 else { return }
     if lastGeneration != controls.touchGeneration {

@@ -1,0 +1,38 @@
+{
+  "imageSHA256": {
+    "mesh-direct.png": "3a257ea407df982c6baef33c5afdcaec2901112cbe204e03645549c6a73fdb08",
+    "mesh-no-shadows.png": "1d392c9b5737ba455be6d1c02e49bad67382afa974f9e3c4622e505d85de5049",
+    "mesh.png": "c7229914756c3d7a47c7158ff4b2b146723edcba4b03798a6868caa6ab6eac4a",
+    "sprite-direct.png": "9179fca86ddd0d88efdd60552d30bcfd346233f7b34631f6213358b3b962d7c3",
+    "sprite-no-shadows.png": "1b299bf1156774f532289da0758fd308a7e7b0944fc9aa7e6b6b21a571d6b314",
+    "sprite.png": "9865cbd62e6f2e8d3055d1af9e51f87f6f39e3f9ca0b6f6f5abfdf066a102459"
+  },
+  "mesh vs mesh-direct": {
+    "height": 720,
+    "maximumChannelDifference": 109,
+    "meanAbsoluteRGBDifference": 2.337849754050926,
+    "pixelsDifferentByMoreThanOne": 214415,
+    "width": 1280
+  },
+  "mesh vs mesh-no-shadows": {
+    "height": 720,
+    "maximumChannelDifference": 126,
+    "meanAbsoluteRGBDifference": 0.4645529513888889,
+    "pixelsDifferentByMoreThanOne": 58126,
+    "width": 1280
+  },
+  "sprite vs sprite-direct": {
+    "height": 720,
+    "maximumChannelDifference": 109,
+    "meanAbsoluteRGBDifference": 2.3407089120370372,
+    "pixelsDifferentByMoreThanOne": 214583,
+    "width": 1280
+  },
+  "sprite vs sprite-no-shadows": {
+    "height": 720,
+    "maximumChannelDifference": 126,
+    "meanAbsoluteRGBDifference": 0.37455403645833335,
+    "pixelsDifferentByMoreThanOne": 46144,
+    "width": 1280
+  }
+}

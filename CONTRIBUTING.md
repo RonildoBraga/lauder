@@ -95,6 +95,8 @@ Use Simulator for everyday checks and intermediate PRs; the [prototype plan](doc
 
 ## World and animation authoring
 
+The separate [room lighting comparison guide](blender/lighting/room-comparison/README.md) covers its saved source, explicit shell controls, offline indirect bake and Simulator capture command. It does not change the playable house or its editing workflow.
+
 The canonical [asset pipeline](docs/sprite-asset-pipeline.md) defines sources, generated outputs, coordinates, capture settings, depth, budgets and validation. [ADR 0031](docs/decisions/0031-blender-level-authoring.md) defines the Blender house migration in [#329](https://github.com/RonildoBraga/lauder/issues/329); the [plan](docs/prototype-plan.md) records its implementation gates. Saved `blender/levels/house/house.blend` is the editable level authority, exported to `apple/sources/content/house-level.json`. Do not maintain a second editable layout in Swift or hand-edit generated JSON. Swift retains collision/navigation algorithms and gameplay/visibility policy.
 
 For floor inspection and Outliner navigation, follow the single [house authoring guide](blender/levels/house/README.md#inspect-by-floor). Its Collections and floor View Layers change editor visibility only; preserve object parenting, stable IDs, transforms and render flags. Saved-preset/export parity is verified; the [plan](docs/prototype-plan.md#verification-status) tracks current app/capture/review gates separately from earlier source-bound gameplay evidence.

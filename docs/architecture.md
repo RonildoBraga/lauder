@@ -22,8 +22,11 @@ Use Swift 6, RealityKit, SwiftUI and Swift Testing, with one app/module and one 
 | SpriteAtlas / SpritePilot / SpriteDepthMesh | Checked appearance profiles, shared images/depth meshes and per-instance picture/heading/flash selection | No independent animation clock or image-derived collision |
 | EnvironmentPresentation / EnvironmentSprites | Construct authored visual owners and bind captured appearance beneath them | Visual changes cannot alter collision or room eligibility |
 | CandleLightingPilot (Debug) | Separate neutral-idle/native-room lighting diagnostic | No normal-play relighting, combat or navigation authority |
+| RoomLightingComparison (Debug) | Source-derived static lighting and sprite/3D controls with an indirect atlas | No gameplay, production renderer or camera-cutaway authority |
 | InteriorMembership / SectionCutaway / SealedSectionPresentation | Simulation-owned building/door eligibility; stable body-box reductions, opaque caps and grouped clipping | Conceal rooms outside without changing solid footprints |
 | AttackWarningGeometry | Cached conservative ground cues from current reach, floors and scenery | No contact or damage authority |
+
+The assigned [ADR 0034 comparison](decisions/0034-room-lighting-comparison.md) uses a separate saved room and checked triangle/UV/light export. A small PBR fixture combines baked indirect reflected radiance with live direct spotlights; matched static actor controls compare neutral images against actual pose boxes. Shell authoring uses a few controls to generate independently visible pieces. This does not change the production house schema or the current visibility rules. Keep camera cuts separate from physical light blockers and conceal interiors when outside. The [report](reviews/room-lighting-comparison.md) owns observed rendering limits.
 
 ## Swift conventions
 

@@ -45,9 +45,12 @@ final class WorldCamera {
   private let entity = Entity()
   private var rig: CameraRig
 
-  init(orthographicHeight: Float? = WorldCamera.orthographicHeight) {
+  init(
+    orthographicHeight: Float? = WorldCamera.orthographicHeight,
+    offset: SIMD3<Float> = WorldCamera.offset
+  ) {
     rig = CameraRig(
-      offset: Self.offset, fieldOfView: Self.fieldOfView, over: DuelArena.heroSpawn,
+      offset: offset, fieldOfView: Self.fieldOfView, over: DuelArena.heroSpawn,
       orthographicHeight: orthographicHeight)
     entity.name = "duel.camera"
     if let orthographicHeight {
@@ -66,6 +69,12 @@ final class WorldCamera {
 
   func attach(to root: Entity) { root.addChild(entity) }
   func projection(aspect: Float) -> CameraProjection { rig.projection(aspect: aspect) }
+
+  #if DEBUG
+    func setExposure(_ exposure: Float) {
+      entity.components.set(ToneMappingComponent(exposure: exposure))
+    }
+  #endif
 
   func update(
     hero: SIMD2<Float>, enemy: SIMD2<Float>, isFocused: Bool, heroElevation: Float = 0,

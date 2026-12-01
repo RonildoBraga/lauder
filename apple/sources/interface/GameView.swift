@@ -77,7 +77,7 @@ struct GameView: View {
           .opacity(spriteCapture ? 0 : 1)
       }
       #if DEBUG
-        if let label = world.candleLightingLabel {
+        if let label = world.lightingComparisonLabel {
           Text(label)
             .font(.caption.weight(.semibold))
             .padding(10)

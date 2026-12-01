@@ -84,6 +84,9 @@ def main():
         print("Checking the bounded workshop texture pilot.", flush=True)
         run([sys.executable, "-I", "-B", "blender/environments/house-pilot/validate.py"], output / "house-textures.log")
         run([sys.executable, "-I", "-B", "blender/environments/house-pilot/test-validate.py"], output / "house-texture-tests.log")
+        print("Checking the saved-room indirect-lighting comparison.", flush=True)
+        run([sys.executable, "-I", "-B", "blender/lighting/room-comparison/validate.py"], output / "room-lighting.log")
+        run([sys.executable, "-I", "-B", "blender/lighting/room-comparison/test-bake.py"], output / "room-lighting-tests.log")
         print("Checking TestFlight release contracts.", flush=True)
         run(
             [sys.executable, "-I", "-B", "apple/scripts/test-testflight-release.py"],

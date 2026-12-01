@@ -180,7 +180,7 @@
       let world = GameWorld()
       await world.prepareSpritePilot(defaults: defaults)
       #expect(world.spriteFailure == Game.assetFailureMessage)
-      #expect(world.candleLightingLabel == nil && !world.isActive)
+      #expect(world.lightingComparisonLabel == nil && !world.isActive)
     }
   }
 #endif
