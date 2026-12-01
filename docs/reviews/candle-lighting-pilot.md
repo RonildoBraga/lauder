@@ -2,6 +2,8 @@
 
 Codex — implementer. Checked on 1 December 2026 for [#335](https://github.com/RonildoBraga/lauder/issues/335), following the unmerged sunset candidate in [#334](https://github.com/RonildoBraga/lauder/pull/334). The maintainer assigned equal house footprints and the bounded candle comparison. [ADR 0033](../decisions/0033-candle-lighting-pilot.md) defines scope; the [plan](../prototype-plan.md) owns current gates. Earlier reports retain their original source versions.
 
+Implementation/evidence commit `22413c59e09087d49871c6c1a7c8d3ed2380f747`; subsequent report-only changes do not change application or capture inputs.
+
 **Outcome:** the house alignment is implemented. The candle diagnostic is implemented, but room lighting is **not accepted for normal gameplay**. The tested Simulator GPU lacks the required light-filtering capability and visibly leaks sun indoors. Limited native-Mac observations are recorded separately; iPhone acceptance and performance remain unverified. No merge or deployment is assigned.
 
 ## Saved source and house alignment
@@ -63,7 +65,7 @@ A private, uncommitted project copy built the same Swift source for **Mac Cataly
 
 ## Application checks and remaining gate
 
-- The standard `./scripts/check` passes for the resized house; final validation includes the reviewed loader/marker fixes. New native cases cover room links, crop/pivot validation, overflow-safe rectangles, active render/material ownership and fixed counterfactual geometry.
+- The full standard `./scripts/check` passes after the reviewed loader/marker fixes, including portable validators/mutations, standalone sampler compilation, formatting, app build and hosted Swift Testing (**164.614 s** native-test interval). New native cases cover room links, crop/pivot validation, overflow-safe rectangles, active render/material ownership and fixed counterfactual geometry.
 - Release Simulator build and independent bundle audit preserve 18 checked resources byte for byte, including world/candle JSON, four scene manifests, nine scene image pages and the separate workshop resources. No Blender/Python sources are bundled.
 - A no-argument Release launch shows the normal scene-sprite world and controls after settling, without a fixture flag or asset failure. This is a startup/packaging check, not a cold-start timing or phone result.
 - Five ordinary **3D-control** routes pass: journey, shortcut, pressure, wall contact and cutaway — **40 steps / 14,088 frames**. They cover both stairs, mission completion, upper shortcut, pursuit and exterior restoration on the expanded building.
