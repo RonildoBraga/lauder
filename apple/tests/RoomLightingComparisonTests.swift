@@ -48,6 +48,29 @@
         RoomLightingDefinition.self, from: JSONSerialization.data(withJSONObject: value))
     }
 
+    private func verifyImageLightingIsolation(_ fixture: Entity) throws {
+      let source = try #require(fixture.findEntity(named: "room-comparison.image-light.none"))
+      #expect(
+        source.components[ImageBasedLightComponent.self] == ImageBasedLightComponent(source: .none))
+      #expect(
+        fixture.components[EnvironmentLightingConfigurationComponent.self]?
+          .environmentLightingWeight
+          == 0)
+      var pending = [fixture]
+      var models: [ModelEntity] = []
+      while let entity = pending.popLast() {
+        if let model = entity as? ModelEntity { models.append(model) }
+        pending.append(contentsOf: entity.children)
+      }
+      #expect(!models.isEmpty)
+      for model in models {
+        #expect(
+          model.components[ImageBasedLightReceiverComponent.self]?.imageBasedLight === source)
+        // All render models inherit the fixture's zero probe weight without a local override.
+        #expect(model.components[EnvironmentLightingConfigurationComponent.self] == nil)
+      }
+    }
+
     @Test func exportedRoomContractRejectsUnsafeBuffersAndAmbiguousLighting() throws {
       try decode(source()).validate()
       let mutations: [(inout [String: Any]) -> Void] = [
@@ -197,6 +220,7 @@
       let fixture = try #require(world.root.findEntity(named: "room-lighting-comparison"))
       #expect(!stage.isEnabled && fixture.isEnabledInHierarchy)
       #expect(fixture.findEntity(named: "room-comparison.actor") != nil)
+      try verifyImageLightingIsolation(fixture)
       let source = try RoomLightingDefinition.load()
       let camera = try #require(world.root.findEntity(named: "duel.camera"))
       #expect(
@@ -204,7 +228,8 @@
       for authored in source.lights {
         let light = try #require(fixture.findEntity(named: authored.id) as? SpotLight)
         #expect(light.light.intensity == authored.intensity)
-        #expect((light.shadow != nil) == authored.shadow.enabled)
+        #expect(
+          (light.components[SpotLightComponent.Shadow.self] != nil) == authored.shadow.enabled)
       }
       let elapsed = world.simulation.elapsed
       let position = world.run.hero.position
@@ -220,6 +245,18 @@
       #expect(world.run.hero.position == position && world.simulation.elapsed == elapsed)
       #expect(world.run.hero.action == nil && world.isPaused && world.retries == 0)
       #expect(!stage.isEnabled && world.projection(aspect: 16 / 9).eye == projection.eye)
+    }
+
+    @Test func spriteControlBindsNoImageLightAndReallyRemovesShadowComponents() async throws {
+      let comparison = try await RoomLightingComparison(
+        view: "sprite-no-shadows", token: "test", stage: DuelStage(), camera: WorldCamera(),
+        owner: Entity())
+      try verifyImageLightingIsolation(comparison.root)
+      for authored in comparison.definition.lights {
+        let light = try #require(comparison.root.findEntity(named: authored.id) as? SpotLight)
+        // HasSpotLight.shadow may return a default value even when no component is stored.
+        #expect(light.components[SpotLightComponent.Shadow.self] == nil)
+      }
     }
   }
 #endif

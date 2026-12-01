@@ -32,6 +32,8 @@ The native macOS RealityRenderer scratch adapter uses the same fixture/export an
 
 The Simulator run captured all six views with token-bound readiness, fixed rule clock zero, two calibrated spots, 22 visible room meshes and the correct HDR hash. Its top-75%-of-frame controls exclude the caption: GI changes 519,105 pixels and shadow toggling changes 86,982 (channel difference greater than one). The final mesh/sprite captures explicitly label Simulator as a lighting diagnostic. The result is substantially brighter/flatter than native output; `supportsApple6: false` is recorded, but does not establish the cause or a blanket shadow API requirement. Do not infer absence of shadows from appearance alone, or treat this as phone visual acceptance.
 
+Public Simulator metadata omits ephemeral readiness UUIDs, which only correlate a capture with its launch and provide no authentication. Raw private readiness reports are preserved. GitGuardian's two generic-entropy findings referred to those UUID fields, not credentials.
+
 ![Simulator diagnostic, not a native lighting quality benchmark](room-lighting-comparison/simulator/mesh.png)
 
 The real 3D actor casts a clear long floor shadow. The existing one-view depth sprite loses/distorts that shadow under the same light. Explicitly enabling `DynamicLightShadowComponent(castsShadow: true)` did not fix it: default and forced sprite image hashes were identical in the scratch control. Do not claim that neutral pixels and depth normals provide complete 3D lighting/shadows. No shadow workaround, fake actor ambient fill or full neutral animation conversion was added.

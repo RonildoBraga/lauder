@@ -168,6 +168,7 @@
     private let token: String
     private let indirectEnabled: Bool
     private let map: TextureResource
+    private let imageLight = Entity()
     private var surfaces: [ModelEntity] = []
     private var lights: [SpotLight] = []
     private var actorParts: [ModelEntity] = []
@@ -185,6 +186,10 @@
       map = try await Self.loadIndirect(definition.indirect, bundle: bundle)
       root.name = "room-lighting-comparison"
       root.components.set(EnvironmentLightingConfigurationComponent(environmentLightingWeight: 0))
+      // Probe weighting does not replace RealityView's default image-based light.
+      imageLight.name = "room-comparison.image-light.none"
+      imageLight.components.set(ImageBasedLightComponent(source: .none))
+      root.addChild(imageLight)
       try buildRoom()
       buildLights()
       try await buildActor(bundle: bundle)
@@ -290,6 +295,7 @@
         let surface = ModelEntity(
           mesh: try MeshResource.generate(from: [mesh]), materials: [material])
         surface.name = value.id
+        surface.components.set(ImageBasedLightReceiverComponent(imageBasedLight: imageLight))
         surface.isEnabled = value.visible
         root.addChild(surface)
         surfaces.append(surface)
@@ -313,6 +319,8 @@
           shadow.quality = .medium
           shadow.lightSize = value.shadow.lightSize
           light.shadow = shadow
+        } else {
+          light.shadow = nil
         }
         root.addChild(light)
         lights.append(light)
@@ -369,6 +377,7 @@
         let model = ModelEntity(
           mesh: try depth.resource(name: "room.actor.depth"), materials: [material])
         model.name = "room.actor.sprite"
+        model.components.set(ImageBasedLightReceiverComponent(imageBasedLight: imageLight))
         actor.addChild(model)
         actorParts.append(model)
       } else {
@@ -377,6 +386,7 @@
             mesh: .generateBox(size: [box.size[0], box.size[1], box.size[2]]),
             materials: [Self.material(colour: box.colour, roughness: 1, metallic: 0)])
           model.name = "room.actor.mesh." + box.name
+          model.components.set(ImageBasedLightReceiverComponent(imageBasedLight: imageLight))
           model.position = [box.position[0], box.position[1], box.position[2]]
           model.orientation = simd_quatf(
             vector: SIMD4(box.rotation[0], box.rotation[1], box.rotation[2], box.rotation[3]))
@@ -414,7 +424,18 @@
           "materialPath": "PBR additive reflected-radiance colour",
           "actorReceivesBakedGI": false,
         ],
-        "environmentWeight": 0, "visibleRoomMeshes": surfaces.filter(\.isEnabledInHierarchy).count,
+        "environmentWeight": root.components[EnvironmentLightingConfigurationComponent.self]?
+          .environmentLightingWeight ?? -1,
+        "imageBasedLight": [
+          "source": "none", "receiverModels": surfaces.count + actorParts.count,
+          "boundReceiverModels": (surfaces + actorParts).filter {
+            $0.components[ImageBasedLightReceiverComponent.self]?.imageBasedLight === imageLight
+          }.count,
+          "modelProbeWeightOverrides": (surfaces + actorParts).compactMap {
+            $0.components[EnvironmentLightingConfigurationComponent.self]?.environmentLightingWeight
+          },
+        ],
+        "visibleRoomMeshes": surfaces.filter(\.isEnabledInHierarchy).count,
         "cutaway": [
           "method": "source-authored camera_hidden surfaces",
           "hiddenSurfacesRemainBakeOccluders": true,
@@ -423,11 +444,12 @@
         "actorMode": view.hasPrefix("sprite") ? "neutral-idle-sprite" : "matched-idle-boxes-3D",
         "actorParts": actorParts.count,
         "lights": lights.map { light in
-          [
+          let shadow = light.components[SpotLightComponent.Shadow.self]
+          return [
             "id": light.name, "intensity": light.light.intensity,
             "radius": light.light.attenuationRadius,
-            "shadows": light.shadow != nil, "shadowLightSize": light.shadow?.lightSize ?? 0,
-            "shadowQuality": light.shadow?.quality.rawValue ?? -1,
+            "shadows": shadow != nil, "shadowLightSize": shadow?.lightSize ?? 0,
+            "shadowQuality": shadow?.quality.rawValue ?? -1,
           ] as [String: Any]
         },
         "metal": [
