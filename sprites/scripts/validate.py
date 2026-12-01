@@ -2,6 +2,7 @@
 """Validate the committed bounded sprite pilot with Python's standard library only."""
 import argparse
 import hashlib
+import importlib.util
 import itertools
 import json
 import math
@@ -14,6 +15,54 @@ from png import alpha_bounds, read
 
 ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = "sprites/atlas"
+FAMILIES = {
+    "hero": {"recipe": "sprites/mannequin.json", "output": OUTPUT, "prefix": "mannequin-atlas",
+             "appearance": "mannequin-hero-pilot", "shield": True, "budget": 32 * 1024 * 1024,
+             "clips": {"idle": ("still", 1), "run": ("cycle", 12), "slash": ("action", 13),
+                       "walk": ("cycle", 12), "guard": ("still", 1), "dodge": ("action", 13)}},
+    "sentry": {"recipe": "sprites/sentry.json", "output": "sprites/atlas/enemies/sentry", "prefix": "sentry-atlas",
+               "appearance": "mannequin-sentry-pilot", "shield": False, "budget": 64 * 1024 * 1024,
+               "clips": {"idle": ("still", 1), "walk": ("cycle", 12), "run": ("cycle", 12),
+                         "backward": ("cycle", 12), "strafe_left": ("cycle", 12), "strafe_right": ("cycle", 12),
+                         "sweep": ("action", 13), "thrust": ("action", 13), "hit": ("reaction", 5)}},
+}
+
+
+def family(actor):
+    if actor not in FAMILIES:
+        raise ValueError("Unknown actor family")
+    return FAMILIES[actor]
+
+
+def recipe_actor(recipe):
+    actors = [actor for actor, item in FAMILIES.items() if item["appearance"] == recipe.get("appearance")]
+    if len(actors) != 1:
+        raise ValueError("Unknown actor appearance")
+    return actors[0]
+
+
+def validate_recipe(recipe, actor):
+    """Two explicit capture contracts, not an arbitrary clip or budget override."""
+    profile = family(actor)
+    require(recipe.get("appearance") == profile["appearance"]
+            and type(recipe.get("hasShield", True)) is bool
+            and recipe.get("hasShield", True) == profile["shield"], "Actor assembly profile mismatch")
+    require(recipe["maximumRuntimeRGBABytes"] == profile["budget"], "Actor budget policy changed")
+    require(recipe["runtimeTier"] == 128 and recipe["comparisonTier"] == 256
+            and recipe["maximumPageDimension"] == 2048, "Actor scale/page policy changed")
+    specs = {clip["name"]: clip for clip in recipe["clips"]}
+    require(len(specs) == len(recipe["clips"]) and set(specs) == set(profile["clips"]), "Clip scope mismatch")
+    for name, (mode, count) in profile["clips"].items():
+        spec = specs[name]
+        require(spec["mode"] == mode, "Clip sampling mode mismatch")
+        samples = 3 * (spec["samplesPerPhase"] - 1) + 1 if mode == "action" else spec["samples"]
+        require(samples == count, "Actor sample policy changed")
+    if actor == "sentry":
+        require(recipe["palette"]["accent"] == [0.64, 0.36, 0.2]
+                and recipe["palette"]["limb"] == [0.24, 0.24, 0.24]
+                and recipe["equipment"]["bladeSize"] == [0.12, 0.075, 1.7], "Sentry appearance changed")
+
+
 TOOLS = ["sprites/scripts/" + name for name in ("export.py", "bake.py", "Sample.swift", "png.py", "validate.py")]
 
 
@@ -34,7 +83,7 @@ def relative(value):
 
 def inputs(recipe):
     """Exact pixel inputs; app assembly/rule drift is checked semantically in hosted tests."""
-    return sorted(set(["sprites/mannequin.json", recipe["blend"], recipe["pose"],
+    return sorted(set([family(recipe_actor(recipe))["recipe"], recipe["blend"], recipe["pose"],
                        "blender/animations/mannequin/original-party.blend",
                        "blender/animations/mannequin/verify.py",
                        "apple/sources/content/MannequinPose.swift"] + TOOLS))
@@ -127,6 +176,8 @@ def expected_boxes(recipe, poses):
                                ("crossguard", "crossguardSize", "grip"),
                                ("grip", "gripSize", "grip"),
                                ("shield", "shieldSize", "shield")):
+        if name == "shield" and not recipe.get("hasShield", True):
+            continue
         require(name not in boxes, "Duplicate assembly part")
         boxes[name] = recipe["equipment"][size], recipe["palette"][colour]
     return boxes
@@ -134,7 +185,7 @@ def expected_boxes(recipe, poses):
 
 def validate_boxes(frame, expected):
     boxes = frame["boxes"]
-    require(isinstance(boxes, list) and len(boxes) == 21
+    require(isinstance(boxes, list) and len(boxes) == len(expected)
             and {b.get("name") for b in boxes if isinstance(b, dict)} == set(expected),
             "Missing, duplicate or unexpected depth box")
     for box in boxes:
@@ -154,11 +205,13 @@ def validate_boxes(frame, expected):
     return {box["name"]: box for box in boxes}
 
 
-def validate(root=ROOT, output=None, runtime=True):
+def validate(root=ROOT, output=None, runtime=True, actor="hero"):
     root = Path(root)
-    output = Path(output) if output else root / OUTPUT
-    recipe = json.loads((root / "sprites/mannequin.json").read_text())
-    data = json.loads((output / "mannequin-atlas.json").read_text())
+    profile = family(actor)
+    output = Path(output) if output else root / profile["output"]
+    recipe = json.loads((root / profile["recipe"]).read_text())
+    data = json.loads((output / (profile["prefix"] + ".json")).read_text())
+    validate_recipe(recipe, actor)
     finite(recipe)
     finite(data)
     require(type(data["version"]) is int and data["version"] == recipe["version"] == 2,
@@ -234,7 +287,7 @@ def validate(root=ROOT, output=None, runtime=True):
     pages = []
     byte_count = 0
     for index, page in enumerate(data["pages"]):
-        require(page["file"] == f"mannequin-atlas-{index}.png", "Unexpected canonical page name")
+        require(page["file"] == f"{profile['prefix']}-{index}.png", "Unexpected canonical page name")
         path = output / relative(page["file"])
         require(path.stat().st_size <= 64 * 1024 * 1024, "Oversized PNG payload")
         require(sha(path) == page["sha256"], "Page hash drift")
@@ -245,21 +298,20 @@ def validate(root=ROOT, output=None, runtime=True):
     require(pages and data["rgba8BaseBytes"] == byte_count, "Allocated page byte count mismatch")
     require(not runtime or byte_count <= recipe["maximumRuntimeRGBABytes"], "Runtime page allocation budget exceeded")
     require(data["possibleDecodedCPUBytes"] == byte_count, "Decoded-copy arithmetic mismatch")
-    expected_files = {"mannequin-atlas.json"} | {page["file"] for page in data["pages"]}
+    expected_files = {profile["prefix"] + ".json"} | {page["file"] for page in data["pages"]}
     require({path.name for path in output.iterdir() if path.is_file()} == expected_files, "Unexpected/missing generated output")
 
     poses = json.loads((root / recipe["pose"]).read_text())
     specs = {clip["name"]: clip for clip in recipe["clips"]}
-    scope = {"idle": "still", "run": "cycle", "slash": "action",
-             "walk": "cycle", "guard": "still", "dodge": "action"}
-    require(len(recipe["clips"]) == len(specs) == 6 and set(data["clips"]) == set(specs) == set(scope),
+    scope = profile["clips"]
+    require(len(recipe["clips"]) == len(specs) == len(scope) and set(data["clips"]) == set(specs) == set(scope),
             "Clip scope mismatch")
     geometry = expected_boxes(recipe, poses)
     proxies = {p["name"]: p for p in poses["proxies"]}
     expected_frames = set()
     for name, spec in specs.items():
         clip = data["clips"][name]
-        require(spec["mode"] == scope[name], "Clip sampling mode mismatch")
+        require(spec["mode"] == scope[name][0], "Clip sampling mode mismatch")
         if spec["mode"] == "action":
             per_phase = spec["samplesPerPhase"]
             require(type(per_phase) is int and 2 <= per_phase <= 16, "Invalid action sample count")
@@ -267,6 +319,7 @@ def validate(root=ROOT, output=None, runtime=True):
         else:
             count = spec["samples"]
             require(type(count) is int and 1 <= count <= 32, "Invalid clip sample count")
+        require(count == scope[name][1], "Actor sample policy changed")
         require(clip["samples"] == count and clip["loop"] == (spec["mode"] == "cycle"), "Clip sample/loop mismatch")
         require(clip["duration"] == poses["clips"][name]["duration"]
                 and clip["nominalSpeed"] == poses["clips"][name]["nominalSpeed"], "Authored duration/speed mismatch")
@@ -282,6 +335,9 @@ def validate(root=ROOT, output=None, runtime=True):
                     {"progress": i / (per_phase - 1), "sample": phase_index * (per_phase - 1) + i}
                     for i in range(per_phase)],
                         "Phase endpoints/aliases must include zero and one")
+        if spec["mode"] == "reaction":
+            require(clip.get("eventStart") == poses["clips"][name]["eventStart"],
+                    "Reaction event start mismatch")
         for direction in range(8):
             for sample in range(count):
                 expected_frames.add(f"{name}.d{direction}.s{sample}")
@@ -290,7 +346,9 @@ def validate(root=ROOT, output=None, runtime=True):
     rectangles = [[] for _ in pages]
     source_bounds = {}
     minimum_foot_y = math.inf
-    required_markers = {"ground", "root", "footL", "footR", "handL", "handR", "rightGrip", "hilt", "bladeTip", "shieldGrip"}
+    required_markers = {"ground", "root", "footL", "footR", "handL", "handR", "rightGrip", "hilt", "bladeTip"}
+    if profile["shield"]:
+        required_markers.add("shieldGrip")
     for frame in data["frames"]:
         clip = data["clips"][frame["clip"]]
         canvas = clip["canvases"][frame["direction"]]
@@ -353,6 +411,8 @@ def validate(root=ROOT, output=None, runtime=True):
                                      ("grip", [0, 0, -0.09], "hilt"),
                                      ("crossguard", [0, 0, equipment["gripOffset"]], "rightGrip"),
                                      ("shield", [0, 0, equipment["gripOffset"]], "shieldGrip")):
+            if part == "shield" and not profile["shield"]:
+                continue
             point = [p + d for p, d in zip(boxes[part]["position"], rotate(boxes[part]["rotation"], offset))]
             close(point, frame["landmarks"][marker], "Depth-box equipment landmark mismatch")
         require(all(abs(abs(sum(a * b for a, b in zip(boxes[part]["rotation"],
@@ -396,6 +456,12 @@ def validate(root=ROOT, output=None, runtime=True):
                     "Frame locomotion time mismatch")
             require(frame.get("phase") is None and frame.get("phaseProgress") is None,
                     "Locomotion frame carries an action phase")
+        elif specs[frame["clip"]]["mode"] == "reaction":
+            source = poses["clips"][frame["clip"]]
+            expected_time = source["eventStart"] + (source["duration"] - source["eventStart"]) * frame["sample"] / (clip["samples"] - 1)
+            require(abs(frame["poseTime"] - expected_time) <= 0.000001
+                    and frame.get("cycle") is None and frame.get("phase") is None
+                    and frame.get("phaseProgress") is None, "Reaction pose time mismatch")
         else:
             require(frame["poseTime"] == 0 and frame.get("cycle") is None
                     and frame.get("phase") is None and frame.get("phaseProgress") is None,
@@ -415,12 +481,38 @@ def validate(root=ROOT, output=None, runtime=True):
             "maximumCaptureProjectionErrorPixels": data["capture"]["maximumProjectionErrorPixels"]}
 
 
+def validate_all(root=ROOT):
+    return {actor: validate(root=root, actor=actor) for actor in FAMILIES}
+
+
+def validate_scene(root=ROOT):
+    """Resident candidate pages: one shared atlas per actor, plus the house replacement."""
+    root = Path(root)
+    result = validate_all(root)
+    path = root / "sprites/scripts/house-validate.py"
+    require(path.is_file(), "Missing mandatory house sprite validator")
+    spec = importlib.util.spec_from_file_location("lauder_house_sprite_validation", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    result["house"] = module.validate(root=root)
+    total = sum(proof["rgba8BaseBytes"] for proof in result.values())
+    require(total <= 112 * 1024 * 1024, "Aggregate scene sprite allocation budget exceeded")
+    return {"families": result, "rgba8BaseBytes": total, "maximumRGBA8Bytes": 112 * 1024 * 1024}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--actor", choices=(*FAMILIES, "all"), default="all")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--comparison", action="store_true")
     args = parser.parse_args()
-    print(json.dumps(validate(output=args.output, runtime=not args.comparison), sort_keys=True))
+    if args.actor == "all":
+        if args.output is not None or args.comparison:
+            parser.error("Choose one actor for a staging output/comparison")
+        result = validate_scene()
+    else:
+        result = validate(output=args.output, runtime=not args.comparison, actor=args.actor)
+    print(json.dumps(result, sort_keys=True))
 
 
 if __name__ == "__main__":

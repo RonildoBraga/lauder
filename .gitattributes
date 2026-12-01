@@ -42,3 +42,9 @@ docs/reviews/house-texture-pilot/ramp-baked.png filter=lfs diff=lfs merge=lfs -t
 # Original Simulator colour-calibration review captures above 1 MiB.
 docs/reviews/sprite-colour-calibration/workshop-baked.png filter=lfs diff=lfs merge=lfs -text
 docs/reviews/sprite-colour-calibration/ramp-baked.png filter=lfs diff=lfs merge=lfs -text
+
+sprites/atlas/enemies/sentry/sentry-atlas-0.png filter=lfs diff=lfs merge=lfs -text
+
+sprites/atlas/enemies/sentry/sentry-atlas-1.png filter=lfs diff=lfs merge=lfs -text
+
+sprites/atlas/enemies/sentry/sentry-atlas-2.png filter=lfs diff=lfs merge=lfs -text

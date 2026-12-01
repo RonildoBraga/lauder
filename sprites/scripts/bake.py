@@ -30,6 +30,9 @@ for image in bpy.data.images:
         raise ValueError("Missing source image")
 
 objects = {}
+expected_parts = {box["name"] for box in job["frames"][0]["boxes"]}
+if any({box["name"] for box in frame["boxes"]} != expected_parts for frame in job["frames"]):
+    raise ValueError("Actor part membership must remain fixed throughout capture")
 for obj in scene.objects:
     obj.hide_render = True
 for box in job["frames"][0]["boxes"]:

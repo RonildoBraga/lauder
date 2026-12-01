@@ -34,13 +34,45 @@ final class EnvironmentPresentation {
   private var textureBoxes: [HouseTexturePilot.Tracked] = []
   private var textureTask: Task<Void, Error>?
   private(set) var houseTexturesEnabled = false
+  private var spriteExtras: [EnvironmentSprites.Binding] = []
+  private var spriteTask: Task<Void, Error>?
+  private(set) var spriteRGBABytes = 0
+  private(set) var spritePieceCount = 0
+  private(set) var spritesEnabled = false
+  private var spriteBindings: [EnvironmentSprites.Binding] {
+    textureBoxes.filter { source in !sitePieces.contains { $0 === source.entity } }.map { source in
+      let id: String
+      if source.entity.name.isEmpty {
+        guard let owner = source.entity.parent, !owner.name.isEmpty,
+          let index = owner.children.enumerated().first(where: { $0.element === source.entity })?
+            .offset
+        else { preconditionFailure("An unnamed house surface needs a stable named owner") }
+        id = owner.name + ".surface\(index)"
+      } else {
+        id = source.entity.name
+      }
+      return EnvironmentSprites.binding(
+        source.entity, size: source.size, colour: source.colour,
+        relativeTo: root, id: id)
+    } + spriteExtras
+  }
   #if DEBUG
     var houseTextureSnapshot: HouseTexturePilot.Snapshot {
       HouseTexturePilot.snapshot(textureBoxes)
     }
 
+    var spriteSnapshot: EnvironmentSprites.Snapshot { EnvironmentSprites.snapshot(spriteBindings) }
+
+    func exportSpriteSnapshot(to url: URL) throws {
+      let encoder = JSONEncoder()
+      encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+      try encoder.encode(spriteSnapshot).write(to: url, options: .atomic)
+    }
+
   #endif
   func enableHouseTextures() async throws {
+    try EnvironmentSprites.require(
+      !spritesEnabled && spriteTask == nil, "sprite and face-texture renderers are exclusive")
     if let textureTask {
       try await textureTask.value
       return
@@ -54,6 +86,34 @@ final class EnvironmentPresentation {
       textureTask = nil
       throw error
     }
+  }
+
+  func enableSprites() async throws {
+    if let spriteTask {
+      try await spriteTask.value
+      return
+    }
+    try EnvironmentSprites.require(
+      !houseTexturesEnabled && textureTask == nil, "sprite and face-texture renderers are exclusive"
+    )
+    let bindings = spriteBindings
+    let task = Task {
+      let resources = try await EnvironmentSprites.shared()
+      try resources.apply(to: bindings)
+      spriteRGBABytes = resources.atlas.rgba8BaseBytes
+      spritePieceCount = bindings.count
+      spritesEnabled = true
+    }
+    spriteTask = task
+    do { try await task.value } catch {
+      spriteTask = nil
+      throw error
+    }
+  }
+
+  /// Groups retain their existing visibility owner; only primitive appearance is captured.
+  func registerSpriteGroup(_ entity: Entity) {
+    spriteExtras += EnvironmentSprites.bindings(in: entity, relativeTo: root)
   }
 
   struct Appearance {
@@ -219,6 +279,10 @@ final class EnvironmentPresentation {
         storey: piece.storey)
     }
     section = controller
+    spriteExtras.append(
+      EnvironmentSprites.binding(
+        controller.cap,
+        size: controller.capSize, colour: controller.capRGB, relativeTo: root))
     // Opaque dark openings conceal rooms without adding a collider or closing a route.
     for doorway in DungeonLayout.doorways where doorway.spaces.contains("outdoors") {
       let size: SIMD3<Float> =
@@ -236,6 +300,10 @@ final class EnvironmentPresentation {
       model.position = [doorway.centre.x, 1.4, doorway.centre.y]
       parent.addChild(model)
       root.addChild(parent)
+      spriteExtras.append(
+        EnvironmentSprites.binding(
+          model, size: size,
+          colour: [0.055, 0.065, 0.065], relativeTo: root))
       controller.register(
         entity: parent, role: .opening, minimum: model.position - size / 2,
         maximum: model.position + size / 2, storey: 0)
@@ -269,11 +337,16 @@ final class EnvironmentPresentation {
       ]
       floor.isEnabled = false
       root.addChild(floor)
+      spriteExtras.append(
+        EnvironmentSprites.binding(
+          floor, size: floorSize,
+          colour: [0.12, 0.12, 0.12], relativeTo: root))
       openingFloors.append((parent, floor))
     }
   }
 
   func registerCrossing(_ entity: Entity) {
+    registerSpriteGroup(entity)
     // The gate is a presentation-owned group outside the environment, in the same root frame.
     let bounds = entity.visualBounds(relativeTo: entity.parent)
     section?.register(
@@ -476,13 +549,15 @@ final class EnvironmentPresentation {
       simd_max($0, $1.maximum)
     }
     let upperBounds = PartyMotion.Box(minimum: upperMinimum, maximum: upperMaximum)
-    for (piece, groundRoof) in partition(patch, at: upperBounds) {
+    for (index, pair) in partition(patch, at: upperBounds).enumerated() {
+      let (piece, groundRoof) = pair
       let size = piece.maximum - piece.minimum
       let centre = (piece.maximum + piece.minimum) / 2
       let elevation: Float = groundRoof ? 2.9 : DungeonLayout.level(.upper).elevation + 2.9
       let top = box(
         size: [size.x, 0.2, size.y], position: [centre.x, elevation, centre.y],
         color: UIColor(red: 0.2, green: 0.28, blue: 0.29, alpha: 1))
+      top.name = "environment.roof.part\(index)"
       roof.addChild(top)
       record(top, role: .exterior, storey: elevation < 4 ? 0 : 3)
 
@@ -512,6 +587,10 @@ final class EnvironmentPresentation {
       line.position = position
       line.name = "environment.cellar-context.wall.\(index)"
       cellarContext.addChild(line)
+      spriteExtras.append(
+        EnvironmentSprites.binding(
+          line, size: size,
+          colour: [0.18, 0.23, 0.22], relativeTo: root, unlit: true))
       contextStrips.append((line, position - size / 2, position + size / 2))
     }
   }

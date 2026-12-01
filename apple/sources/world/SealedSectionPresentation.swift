@@ -18,6 +18,8 @@ final class SealedSectionPresentation {
   let id: String
   let definition: SectionCutaway.Section
   let cap: ModelEntity
+  let capSize: SIMD3<Float>
+  let capRGB: SIMD3<Float>
   private let root: Entity
   private var pieces: [Piece] = []
   private var openings: [Int] = []
@@ -41,8 +43,15 @@ final class SealedSectionPresentation {
     self.definition = definition
     self.root = root
     let size = definition.maximum - definition.minimum
+    capSize = [size.x, 0.04, size.z]
+    var r: CGFloat = 0
+    var g: CGFloat = 0
+    var b: CGFloat = 0
+    var a: CGFloat = 0
+    capColour.getRed(&r, green: &g, blue: &b, alpha: &a)
+    capRGB = [Float(r), Float(g), Float(b)]
     cap = ModelEntity(
-      mesh: .generateBox(size: [size.x, 0.04, size.z]),
+      mesh: .generateBox(size: capSize),
       materials: [SimpleMaterial(color: capColour, roughness: 1, isMetallic: false)])
     cap.name = "environment.section.\(id).cap"
     cap.position = [

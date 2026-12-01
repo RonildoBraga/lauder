@@ -176,6 +176,70 @@ class PackingTests(unittest.TestCase):
             validate.validate_boxes({"boxes": boxes}, expected)
 
 
+class ActorProfileTests(unittest.TestCase):
+    def recipe(self, actor):
+        return json.loads((validate.ROOT / validate.family(actor)["recipe"]).read_text())
+
+    def test_capture_profiles_preserve_scale_and_have_distinct_complete_frames(self):
+        hero, sentry = self.recipe("hero"), self.recipe("sentry")
+        for actor, recipe, count in (("hero", hero, 416), ("sentry", sentry, 736)):
+            validate.validate_recipe(recipe, actor)
+            self.assertEqual(sum(samples for _, samples in validate.family(actor)["clips"].values()) * 8, count)
+        self.assertEqual(hero["camera"], sentry["camera"])
+        self.assertEqual(hero["render"], sentry["render"])
+        self.assertEqual(hero["runtimeTier"], sentry["runtimeTier"])
+        self.assertEqual(hero["maximumRuntimeRGBABytes"], 32 * 1024 * 1024)
+        self.assertEqual(sentry["maximumRuntimeRGBABytes"], 64 * 1024 * 1024)
+        self.assertNotEqual(validate.family("hero")["prefix"], validate.family("sentry")["prefix"])
+
+    def test_sentry_assembly_has_no_shield_and_its_actual_larger_sword(self):
+        recipe = self.recipe("sentry")
+        poses = json.loads((validate.ROOT / recipe["pose"]).read_text())
+        boxes = validate.expected_boxes(recipe, poses)
+        self.assertEqual(len(boxes), 20)
+        self.assertNotIn("shield", boxes)
+        self.assertEqual(boxes["blade"][0], [0.12, 0.075, 1.7])
+        self.assertIn("sprites/sentry.json", validate.inputs(recipe))
+        self.assertNotIn("sprites/mannequin.json", validate.inputs(recipe))
+
+    def test_capture_contract_rejects_missing_states_shield_colour_or_budget_changes(self):
+        baseline = self.recipe("sentry")
+        mutations = [lambda r: r["clips"].pop(),
+                     lambda r: r.update(hasShield=True),
+                     lambda r: r.update(hasShield=0),
+                     lambda r: r["palette"]["accent"].__setitem__(0, 0.22),
+                     lambda r: r["equipment"]["bladeSize"].__setitem__(2, 1.45),
+                     lambda r: r.update(maximumRuntimeRGBABytes=80 * 1024 * 1024),
+                     lambda r: r["clips"][1].update(samples=6)]
+        for mutate in mutations:
+            recipe = copy.deepcopy(baseline)
+            mutate(recipe)
+            with self.assertRaises(ValueError): validate.validate_recipe(recipe, "sentry")
+
+    def test_all_actor_validation_never_skips_an_unpublished_family(self):
+        with patch.object(validate, "validate", side_effect=[{"frames": 416}, FileNotFoundError("missing sentry")]) as check:
+            with self.assertRaises(FileNotFoundError): validate.validate_all()
+            self.assertEqual([call.kwargs["actor"] for call in check.call_args_list], ["hero", "sentry"])
+
+    def test_scene_validation_counts_both_actors_and_the_house_replacement(self):
+        with tempfile.TemporaryDirectory(prefix="lauder-scene-budget-") as name:
+            root = Path(name)
+            script = root / "sprites/scripts/house-validate.py"
+            script.parent.mkdir(parents=True)
+            script.write_text("def validate(root): return {'rgba8BaseBytes': 32 * 1024 * 1024}\n")
+            with patch.object(validate, "validate_all", return_value={
+                "hero": {"rgba8BaseBytes": 32 * 1024 * 1024},
+                "sentry": {"rgba8BaseBytes": 48 * 1024 * 1024},
+            }):
+                self.assertEqual(validate.validate_scene(root)["rgba8BaseBytes"], 112 * 1024 * 1024)
+                script.write_text("def validate(root): return {'rgba8BaseBytes': 32 * 1024 * 1024 + 1}\n")
+                with self.assertRaisesRegex(ValueError, "Aggregate scene"):
+                    validate.validate_scene(root)
+                script.unlink()
+                with self.assertRaisesRegex(ValueError, "Missing mandatory house"):
+                    validate.validate_scene(root)
+
+
 class PilotMutations(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -409,6 +473,68 @@ class PilotMutations(unittest.TestCase):
         self.data = copy.deepcopy(self.baseline)
         self.data["pages"][0]["file"] = "../outside.png"
         self.refuses()
+
+
+class SentryMutations(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.profile = validate.family("sentry")
+        cls.source = validate.ROOT / cls.profile["output"]
+        cls.baseline = json.loads((cls.source / "sentry-atlas.json").read_text())
+        validate.validate(actor="sentry")
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory(prefix="lauder-sentry-mutation-")
+        self.addCleanup(temporary.cleanup)
+        self.output = Path(temporary.name)
+        self.data = copy.deepcopy(self.baseline)
+        for page in self.data["pages"]:
+            shutil.copyfile(self.source / page["file"], self.output / page["file"])
+
+    def refuses(self, reason):
+        (self.output / "sentry-atlas.json").write_text(json.dumps(self.data))
+        with self.assertRaisesRegex(ValueError, reason):
+            validate.validate(output=self.output, actor="sentry")
+
+    def test_committed_sentry_capture_has_all_states_without_hero_recolour_or_shield(self):
+        self.assertEqual(validate.validate(actor="sentry")["frames"], 736)
+        self.assertTrue(all(len(f["boxes"]) == 20 for f in self.data["frames"]))
+
+    def test_missing_thrust_pose_is_rejected(self):
+        self.data["frames"].remove(next(f for f in self.data["frames"] if f["clip"] == "thrust"))
+        self.data["capture"]["frameCount"] -= 1
+        self.refuses("Duplicate/missing directional frames")
+
+    def test_an_invented_shield_or_wrong_enemy_colour_is_rejected(self):
+        self.data["frames"][0]["boxes"].append(copy.deepcopy(self.data["frames"][0]["boxes"][0]))
+        self.refuses("Missing, duplicate or unexpected depth box")
+        self.data = copy.deepcopy(self.baseline)
+        self.data["assembly"]["palette"]["accent"] = [0.22, 0.58, 0.61]
+        self.refuses("Capture assembly drift")
+
+    def test_thrust_phase_and_reaction_time_cannot_be_relabelled(self):
+        next(f for f in self.data["frames"] if f["clip"] == "thrust")["phaseProgress"] = 0.3
+        self.refuses("Frame action phase/progress mismatch")
+        self.data = copy.deepcopy(self.baseline)
+        next(f for f in self.data["frames"] if f["clip"] == "hit")["poseTime"] = 0
+        self.refuses("Reaction pose time mismatch")
+
+    def test_sentry_pages_and_strict_pixel_tools_have_their_own_identity(self):
+        self.data["pages"][0]["file"] = "mannequin-atlas-0.png"
+        self.refuses("Unexpected canonical page name")
+        self.data = copy.deepcopy(self.baseline)
+        self.data["inputs"]["sprites/scripts/Sample.swift"] = "0" * 64
+        self.refuses("Input/tool hash drift")
+
+
+def load_tests(loader, tests, pattern):
+    # The standard sprite suite covers every generated family without another CI entrypoint.
+    import importlib.util
+    path = Path(__file__).with_name("test-house.py")
+    spec = importlib.util.spec_from_file_location("scene_house_tests", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return unittest.TestSuite((tests, loader.loadTestsFromModule(module)))
 
 
 if __name__ == "__main__":

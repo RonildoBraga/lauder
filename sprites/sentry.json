@@ -1,0 +1,212 @@
+{
+  "alpha": "straight RGBA8; transparent edge RGB bleed; no mipmaps",
+  "appearance": "mannequin-sentry-pilot",
+  "assemblySources": [
+    "apple/sources/world/Mannequin.swift",
+    "apple/sources/world/DuelStage.swift"
+  ],
+  "authoringManifest": "blender/animations/mannequin/manifest.json",
+  "blend": "blender/animations/mannequin/mannequin.blend",
+  "camera": {
+    "pitchDegrees": 35,
+    "referenceHeightMetres": 1.85,
+    "yawDegrees": 45
+  },
+  "canvasGrouping": "One fixed rendering union canvas per clip and heading; common world scale/ground origin. Transparent-only integer packing crops retain source canvas, crop and derived pivot; no zoom, recenter or rotation",
+  "canvasPaddingPixels": 4,
+  "clips": [
+    {
+      "mode": "still",
+      "name": "idle",
+      "samples": 1
+    },
+    {
+      "mode": "cycle",
+      "name": "walk",
+      "samples": 12
+    },
+    {
+      "mode": "cycle",
+      "name": "run",
+      "samples": 12
+    },
+    {
+      "mode": "cycle",
+      "name": "backward",
+      "samples": 12
+    },
+    {
+      "mode": "cycle",
+      "name": "strafe_left",
+      "samples": 12
+    },
+    {
+      "mode": "cycle",
+      "name": "strafe_right",
+      "samples": 12
+    },
+    {
+      "mode": "action",
+      "name": "sweep",
+      "samplesPerPhase": 5
+    },
+    {
+      "mode": "action",
+      "name": "thrust",
+      "samplesPerPhase": 5
+    },
+    {
+      "mode": "reaction",
+      "name": "hit",
+      "samples": 5
+    }
+  ],
+  "colourBleedPixels": 2,
+  "comparisonTier": 256,
+  "coordinates": {
+    "pixels": "top-left origin, +X right, +Y down",
+    "runtimeForward": "-Z",
+    "runtimeUp": "+Y",
+    "sourceToRuntime": [
+      [
+        -1,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        1
+      ],
+      [
+        0,
+        1,
+        0
+      ]
+    ],
+    "sourceUp": "+Z",
+    "units": "metres"
+  },
+  "directionsDegrees": [
+    -135,
+    -90,
+    -45,
+    0,
+    45,
+    90,
+    135,
+    180
+  ],
+  "equipment": {
+    "bladeSize": [
+      0.12,
+      0.075,
+      1.7
+    ],
+    "crossguardSize": [
+      0.3,
+      0.08,
+      0.08
+    ],
+    "gripOffset": 0.08,
+    "gripSize": [
+      0.07,
+      0.07,
+      0.18
+    ],
+    "hiltDistance": 0.35,
+    "shieldHoldPosition": [
+      -0.18,
+      1.05,
+      -0.52
+    ],
+    "shieldSize": [
+      0.68,
+      0.72,
+      0.13
+    ],
+    "weaponHeight": 1.08
+  },
+  "hasShield": false,
+  "maximumPageDimension": 2048,
+  "maximumRuntimeRGBABytes": 67108864,
+  "packingGutterPixels": 1,
+  "palette": {
+    "accent": [
+      0.64,
+      0.36,
+      0.2
+    ],
+    "blade": [
+      0.666666667,
+      0.666666667,
+      0.666666667
+    ],
+    "grip": [
+      0.333333333,
+      0.333333333,
+      0.333333333
+    ],
+    "limb": [
+      0.24,
+      0.24,
+      0.24
+    ],
+    "shield": [
+      0.7,
+      0.75,
+      0.73
+    ]
+  },
+  "pose": "apple/sources/content/mannequin.json",
+  "render": {
+    "compositing": false,
+    "depthOfField": false,
+    "displayDevice": "sRGB",
+    "ditherIntensity": 0,
+    "engine": "BLENDER_EEVEE",
+    "exposure": 0.63,
+    "fill": {
+      "energy": 1.2,
+      "position": [
+        -5,
+        4,
+        -2
+      ]
+    },
+    "gamma": 1,
+    "key": {
+      "energy": 3.4,
+      "position": [
+        3,
+        8,
+        5
+      ]
+    },
+    "lightUnits": "Initial Blender SUN energies, preserving world directions and 3400:1200 ratio; not a lux conversion or measured RealityKit colour match",
+    "look": "None",
+    "motionBlur": false,
+    "outputColourSpace": "sRGB",
+    "samples": 16,
+    "sequencer": false,
+    "shadows": false,
+    "transparent": true,
+    "viewTransform": "Standard"
+  },
+  "rootMotion": "Normalise ROOT horizontal translation before grounding/arm fitting; preserve vertical motion and keep rule-owned travel outside capture",
+  "runtimeSources": [
+    "apple/sources/content/MannequinPose.swift",
+    "apple/sources/gameplay/DuelSimulation.swift",
+    "apple/sources/gameplay/DuelNavigation.swift",
+    "apple/sources/gameplay/DungeonLayout.swift",
+    "apple/sources/gameplay/InteriorMembership.swift",
+    "apple/sources/world/PartyMotion.swift",
+    "apple/sources/world/Movement.swift"
+  ],
+  "runtimeTier": 128,
+  "unsupported": [
+    "layered-reactions",
+    "death"
+  ],
+  "version": 2
+}

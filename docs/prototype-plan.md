@@ -1,6 +1,6 @@
 # Lauder — current prototype plan
 
-**Updated:** 30 November 2026. This plan describes the single-hero outdoor/house prototype. The [chronological record through build 57](history/prototype-plan-through-build-57.md) preserves earlier source/build receipts and superseded “in progress” gates. The [bridge checkpoint](milestones/bridge-prototype.md) preserves the retired project separately.
+**Updated:** 1 December 2026. This plan describes the single-hero outdoor/house prototype. The [chronological record through build 57](history/prototype-plan-through-build-57.md) preserves earlier source/build receipts and superseded “in progress” gates. The [bridge checkpoint](milestones/bridge-prototype.md) preserves the retired project separately.
 
 ## Current scope
 
@@ -10,27 +10,42 @@ Sword, held directional Guard, Dodge, Focus, sprint and stamina form the combat/
 
 The [walkthrough](gameplay-script.md) records the player experience. [ADR 0022](decisions/0022-single-hero-graybox-duel.md), [0023](decisions/0023-basic-rig-dungeon-prototype.md) and [0024](decisions/0024-outdoor-house-prototype.md) record the reset and subsequent house extension. The earlier bridge, party switching, firearms, grenades and companion tactics are historical designs, not active systems. No settled campaign identity, inventory/progression framework, extra buildings or new art production is assigned by this plan.
 
+## Assigned sprite extension
+
+The maintainer assigns extending sprites to sentries and the house in [#327](https://github.com/RonildoBraga/lauder/issues/327). [ADR 0030](decisions/0030-scene-sprite-presentation.md) defines the candidate: two explicit actor appearances sharing one pipeline/presenter, plus isolated fixed-camera house-part images on exact depth proxies under existing visibility parents. The sentry retains its orange palette, 1.70 m sword, no shield and all current travel/sweep/thrust/hit states. Both instances share one resource set. House images replace the loaded workshop face page in the candidate; old controls stay Debug-only and mutually exclusive. Terrain, interface and spatial cues retain their current presentation. Rules, floors, collision, camera, damage and route goals are unchanged.
+
+The captures and full standard check pass, including hosted Swift Testing and the all-frame Stage assembly comparison. Six rendered routes (40 steps / 11,694 frames), ten static comparisons and normal Release startup pass; the [verification report](reviews/scene-sprites.md) records actual coverage and limits. Claude review and any later merge/delivery remain gates. This is an unmerged candidate, not phone acceptance. Logical ceilings remain 32 MiB hero, 64 MiB shared sentry, 32 MiB house and 112 MiB combined. Refreshed hero pages are byte-identical to the earlier capture, with unchanged frames, clips and assembly.
+
+TestFlight **0.1.0 (59)**, source `b6afe348d0fbebef3e4528e041a80baa395b22ed`, is the earlier hero-only presentation baseline, with [verified processing/access/notes](https://github.com/RonildoBraga/lauder/pull/326#issuecomment-7292934225). It remains unchanged by this candidate; the table below separates their presentation scopes.
+
 ## Rendering and asset scope
 
-The fixed camera uses orthographic projection, 35° downward pitch and 45° yaw. Debug retains the 3D control; `--sprite-pilot --house-textures` selects the current combined comparison. Release preview 57 loads that candidate by default.
+Both use the fixed orthographic 35° downward pitch / 45° yaw camera. Debug without `--sprite-pilot` retains the 3D control; that flag selects the candidate. Release on this branch prepares the candidate by default, which does not change an already delivered TestFlight binary.
 
-| Element | Current presentation | Authority |
+| Element | Unmerged candidate | Delivered TestFlight 59 control |
 | --- | --- | --- |
-| Hero, sword and shield | Shared baked colour/alpha, six clips / 416 frames / three pages, with capture-matched depth geometry | Existing accepted pose/action phase; no second gameplay clock |
-| Enemies | 3D rigid mannequin proxies | Persistent combat state and checked body poses |
-| House, stairs and outdoors | Existing 3D geometry and cutaways; workshop pilot has one baked texture page | Swift layout/presentation geometry; textures cannot change collision |
-| Collision, stairs, floors, Focus and damage | Plain Swift rules and spatial state | No sprite or material authority |
-| Warnings, HUD and sound | Existing 3D cues, SwiftUI and three generated samples | Resolved state/events |
+| Hero, sword and shield | Six clips / 416 frames on capture-matched depth geometry; same page pixels | Same hero/equipment sprites |
+| Sentries and swords | Nine clips / 736 frames; orange, no shield, shared resource family | Live 3D rigid mannequins and weapons |
+| House, its floors and stairs | 74 isolated images serving 133 independently visible parts, on matching 3D depth surfaces | 3D house with the bounded baked workshop face atlas |
+| Outdoor ground/perimeter, Focus and attack warnings, cleared badges and exit markers | Native 3D presentation | Native 3D presentation |
+| UI and sound | Existing interface and three generated combat samples | Same |
 
-The colour-preview hero pages use 33,482,368 logical RGBA bytes (31.93 MiB), leaving 72,064 bytes under the fixed 32 MiB cap; the previous build 57 uses 31.85 MiB. The workshop adds 3,769,920 logical RGBA bytes across 26 pieces / 156 face charts. These are decoded pixel budgets, not measured GPU residency. [ADR 0026](decisions/0026-capture-matched-sprite-depth.md), [ADR 0027](decisions/0027-workshop-texture-pilot.md) and the [pipeline](sprite-asset-pipeline.md) define ownership and remaining visual limits.
+Collisions, elevation, navigation, room membership, cutaways, accepted actions and damage remain 3D/value-rule systems. Captured surfaces supply appearance and depth; they never supply collision or contacts. The candidate loads house images instead of the workshop atlas. Baked lighting does not imply runtime relighting or dynamic sprite cast shadows. No new art, map or gameplay is introduced.
+
+| Captured family | Frames / instances | Pages | Logical RGBA bytes | MiB |
+| --- | --- | --- | ---: | ---: |
+| Hero | 416 frames | 3 | 33,482,368 | 31.931 |
+| Shared sentry | 736 frames / both guards | 4 | 61,442,048 | 58.596 |
+| House | 74 archetypes / 133 instances | 1 | 16,678,912 | 15.906 |
+| Total | One resource set per family | 8 | 111,603,328 | 106.433 |
+
+These are measured packed page allocations, not GPU residency or peak process memory. The initial sentry 48 MiB estimate could not fit the full-scale crops, so its bound became 64 MiB while the scene ceiling stayed 112 MiB. The house missed its 8 MiB target, with its actual 15.906 MiB below the 32 MiB bound. [ADR 0030](decisions/0030-scene-sprite-presentation.md) records that trade-off and the remaining validation gates.
 
 ## Delivery status
 
-**Phone preview 0.1.0 (57), source `1eb930eb4e2048b458c90ca0618cad3ac69ae76c`:** [PR #309](https://github.com/RonildoBraga/lauder/pull/309) enables the workshop in Release, originally stacked on [#308](https://github.com/RonildoBraga/lauder/pull/308) comparison. The source-bound [preview contract](reviews/house-texture-phone-preview.md) remains frozen; final CI, processing, notes and audit receipts are posted on the PR and [#306](https://github.com/RonildoBraga/lauder/issues/306).
+**Current delivered control: TestFlight 0.1.0 (59), source `b6afe348d0fbebef3e4528e041a80baa395b22ed`.** [PR #326](https://github.com/RonildoBraga/lauder/pull/326#issuecomment-7292934225) records verified Apple processing, unchanged existing-tester access and exact testing notes. It includes the accepted sealed cutaways and doorway guard fixes, with hero sprites, 3D sentries and the workshop face-texture preview. It does not include this branch's sentry/house sprites.
 
-The build is installed and launched on the baseline iPhone, and the maintainer reports “it worked”. Apple processing is COMPLETE/VALID with unchanged existing internal-tester access verified. The direct install updated the existing app without uninstalling or changing saved Documents/preferences. This is positive gameplay feedback, not measured phone frame pacing or complete physical-control acceptance. The integration preserves the original source branches, signed archives and the [build 56 delivery report](reviews/sprite-depth-testflight-56.md); it does not replace either delivered binary.
-
-Build 56 is the previous sprite/depth comparison; build 54 is the older fully 3D control. Older delivery statements remain in the dated [history](history/prototype-plan-through-build-57.md), not interleaved with current instructions.
+Earlier build 57 and its phone acceptance remain in [PR #309](https://github.com/RonildoBraga/lauder/pull/309); the [build 56 report](reviews/sprite-depth-testflight-56.md) preserves the preceding depth/motion delivery. Their archives, source records and evidence remain intact. Processing/access, physical acceptance and measured device performance are separate claims.
 
 ## Integrated colour correction
 
@@ -55,27 +70,16 @@ Source/lifecycle changes clear captures and pending actions and require neutral 
 
 ## Verification status
 
-The unchanged build57 preview passes its complete archive-bound standard check, exact-head [Check313](https://github.com/RonildoBraga/lauder/actions/runs/46319691529), hosted source review, signed archive/resource/symbol verification and independent pre-upload integrity audit. Actual no-argument Release Simulator startup shows the sprite hero, world and successful baked-workshop banner; Debug-only comparison/probe controls are excluded.
+For [#327](https://github.com/RonildoBraga/lauder/issues/327), fresh captures and page measurements are complete. The hero refresh preserves all page bytes, frames, clips and assembly. The full standard check is running; no candidate-wide test pass, completed Claude review, rendered gameplay acceptance or phone performance result is claimed here.
 
-All ten ordinary routes pass for the parent workshop candidate. Three fresh build57 smoke routes (`outdoor-defence`, `outdoor-pursuit`, `outdoor-pressure`) also pass, covering defence, cross-floor pursuit and two-enemy pressure/Retry. The [workshop report](reviews/house-texture-pilot/README.md) retains paired static images and measured texture scope; the [depth/motion report](reviews/sprite-depth-and-motion.md) retains registration/depth results and limitations. Static images and scripted Simulator success are not sustained phone performance evidence.
+Run `./scripts/check` for actor/house provenance, image mutations, required Bundle resources, actual Stage assembly parity, shared-resource/independent-instance behaviour, formatting, app build and hosted Swift Testing. Ordinary rendered routes must separately exercise both sentries, doorway exposure, pressure, upstairs/cellar pursuit and sealed cutaways. Verify normal Release startup separately from Debug fixtures. `./apple/scripts/playtest --list` remains the route inventory; normal scenarios drive shared inputs rather than injecting outcomes.
 
-`./scripts/check` is the standard gate for Swift changes. `./apple/scripts/playtest --list` is the authoritative scenario inventory; with no names, the runner executes the complete current set. It drives ordinary input rather than injecting damage, progress or outcome. Use fresh ignored output directories so evidence is not overwritten. [CONTRIBUTING.md](../CONTRIBUTING.md#validation) describes the toolchain and commands.
+Build 59's delivery evidence and the earlier [workshop](reviews/house-texture-pilot/README.md) / [depth](reviews/sprite-depth-and-motion.md) reports remain attributed to their original sources. Passing older tests, logical page bytes and TestFlight availability do not establish this candidate's visible contact, sustained frame pacing or GPU residency.
 
 ## Next gate
 
-**Integrated cutaway — [#318](https://github.com/RonildoBraga/lauder/issues/318), [PR #320](https://github.com/RonildoBraga/lauder/pull/320).** PR #320 is merged at `a6864b6`; #318 is closed with the adopted scope recorded. The maintainer accepts cable preview 0.1.0 (58.4), source `cacee35`. Stable body-box detection, storey/base reductions and opaque per-section caps preserve outdoor visibility without revealing rooms. One simulation-owned doorway state supplies both combat and presentation. The jamb-contact correction retains real scenery/floor checks and resolves the narrow concealed-body blockade. The focused [exposure follow-up #321](https://github.com/RonildoBraga/lauder/issues/321) retains each guard's doorway visibility across small lateral movements, with the same history driving rendering and combat. Exact source, review responses, checks, phone evidence and merge receipts are recorded on the PR. Tall/passage fixtures are Debug comparisons, not additional phone maps. Further buildings, section layouts or terrain systems remain separate work.
+Finish the standard check and current-candidate rendered comparisons, record failures and fixes on [#327](https://github.com/RonildoBraga/lauder/issues/327), then request Claude's independent review on the prepared PR before merge or delivery. Preserve the delivered build 59 control. Any subsequent phone build needs its own source-bound checks, signing, Apple processing and existing-tester access verification.
 
-**Earlier exterior-cutaway experiment ([#316](https://github.com/RonildoBraga/lauder/issues/316), [PR #317](https://github.com/RonildoBraga/lauder/pull/317)).** #317 was closed after integration through #320, not independently merged. Its anchor-based experiment is superseded by the adopted sealed body-box policy. The original 58.1 regression and source-bound review/check evidence remain on #317; integration publishes no new TestFlight binary.
+Known limits remain explicit: some hero pose compositions and layered reactions are diagnostic; terrain-aware feet, dynamic sprite lighting/shadows and measured mobile memory/pacing are not established. Low sealed caps can cover the lowest feet or ground cues. The separate [corner attack-range issue #323](https://github.com/RonildoBraga/lauder/issues/323) is not fixed by changing presentation.
 
-The [cleanup #310](https://github.com/RonildoBraga/lauder/issues/310) removes misleading active-project references and moves test-only projection helpers out of runtime. Claude's actual [review](https://github.com/RonildoBraga/lauder/pull/311#issuecomment-7264698643) finds no blocker. Integration under [#306](https://github.com/RonildoBraga/lauder/issues/306#issuecomment-7264739514) preserves working gameplay, authored sources, licences, checkpoint tags and release evidence; integration status and the resulting main commit are recorded on those issues.
-
-The existing visual/performance work remains bounded:
-
-- [#306](https://github.com/RonildoBraga/lauder/issues/306): workshop comparison and review, without converting the whole environment.
-- [#304](https://github.com/RonildoBraga/lauder/issues/304): closed with the adopted shared colour correction; no blanket colour-match claim.
-- [#280](https://github.com/RonildoBraga/lauder/issues/280): completed P2 presenter scope; remaining quality gates are consolidated in #281.
-- [#281](https://github.com/RonildoBraga/lauder/issues/281): closed after Claude's build 57 phone recording and maintainer adoption, with reported thermal/startup-residency limits. Known unbaked poses, terrain-aware feet and future clip-budget decisions remain documented limitations, not implemented features. The new colour source is not measured by that older trace.
-
-The [colour report](reviews/sprite-colour-calibration.md) and [#313](https://github.com/RonildoBraga/lauder/pull/313) preserve the bounded colour/icon work and its original evidence. The separately authorised [#315](https://github.com/RonildoBraga/lauder/issues/315) moved the generated hero atlas to `sprites/atlas/`, which the app target references directly; a fresh capture reproduced its three pages byte for byte. Other rooms, the atlas budget and existing delivery evidence stay unchanged.
-
-After that bounded work and review, choose one small gameplay question from player feedback before adding systems: does the optional shortcut give exploration enough purpose, and is the risk/reward of the cellar return clear? Further environments, art, streaming and combat expansion require an agreed task, not this plan's existence.
+The accepted [sealed cutaway decision](decisions/0029-sealed-section-cutaway-pilot.md), [colour report](reviews/sprite-colour-calibration.md), atlas-folder move [#315](https://github.com/RonildoBraga/lauder/issues/315) and [history index](history/README.md) preserve earlier scope and source-bound evidence. The current sprite conversion does not reopen retired bridge/squad mechanics or assign more environments. After review and feedback, choose one small gameplay improvement rather than adding a new system by default.

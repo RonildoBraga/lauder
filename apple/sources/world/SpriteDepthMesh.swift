@@ -12,8 +12,17 @@ struct SpriteDepthMesh: Sendable {
   let indices: [UInt32]
 
   init(frame: SpriteAtlas.Frame, atlas: SpriteAtlas, reflected: Bool = false) {
-    let yaw = atlas.camera.yawDegrees * .pi / 180
-    let pitch = atlas.camera.pitchDegrees * .pi / 180
+    self.init(
+      boxes: frame.boxes, camera: atlas.camera, pixelsPerMetre: atlas.pixelsPerMetre,
+      pivot: frame.pivot, size: [frame.rect[2], frame.rect[3]], reflected: reflected)
+  }
+
+  init(
+    boxes: [SpriteAtlas.Box], camera: SpriteAtlas.Camera, pixelsPerMetre: Float,
+    pivot: [Float], size imageSize: [Int], reflected: Bool = false
+  ) {
+    let yaw = camera.yawDegrees * .pi / 180
+    let pitch = camera.pitchDegrees * .pi / 180
     let right = SIMD3<Float>(cos(yaw), 0, -sin(yaw))
     let up = SIMD3<Float>(-sin(yaw) * sin(pitch), cos(pitch), -cos(yaw) * sin(pitch))
     let faces: [(SIMD3<Float>, SIMD3<Float>, SIMD3<Float>)] = [
@@ -29,7 +38,7 @@ struct SpriteDepthMesh: Sendable {
     var normalValues: [SIMD3<Float>] = []
     var coordinates: [SIMD2<Float>] = []
     var triangles: [UInt32] = []
-    for box in frame.boxes {
+    for box in boxes {
       let q = simd_quatf(
         vector: SIMD4(box.rotation[0], box.rotation[1], box.rotation[2], box.rotation[3]))
       let centre = SIMD3<Float>(box.position[0], box.position[1], box.position[2])
@@ -42,11 +51,11 @@ struct SpriteDepthMesh: Sendable {
           points.append(point)
           normalValues.append(q.act(normal))
           let pixel = SIMD2<Float>(
-            simd_dot(point, right) * atlas.pixelsPerMetre + frame.pivot[0],
-            frame.pivot[1] - simd_dot(point, up) * atlas.pixelsPerMetre)
+            simd_dot(point, right) * pixelsPerMetre + pivot[0],
+            pivot[1] - simd_dot(point, up) * pixelsPerMetre)
           coordinates.append([
-            pixel.x / Float(frame.rect[2]),
-            reflected ? pixel.y / Float(frame.rect[3]) : 1 - pixel.y / Float(frame.rect[3]),
+            pixel.x / Float(imageSize[0]),
+            reflected ? pixel.y / Float(imageSize[1]) : 1 - pixel.y / Float(imageSize[1]),
           ])
         }
         let faceIndices: [UInt32] = [0, 1, 2, 2, 1, 3]

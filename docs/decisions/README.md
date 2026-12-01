@@ -46,3 +46,5 @@ The [single-hero reset](0022-single-hero-graybox-duel.md) supersedes the active 
 The [history index](../history/README.md) links creative references, prototype chronology, verification records and the preserved bridge checkpoints. Keep record numbers and paths stable when adding a new decision or a scoped supersession note.
 
 - [0029 — Sealed section cutaway pilot](0029-sealed-section-cutaway-pilot.md): bounded house/tall/passage comparison; adoption and delivery pending review.
+
+- [0030 — Sentry and modular house sprites](0030-scene-sprite-presentation.md): assigned extension of the existing image/depth presentation, with shared actor resources and independent house parts; validation and review remain gates.

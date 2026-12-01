@@ -96,6 +96,10 @@
       let cutawayFrames: Int
       let visualStyle: String
       let renderer: String
+      let sceneSpriteFrames: Int
+      let houseSpritePieces: Int
+      let sceneSpriteRGBABytes: Int
+      let sentryResourceFamilies: Int
       let gripMeasurement: String
       let heroClips: [String]
       let enemyClips: [String]
@@ -114,6 +118,7 @@
     let route: Route
     private(set) var summary: Summary?
     private(set) var frames = 0
+    private var sceneSpriteFrames = 0
     private(set) var seconds: Float = 0
     private var stage = 0
     private var stageSeconds: Float = 0
@@ -1202,6 +1207,13 @@
           }
         }
       }
+      if world.sceneSpritesEnabled {
+        guard world.visibleEnemySpritesValid && world.sentryResourceFamilyCount == 1 else {
+          fail("Scene candidate exposed a live guard mesh or duplicated resources", world: world)
+          return
+        }
+        sceneSpriteFrames += 1
+      }
       frames += 1
       levelsVisited.insert(world.run.currentLevel.rawValue)
       minimumElevation = min(minimumElevation, world.run.heroElevation)
@@ -1374,6 +1386,9 @@
         maximumElevation: maximumElevation, roofHiddenFrames: roofHiddenFrames,
         cutawayFrames: cutawayFrames, visualStyle: world.heroPresentation.style.rawValue,
         renderer: world.spritePresentation == nil ? "3d" : "sprite-pilot",
+        sceneSpriteFrames: sceneSpriteFrames, houseSpritePieces: world.sceneSpritePieceCount,
+        sceneSpriteRGBABytes: world.sceneSpriteRGBABytes,
+        sentryResourceFamilies: world.sentryResourceFamilyCount,
         gripMeasurement: world.spritePresentation == nil ? "actual-3D" : "hidden-3D-reference-only",
         heroClips: heroClips.sorted(), enemyClips: enemyClips.sorted(),
         heldBasePoseFrames: heldBasePoseFrames, changedBasePoseFrames: changedBasePoseFrames,

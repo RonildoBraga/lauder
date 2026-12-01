@@ -71,6 +71,7 @@ final class SpritePilot {
   @MainActor
   final class Resources {
     let atlas: SpriteAtlas
+    let appearance: SpriteAtlas.Appearance
     let textures: [TextureResource]
     let facts: [SpriteTextureFacts]
     let meshes: [String: MeshResource]
@@ -84,8 +85,9 @@ final class SpritePilot {
     let materials: [UnlitMaterial]
     let flashes: [UnlitMaterial]
 
-    init(bundle: Bundle) async throws {
-      atlas = try SpriteAtlas.load(bundle: bundle)
+    init(bundle: Bundle, appearance: SpriteAtlas.Appearance = .hero) async throws {
+      self.appearance = appearance
+      atlas = try SpriteAtlas.load(bundle: bundle, appearance: appearance)
       var loaded: [TextureResource] = []
       var descriptions: [SpriteTextureFacts] = []
       var normal: [UnlitMaterial] = []
@@ -132,7 +134,7 @@ final class SpritePilot {
       var bounds: [String: [SIMD3<Float>]] = [:]
       for frame in atlas.frames {
         let geometry = SpriteDepthMesh(frame: frame, atlas: atlas)
-        let resource = try geometry.resource(name: "sprite-depth." + frame.id)
+        let resource = try geometry.resource(name: appearance.manifestName + ".depth." + frame.id)
         var seen: Set<SIMD3<Float>> = []
         bounds[frame.id] = geometry.positions.filter { seen.insert($0).inserted }
         depthMeshes[frame.id] = resource
@@ -200,12 +202,23 @@ final class SpritePilot {
   #if DEBUG
     enum Fault: String, Codable { case none, missing, flipped, stale, flat }
   #endif
-  private static var pending: Task<Resources, Error>?
-  static func shared(bundle: Bundle = .main) async throws -> Resources {
-    if let pending { return try await pending.value }
-    let task = Task { @MainActor in try await Resources(bundle: bundle) }
-    pending = task
-    return try await task.value
+  private struct ResourceKey: Hashable {
+    let bundle: URL
+    let appearance: SpriteAtlas.Appearance
+  }
+  private static var pending: [ResourceKey: Task<Resources, Error>] = [:]
+  static func shared(bundle: Bundle = .main, appearance: SpriteAtlas.Appearance = .hero)
+    async throws
+    -> Resources
+  {
+    let key = ResourceKey(bundle: bundle.bundleURL, appearance: appearance)
+    if let task = pending[key] { return try await task.value }
+    let task = Task { @MainActor in try await Resources(bundle: bundle, appearance: appearance) }
+    pending[key] = task
+    do { return try await task.value } catch {
+      pending[key] = nil
+      throw error
+    }
   }
 
   let root = Entity()
@@ -218,6 +231,7 @@ final class SpritePilot {
   private(set) var unsupported: [String] = []
   #if DEBUG
     private(set) var presentation: SpritePresentation?
+    private var presentedFighter: DuelFighter?
   #endif
   private(set) var revision = 0
   private var keys: [Bool: String] = [:]
@@ -233,14 +247,14 @@ final class SpritePilot {
     var maskOnly = false
   #endif
 
-  init(resources: Resources) {
+  init(resources: Resources, name: String? = nil) {
     self.resources = resources
     let initial = resources.meshes[resources.atlas.frames[0].id]!
     colourCard = ModelEntity(mesh: initial, materials: [resources.materials[0]])
     whiteCard = ModelEntity(mesh: initial, materials: [resources.flashes[0]])
-    root.name = "hero.sprite-pilot"
-    colourCard.name = "hero.sprite-pilot.card"
-    whiteCard.name = "hero.sprite-pilot.silhouette"
+    root.name = name ?? (resources.appearance == .hero ? "hero" : "sentry") + ".sprite-pilot"
+    colourCard.name = root.name + ".card"
+    whiteCard.name = root.name + ".silhouette"
     whiteCard.isEnabled = false
     root.addChild(colourCard)
     root.addChild(whiteCard)
@@ -258,6 +272,7 @@ final class SpritePilot {
     heading = SpriteHeading()
     #if DEBUG
       presentation = nil
+      presentedFighter = nil
       overrideFrame = nil
       fault = .none
       maskOnly = false
@@ -431,10 +446,58 @@ final class SpritePilot {
         markerWorldError: overrideFrame == nil ? errors : [:], revision: revision,
         uniqueTextureResources: Set(resources.textures.map(ObjectIdentifier.init)).count,
         textures: resources.facts)
+      presentedFighter = fighter
     #endif
   }
 
   #if DEBUG
+    /// Verify live bindings against current rule/pose inputs, rather than trusting a stale trace.
+    func validatesPresentation(
+      fighter: DuelFighter, clip: String, time: Float, relativeTo owner: Entity
+    ) -> Bool {
+      guard presentedFighter == fighter, let presentation,
+        presentation.requestedClip == clip && presentation.sourcePoseTime == time,
+        !presentation.calibration && isEnabled,
+        [colourCard, whiteCard].filter(\.isEnabledInHierarchy).count == 1,
+        let direction = heading.direction,
+        abs(
+          SpriteAtlas.angle(fighter.yaw - resources.atlas.directionsDegrees[direction] * .pi / 180))
+          <= (22.5 + SpriteHeading.retentionDegrees) * .pi / 180 + 0.000001
+      else { return false }
+      let selection = resources.atlas.select(
+        fighter: fighter, clip: clip, time: time,
+        sourceDuration: MannequinLibrary.shared.clips[clip]?.duration)
+      let expected = resources.atlas.frame(
+        clip: selection.frame.clip, direction: direction, sample: selection.frame.sample)
+      let page = resources.atlas.pages[expected.page]
+      guard presentation.frame == expected.id && presentation.boundFrame == expected.id,
+        presentation.meshFrame == expected.id && presentation.geometryMode == "depth-mesh",
+        presentation.page == expected.page && presentation.pageHash == page.sha256,
+        presentation.phase == selection.phase
+          && presentation.selectedPhaseProgress == selection.phaseProgress,
+        let model = card.model, model.mesh === resources.meshes[expected.id],
+        let material = model.materials.first as? UnlitMaterial,
+        let texture = material.color.texture,
+        texture.resource === resources.textures[expected.page]
+      else { return false }
+      let flash = fighter.hitFlash > 0
+      let swizzle = texture.swizzle
+      let uv = material.textureCoordinateTransform
+      let offset = SIMD2<Float>(
+        Float(expected.rect[0]) / Float(page.size[0]), Float(expected.rect[1]) / Float(page.size[1])
+      )
+      let scale = SIMD2<Float>(
+        Float(expected.rect[2]) / Float(page.size[0]), Float(expected.rect[3]) / Float(page.size[1])
+      )
+      let ground = SIMD3<Float>(
+        fighter.position.x, fighter.location.elevation(at: fighter.position), fighter.position.y)
+      return presentation.whiteSilhouette == flash
+        && swizzle.red == (flash ? .one : .red) && swizzle.green == (flash ? .one : .green)
+        && swizzle.blue == (flash ? .one : .blue) && swizzle.alpha == .alpha
+        && uv.offset == offset && uv.scale == scale && uv.rotation == 0
+        && simd_distance(root.position(relativeTo: owner), ground) < 0.00001
+    }
+
     /// Read the actual bound resource at capture time, independently of requested-frame metadata.
     func meshReport(relativeTo owner: Entity) -> SpriteMeshReport {
       guard let model = card.model, let material = model.materials[0] as? UnlitMaterial else {

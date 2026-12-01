@@ -32,6 +32,7 @@ final class GameWorld {
   var spriteEnabled: Bool { stage.spriteEnabled }
   var spriteUnsupported: [String] { stage.spriteUnsupported }
   private(set) var houseTexturesEnabled = false
+  private(set) var sceneSpritesEnabled = false
   #if DEBUG
     @ObservationIgnored private(set) var playtest: PlaytestRunner?
     @ObservationIgnored private(set) var spriteProbe: SpriteProbe?
@@ -39,6 +40,12 @@ final class GameWorld {
     @ObservationIgnored private var spriteDisplayScale: Float = 1
     @ObservationIgnored private var houseComparison: HouseTextureComparison?
     var spritePresentation: SpritePresentation? { stage.spritePresentation }
+    var sceneSpritePieceCount: Int { stage.sceneSpritePieceCount }
+    var sceneSpriteRGBABytes: Int { stage.sceneSpriteRGBABytes }
+    var visibleEnemySpritesValid: Bool {
+      stage.visibleEnemySpritesValid(for: run.visibleEnemies)
+    }
+    var sentryResourceFamilyCount: Int { stage.sentryResourceFamilyCount }
     var isSpriteCapture: Bool { spriteProbe != nil || houseComparison != nil }
 
     func setSpriteViewport(rect: CGRect, displayScale: CGFloat) {
@@ -76,15 +83,25 @@ final class GameWorld {
       if let load {
         try await load()
       } else {
-        try await stage.enableSpritePilot()
+        #if DEBUG
+          // Frozen hero/room calibration controls remain separate from ordinary candidate play.
+          if name != nil || UserDefaults.standard.string(forKey: "LauderHouseView") != nil {
+            if UserDefaults.standard.bool(forKey: "LauderSceneSprites") {
+              try await stage.enableSceneSprites()
+            } else {
+              try await stage.enableSpritePilot()
+              if UserDefaults.standard.bool(forKey: "LauderHouseTextures") {
+                try await stage.enableHouseTextures()
+              }
+            }
+          } else {
+            try await stage.enableSceneSprites()
+          }
+        #else
+          try await stage.enableSceneSprites()
+        #endif
       }
-      #if DEBUG
-        if UserDefaults.standard.bool(forKey: "LauderHouseTextures") {
-          try await stage.enableHouseTextures()
-        }
-      #else
-        try await stage.enableHouseTextures()
-      #endif
+      sceneSpritesEnabled = stage.sceneSpritesEnabled
       houseTexturesEnabled = stage.houseTexturesEnabled
       spriteFailure = nil
       #if DEBUG
@@ -134,6 +151,15 @@ final class GameWorld {
       isFocused: run.isFocused, heroElevation: run.heroElevation,
       enemyElevation: run.enemyElevation)
     stage.present(run, deltaTime: 0, projection: camera.projection(aspect: 1))
+    #if DEBUG
+      if UserDefaults.standard.bool(forKey: "LauderSceneSpriteExport") {
+        let file = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+          .appending(path: "house-sprite-geometry.json")
+        do { try stage.exportHouseSpriteSnapshot(to: file) } catch {
+          spriteFailure = "Scene sprite geometry export failed: \(error)"
+        }
+      }
+    #endif
   }
 
   func projection(aspect: Float) -> CameraProjection { camera.projection(aspect: aspect) }

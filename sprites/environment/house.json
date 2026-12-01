@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "camera": {"pitchDegrees": 35, "yawDegrees": 45},
+  "pixelsPerMetre": 40,
+  "canvasPaddingPixels": 4,
+  "packingGutterPixels": 1,
+  "transparentRGBBleedPixels": 2,
+  "maximumPageDimension": 2048,
+  "targetRGBABytes": 8388608,
+  "maximumRGBABytes": 33554432,
+  "render": {
+    "engine": "BLENDER_EEVEE", "samples": 16,
+    "key": {"position": [3, 8, 5], "energy": 3.4},
+    "fill": {"position": [-5, 4, -2], "energy": 1.2},
+    "displayDevice": "sRGB", "viewTransform": "Standard", "look": "None",
+    "exposure": 0.63, "gamma": 1, "ditherIntensity": 0,
+    "shadows": false, "motionBlur": false, "depthOfField": false,
+    "compositing": false, "sequencer": false
+  }
+}

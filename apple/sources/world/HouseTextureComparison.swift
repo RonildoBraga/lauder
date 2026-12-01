@@ -176,7 +176,11 @@
         "interiorVisible": fixture?.interiorVisible ?? stage.interiorVisible,
         "fixtureKind": fixture?.kind.rawValue ?? "house",
         "fixtureControl": fixture?.control.rawValue ?? (forceFullExterior ? "closed" : "automatic"),
-        "fixtureMaterialScope": fixture == nil ? "house-live-or-baked" : "live-lit-greybox",
+        "fixtureMaterialScope": stage.sceneSpritesEnabled
+          ? "house-sprites" : fixture == nil ? "house-live-or-baked" : "live-lit-greybox",
+        "sceneSpritesEnabled": stage.sceneSpritesEnabled,
+        "houseSpritePieces": stage.houseSpritePieceCount,
+        "houseSpriteRGBABytes": stage.houseSpriteRGBABytes,
         "validationErrors": fixture?.validationErrors ?? stage.sectionValidationErrors,
         "cameraPitch": WorldCamera.pitchDegrees, "projection": WorldCamera.projectionKind,
         "hero": [
@@ -200,7 +204,12 @@
           let bounds = body.visualBounds(relativeTo: stage.root)
           let policy = SectionCutaway.Body(at: position)
           return [
-            "id": opponent.id, "rendering": "existing-3D-guard", "pose": "static-idle",
+            "id": opponent.id,
+            "rendering": stage.enemySpritePilots[opponent.id]?.isEnabled == true
+              ? "sentry-sprites" : "existing-3D-guard",
+            "frame": stage.enemySpritePilots[opponent.id]?.presentation?.frame ?? "",
+            "boundFrame": stage.enemySpritePilots[opponent.id]?.presentation?.boundFrame ?? "",
+            "pose": "static-idle",
             "bodyEnabled": body.isEnabledInHierarchy,
             "retainedExposure": opponent.fighter.doorwayExposed,
             "position": [position.x, position.y, position.z],

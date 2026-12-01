@@ -31,8 +31,23 @@ final class DuelStage {
   private let hero: Figure
   private(set) var spritePilot: SpritePilot?
   private var spriteRejected = false
+  private var sentryResources: SpritePilot.Resources?
+  private(set) var sceneSpritesEnabled = false
+  static let maximumSceneSpriteRGBABytes = 112 * 1024 * 1024
+  var sceneSpriteRGBABytes: Int {
+    (spritePilot?.resources.atlas.rgba8BaseBytes ?? 0)
+      + (sentryResources?.atlas.rgba8BaseBytes ?? 0) + environment.spriteRGBABytes
+  }
   var spriteEnabled: Bool { spritePilot?.isEnabled == true }
-  var spriteUnsupported: [String] { spritePilot?.unsupported ?? [] }
+  var spriteUnsupported: [String] {
+    Array(
+      Set(
+        (spritePilot?.unsupported ?? [])
+          + enemies.values.filter {
+            $0.figure.body.isEnabledInHierarchy
+          }.flatMap { $0.sprite?.unsupported.map { "sentry: " + $0 } ?? [] })
+    ).sorted()
+  }
   var houseTexturesEnabled: Bool { environment.houseTexturesEnabled }
   func enableHouseTextures() async throws { try await environment.enableHouseTextures() }
   #if DEBUG
@@ -42,6 +57,32 @@ final class DuelStage {
     private var spriteCaptureVisibility: [(Entity, Bool)]?
     private var spriteReferenceMaterials: [(ModelEntity, [any Material])] = []
     var spritePresentation: SpritePresentation? { spritePilot?.presentation }
+    var enemySpritePilots: [Int: SpritePilot] {
+      enemies.compactMapValues { $0.sprite }
+    }
+    var sentryResourceFamilyCount: Int {
+      Set(enemies.values.compactMap { $0.sprite }.map { ObjectIdentifier($0.resources) }).count
+    }
+    func visibleEnemySpritesValid(for opponents: [DuelOpponent]) -> Bool {
+      let shown = Set(enemies.filter { $0.value.figure.body.isEnabledInHierarchy }.map(\.key))
+      guard sceneSpritesEnabled, shown == Set(opponents.map(\.id)) else { return false }
+      return opponents.allSatisfy { opponent in
+        guard let visual = enemies[opponent.id], let sprite = visual.sprite else { return false }
+        return !visual.figure.drawnFacing.isEnabled && !visual.figure.weapon.isEnabled
+          && !visual.figure.shield.isEnabled
+          && sprite.validatesPresentation(
+            fighter: opponent.fighter, clip: visual.figure.mannequin.selectedClip,
+            time: visual.figure.mannequin.sampledPoseTime, relativeTo: root)
+      }
+    }
+    var sceneSpritePieceCount: Int { environment.spritePieceCount }
+    var houseSpriteSnapshot: EnvironmentSprites.Snapshot { environment.spriteSnapshot }
+    var houseSpritePieceCount: Int { environment.spritePieceCount }
+    var houseSpriteRGBABytes: Int { environment.spriteRGBABytes }
+    func enableHouseSprites() async throws { try await environment.enableSprites() }
+    func exportHouseSpriteSnapshot(to url: URL) throws {
+      try environment.exportSpriteSnapshot(to: url)
+    }
     func presentHouseTextureComparison(_ fighter: DuelFighter) throws {
       guard let atlas = spritePilot?.resources.atlas,
         let frame = atlas.frames.first(where: { $0.clip == "idle" && $0.direction == 4 })
@@ -50,6 +91,37 @@ final class DuelStage {
       presentSpriteFixture(fighter, frame: frame)
     }
   #endif
+
+  func enableSceneSprites() async throws {
+    guard !sceneSpritesEnabled else { return }
+    let sentries = try await SpritePilot.shared(appearance: .sentry)
+    try await enableSpritePilot()
+    try await environment.enableSprites()
+    guard
+      spritePilot!.resources.atlas.rgba8BaseBytes + sentries.atlas.rgba8BaseBytes
+        + environment.spriteRGBABytes <= Self.maximumSceneSpriteRGBABytes
+    else { throw SpriteAtlas.Failure.invalid("combined scene image budget") }
+    sentryResources = sentries
+    for (id, visual) in enemies { attachSprite(to: visual, id: id) }
+    sceneSpritesEnabled = true
+  }
+
+  private func attachSprite(to visual: EnemyVisual, id: Int) {
+    guard visual.sprite == nil, let resources = sentryResources else { return }
+    let sprite = SpritePilot(resources: resources, name: "sentry.\(id).sprite-pilot")
+    visual.figure.body.addChild(sprite.root)
+    visual.sprite = sprite
+  }
+
+  private func presentEnemySprite(_ visual: EnemyVisual, fighter: DuelFighter) {
+    guard let sprite = visual.sprite else { return }
+    sprite.present(
+      fighter: fighter, clip: visual.figure.mannequin.selectedClip,
+      time: visual.figure.mannequin.sampledPoseTime, reference: [:], relativeTo: root)
+    visual.figure.drawnFacing.isEnabled = false
+    visual.figure.weapon.isEnabled = false
+    visual.figure.shield.isEnabled = false
+  }
 
   func enableSpritePilot() async throws {
     guard spritePilot == nil else { return }
@@ -109,18 +181,40 @@ final class DuelStage {
       return result
     }
 
-    /// Immutable calibration sample, not a run transition or independently advancing clock.
+    /// Immutable calibration samples reuse the actual assembly and accepted phase mapping.
     func presentSpriteFixture(_ fighter: DuelFighter, frame: SpriteAtlas.Frame) {
       guard let spritePilot else { preconditionFailure("Sprite fixture requires loaded pages") }
-      hero.mannequin.resetMotion()
       spritePilot.overrideFrame = frame
+      let sampled = poseSpriteFixture(hero, fighter: fighter, frame: frame)
+      presentSprite(sampled)
+    }
+
+    func presentSentrySpriteFixture(_ fighter: DuelFighter, frame: SpriteAtlas.Frame, id: Int = 0) {
+      let visual = enemyVisual(for: id)
+      guard let sprite = visual.sprite else {
+        preconditionFailure("Sentry fixture requires loaded scene sprites")
+      }
+      visual.figure.body.isEnabled = true
+      sprite.overrideFrame = frame
+      let sampled = poseSpriteFixture(visual.figure, fighter: fighter, frame: frame)
+      presentEnemySprite(visual, fighter: sampled)
+    }
+
+    private func poseSpriteFixture(_ figure: Figure, fighter: DuelFighter, frame: SpriteAtlas.Frame)
+      -> DuelFighter
+    {
+      figure.mannequin.resetMotion()
       var sampled = fighter
-      let elevation = fighter.location.elevation(at: fighter.position)
+      sampled.action = nil
+      sampled.hitFlash = 0
+      sampled.stagger = 0
       sampled.guarding = frame.clip == "guard"
-      if frame.clip == "slash" || frame.clip == "dodge" {
-        var action = DuelAction(
-          kind: frame.clip == "dodge" ? .dodge : .slash,
-          direction: Movement.facing(yaw: fighter.yaw))
+      let elevation = fighter.location.elevation(at: fighter.position)
+      let actions: [String: DuelAction.Kind] = [
+        "slash": .slash, "dodge": .dodge, "sweep": .sweep, "thrust": .thrust,
+      ]
+      if let kind = actions[frame.clip] {
+        var action = DuelAction(kind: kind, direction: Movement.facing(yaw: fighter.yaw))
         let progress = frame.phaseProgress!
         let p = action.profile
         switch frame.phase! {
@@ -129,18 +223,32 @@ final class DuelStage {
         default: action.elapsed = p.windup + p.active + progress * p.recovery
         }
         sampled.action = action
-        pose(hero, fighter: sampled, deltaTime: 0, elevation: elevation)
-      } else if frame.clip == "run" || frame.clip == "walk" {
-        let clip = MannequinLibrary.shared.clips[frame.clip]!
+        pose(figure, fighter: sampled, deltaTime: 0, elevation: elevation)
+      } else if let clip = MannequinLibrary.shared.clips[frame.clip], clip.loop {
         let seconds = frame.poseTime == 0 ? clip.duration : frame.poseTime
+        let local: SIMD3<Float> =
+          switch frame.clip {
+          case "backward": [0, 0, 1]
+          case "strafe_left": [-1, 0, 0]
+          case "strafe_right": [1, 0, 0]
+          default: [0, 0, -1]
+          }
+        let travel = simd_quatf(angle: sampled.yaw, axis: [0, 1, 0]).act(local)
         var before = sampled
-        before.position -= Movement.facing(yaw: sampled.yaw) * clip.nominalSpeed * seconds
-        pose(hero, fighter: before, deltaTime: 0, elevation: elevation)
-        pose(hero, fighter: sampled, deltaTime: seconds, elevation: elevation)
+        before.position -= SIMD2(travel.x, travel.z) * clip.nominalSpeed * seconds
+        pose(figure, fighter: before, deltaTime: 0, elevation: elevation)
+        pose(figure, fighter: sampled, deltaTime: seconds, elevation: elevation)
       } else {
-        pose(hero, fighter: sampled, deltaTime: 0, elevation: elevation)
+        if frame.clip == "hit" {
+          let clip = MannequinLibrary.shared.clips["hit"]!
+          let progress = (frame.poseTime - clip.eventStart) / (clip.duration - clip.eventStart)
+          sampled.stagger = max(
+            Float.leastNonzeroMagnitude,
+            DuelSimulation.guardBreakStaggerDuration * (1 - progress))
+        }
+        pose(figure, fighter: sampled, deltaTime: 0, elevation: elevation)
       }
-      presentSprite(sampled)
+      return sampled
     }
 
     func setSpriteFixtureVisibility(environmentVisible: Bool, cardVisible: Bool) {
@@ -178,6 +286,7 @@ final class DuelStage {
         visual.figure.body.isEnabled = true
         let elevation = guardFighter.location.elevation(at: guardFighter.position)
         pose(visual.figure, fighter: guardFighter, deltaTime: 0, elevation: elevation)
+        presentEnemySprite(visual, fighter: guardFighter)
         return SectionCutaway.Body(
           at: [guardFighter.position.x, elevation, guardFighter.position.y])
       }
@@ -257,6 +366,7 @@ final class DuelStage {
 
   @MainActor
   private final class EnemyVisual {
+    var sprite: SpritePilot?
     let figure: Figure
     let warning = Entity()
     let sweep: Entity
@@ -351,6 +461,7 @@ final class DuelStage {
     if let visual = enemies[id] { return visual }
     let visual = EnemyVisual(id: id, style: hero.mannequin.style)
     enemies[id] = visual
+    attachSprite(to: visual, id: id)
     root.addChild(visual.figure.body)
     root.addChild(visual.warning)
     return visual
@@ -443,6 +554,7 @@ final class DuelStage {
     spritePilot?.reset()
     for visual in enemies.values {
       visual.figure.mannequin.resetMotion()
+      visual.sprite?.reset()
       visual.key = nil
       hideWarning(visual)
     }
@@ -534,6 +646,7 @@ final class DuelStage {
       pose(
         visual.figure, fighter: opponent.fighter, deltaTime: appeared ? 0 : deltaTime,
         elevation: opponent.fighter.location.elevation(at: opponent.fighter.position))
+      presentEnemySprite(visual, fighter: opponent.fighter)
     }
   }
 
@@ -635,6 +748,11 @@ final class DuelStage {
     upperControl.addChild(upperControlLocked)
     upperControl.addChild(upperControlOpen)
     root.addChild(upperControl)
+    for group in [
+      suppliesAvailable, suppliesRecovered, healingAvailable, healingSpent, upperControl,
+    ] {
+      environment.registerSpriteGroup(group)
+    }
     for encounter in DungeonLayout.encounters {
       let marker = Self.lamp(
         size: [0.42, 0.025, 0.42], position: [encounter.home.x, 0.015, encounter.home.y],
@@ -695,6 +813,7 @@ final class DuelStage {
         color: UIColor(red: 0.43, green: 0.35, blue: 0.22, alpha: 1)))
     root.addChild(doorway)
     doorwayFrames.append(doorway)
+    environment.registerSpriteGroup(doorway)
   }
 
   private static func lamp(size: SIMD3<Float>, position: SIMD3<Float>, color: UIColor)
