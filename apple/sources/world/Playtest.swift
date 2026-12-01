@@ -97,6 +97,7 @@
       let visualStyle: String
       let renderer: String
       let sceneSpriteFrames: Int
+      let houseLightingFrames: Int
       let houseSpritePieces: Int
       let sceneSpriteRGBABytes: Int
       let sentryResourceFamilies: Int
@@ -119,6 +120,7 @@
     private(set) var summary: Summary?
     private(set) var frames = 0
     private var sceneSpriteFrames = 0
+    private var houseLightingFrames = 0
     private(set) var seconds: Float = 0
     private var stage = 0
     private var stageSeconds: Float = 0
@@ -1226,6 +1228,14 @@
         }
         sceneSpriteFrames += 1
       }
+      if world.houseLightingEnabled {
+        let errors = world.houseLightingValidationErrors
+        guard errors.isEmpty else {
+          fail("House lighting invariants: " + errors.joined(separator: "; "), world: world)
+          return
+        }
+        houseLightingFrames += 1
+      }
       frames += 1
       levelsVisited.insert(world.run.currentLevel.rawValue)
       minimumElevation = min(minimumElevation, world.run.heroElevation)
@@ -1397,8 +1407,11 @@
         levelsVisited: levelsVisited.sorted(), minimumElevation: minimumElevation,
         maximumElevation: maximumElevation, roofHiddenFrames: roofHiddenFrames,
         cutawayFrames: cutawayFrames, visualStyle: world.heroPresentation.style.rawValue,
-        renderer: world.spritePresentation == nil ? "3d" : "sprite-pilot",
-        sceneSpriteFrames: sceneSpriteFrames, houseSpritePieces: world.sceneSpritePieceCount,
+        renderer: world.houseLightingEnabled
+          ? "house-lighting"
+          : world.spritePresentation == nil ? "3d" : "sprite-pilot",
+        sceneSpriteFrames: sceneSpriteFrames, houseLightingFrames: houseLightingFrames,
+        houseSpritePieces: world.sceneSpritePieceCount,
         sceneSpriteRGBABytes: world.sceneSpriteRGBABytes,
         sentryResourceFamilies: world.sentryResourceFamilyCount,
         gripMeasurement: world.spritePresentation == nil ? "actual-3D" : "hidden-3D-reference-only",

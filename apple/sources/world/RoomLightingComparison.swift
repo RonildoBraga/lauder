@@ -47,17 +47,7 @@
       let blenderEnergyWatts: Float
       let shadow: Shadow
     }
-    struct Indirect: Decodable, Sendable {
-      let file: String
-      let size: [Int]
-      let format: String
-      let origin: String
-      let colourSpace: String
-      let uvOrigin: String
-      let radianceBakedColorIncluded: Bool
-      let bytes: Int
-      let sha256: String
-    }
+    typealias Indirect = BakedIndirectTexture.Definition
     let version: Int
     let id: String
     let camera: Camera
@@ -130,13 +120,7 @@
             && light.outerAngleDegrees <= 170 && light.shadow.lightSize.isFinite
             && (0...0.5).contains(light.shadow.lightSize), "source cone/shadow")
       }
-      try require(
-        indirect.file == "room-comparison-indirect.rgba16f" && indirect.size == [512, 512]
-          && indirect.format == "rgba16Float" && indirect.origin == "top-left"
-          && indirect.colourSpace == "scene-linear" && indirect.uvOrigin == "bottom-left"
-          && indirect.radianceBakedColorIncluded && indirect.bytes == 2_097_152
-          && indirect.sha256.count == 64 && indirect.sha256.allSatisfy(\.isHexDigit),
-        "bounded indirect-radiance map")
+      try indirect.validate(file: "room-comparison-indirect.rgba16f")
     }
 
     private func require(_ condition: Bool, _ reason: String) throws {
@@ -183,7 +167,8 @@
       self.token = token
       indirectEnabled = !view.hasSuffix("-direct")
       definition = try RoomLightingDefinition.load(bundle: bundle)
-      map = try await Self.loadIndirect(definition.indirect, bundle: bundle)
+      map = try await BakedIndirectTexture.load(
+        definition.indirect, bundle: bundle, expectedFile: "room-comparison-indirect.rgba16f")
       root.name = "room-lighting-comparison"
       root.components.set(EnvironmentLightingConfigurationComponent(environmentLightingWeight: 0))
       // Probe weighting does not replace RealityView's default image-based light.
@@ -203,63 +188,7 @@
     }
 
     static func validateIndirect(_ data: Data, definition: RoomLightingDefinition.Indirect) throws {
-      guard data.count == definition.bytes else {
-        throw SpriteAtlas.Failure.invalid("room indirect byte count")
-      }
-      let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-      guard hash == definition.sha256 else {
-        throw SpriteAtlas.Failure.invalid("room indirect hash")
-      }
-      let valid = data.withUnsafeBytes { raw in
-        stride(from: 0, to: raw.count, by: 2).allSatisfy { offset in
-          let bits = UInt16(
-            littleEndian: raw.loadUnaligned(fromByteOffset: offset, as: UInt16.self))
-          let value = Float16(bitPattern: bits)
-          return value.isFinite && value >= 0
-        }
-      }
-      guard valid else {
-        throw SpriteAtlas.Failure.invalid("room indirect nonfinite/negative value")
-      }
-    }
-
-    private static func loadIndirect(
-      _ definition: RoomLightingDefinition.Indirect, bundle: Bundle
-    ) async throws -> TextureResource {
-      guard let url = bundle.url(forResource: "room-comparison-indirect", withExtension: "rgba16f"),
-        let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue()
-      else { throw SpriteAtlas.Failure.invalid("missing room indirect data or Metal device") }
-      let data = try Data(contentsOf: url)
-      try validateIndirect(data, definition: definition)
-      let low = try LowLevelTexture(
-        descriptor: .init(
-          pixelFormat: .rgba16Float, width: definition.size[0], height: definition.size[1],
-          textureUsage: [.shaderRead]))
-      guard let command = queue.makeCommandBuffer(),
-        let upload = data.withUnsafeBytes({
-          device.makeBuffer(bytes: $0.baseAddress!, length: $0.count)
-        }), let blit = command.makeBlitCommandEncoder()
-      else { throw SpriteAtlas.Failure.invalid("room indirect upload allocation") }
-      let destination = low.replace(using: command)
-      blit.copy(
-        from: upload, sourceOffset: 0, sourceBytesPerRow: definition.size[0] * 8,
-        sourceBytesPerImage: data.count,
-        sourceSize: .init(width: definition.size[0], height: definition.size[1], depth: 1),
-        to: destination, destinationSlice: 0, destinationLevel: 0,
-        destinationOrigin: .init(x: 0, y: 0, z: 0))
-      blit.endEncoding()
-      await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-        command.addCompletedHandler { _ in continuation.resume() }
-        command.commit()
-      }
-      guard command.status == .completed else {
-        throw SpriteAtlas.Failure.invalid("room indirect GPU upload failed")
-      }
-      let result = try await TextureResource(from: low)
-      guard result.width == 512 && result.height == 512 && result.mipmapLevelCount == 1,
-        result.textureType == .type2D
-      else { throw SpriteAtlas.Failure.invalid("room indirect texture allocation") }
-      return result
+      try BakedIndirectTexture.validate(data, definition: definition)
     }
 
     private static func colour(_ values: [Float]) -> UIColor {

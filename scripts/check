@@ -87,6 +87,9 @@ def main():
         print("Checking the saved-room indirect-lighting comparison.", flush=True)
         run([sys.executable, "-I", "-B", "blender/lighting/room-comparison/validate.py"], output / "room-lighting.log")
         run([sys.executable, "-I", "-B", "blender/lighting/room-comparison/test-bake.py"], output / "room-lighting-tests.log")
+        print("Checking the playable house lighting export.", flush=True)
+        run([sys.executable, "-I", "-B", "blender/lighting/house/validate.py"], output / "house-lighting.log")
+        run([sys.executable, "-I", "-B", "blender/lighting/house/test-contract.py"], output / "house-lighting-tests.log")
         print("Checking TestFlight release contracts.", flush=True)
         run(
             [sys.executable, "-I", "-B", "apple/scripts/test-testflight-release.py"],

@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""Capture native full-house lighting with a frozen rule clock and fresh readiness evidence."""
+import argparse
+import datetime
+import importlib.machinery
+import importlib.util
+import json
+from pathlib import Path
+import subprocess
+import time
+import uuid
+
+ROOT = Path(__file__).resolve().parents[2]
+VIEWS = ("workshop", "entrance", "stairs", "ramp", "upper", "cellar",
+         "outside-east", "outside-east-closed", "outside-west", "outside-north", "outside-south",
+         "door-contact-east", "door-contact-west")
+CONTROLS = ("lit", "no-sun", "no-candles", "no-blockers")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--app", type=Path, help="existing Debug app; otherwise build")
+    parser.add_argument("--views", nargs="+", choices=VIEWS, default=VIEWS[:6])
+    parser.add_argument("--controls", nargs="+", choices=CONTROLS, default=("lit",))
+    args = parser.parse_args()
+    folder = (args.output or ROOT / ".local/house-lighting" /
+              datetime.datetime.now().strftime("%Y%m%d-%H%M%S")).resolve()
+    if not folder.is_relative_to((ROOT / ".local").resolve()) or folder.exists():
+        parser.error("Use a fresh output directory under .local to preserve evidence")
+    folder.mkdir(parents=True)
+    loader = importlib.machinery.SourceFileLoader("house_light_play", str(ROOT / "apple/scripts/play"))
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+    loader.exec_module(module)
+    tools = module.playtest()
+    tools.check_assets()
+    device = tools.simulator()
+    app = args.app or tools.build(device, ROOT / ".local/play/DerivedData")
+    tools.boot(device)
+    subprocess.run(["xcrun", "simctl", "install", device, str(app)], check=True, capture_output=True)
+    source = tools.documents(device).parent / "house-lighting-comparison.json"
+    module.show_simulator()
+    captures = []
+    for view in args.views:
+        for control in args.controls:
+            token = str(uuid.uuid4())
+            command = ["xcrun", "simctl", "launch", "--terminate-running-process", device, tools.BUNDLE,
+                       "-LauderHouseLighting", "YES", "-LauderHouseView", view,
+                       "-LauderHouseLightingToken", token]
+            for option, selected in (("Sun", "no-sun"), ("Candles", "no-candles"), ("Blockers", "no-blockers")):
+                command += [f"-LauderHouse{option}Off", "YES" if control == selected else "NO"]
+            subprocess.run(command, check=True, capture_output=True)
+            deadline = time.monotonic() + 40
+            while time.monotonic() < deadline:
+                try:
+                    record = json.loads(source.read_text())
+                except (OSError, ValueError):
+                    record = {}
+                if record.get("token") == token and record.get("state") == "ready":
+                    break
+                time.sleep(.2)
+            else:
+                raise SystemExit("Lighting did not become ready: " + view + "/" + control)
+            if not record.get("staticFixture") or record["initialRuleClock"] != record["ruleClock"]:
+                raise SystemExit("Lighting capture was not frozen: " + view)
+            errors = record.get("lighting", {}).get("validationErrors", ["missing lighting readiness"])
+            if errors:
+                raise SystemExit("Lighting invariants failed: " + str(errors))
+            time.sleep(.4)
+            image = f"{view}-{control}.png"
+            subprocess.run(["xcrun", "simctl", "io", device, "screenshot", "--type=png", str(folder / image)],
+                           check=True, capture_output=True)
+            # The fresh token is checked above, but is not needed in shareable evidence.
+            record.pop("token", None)
+            captures.append({**record, "image": image, "control": control})
+            print("Captured " + image, flush=True)
+    (folder / "result.json").write_text(json.dumps({"captures": captures}, indent=2) + "\n")
+    print(f"Captured {len(captures)} lighting controls. Static pictures do not establish traversal or phone performance.")
+
+
+if __name__ == "__main__":
+    main()

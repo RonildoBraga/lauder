@@ -61,6 +61,7 @@ docs/reviews/sunset-lighting/release-startup.png filter=lfs diff=lfs merge=lfs -
 
 # Bounded room comparison: scene-linear half-float indirect radiance, 2 MiB.
 apple/sources/content/lighting/room-comparison-indirect.rgba16f filter=lfs diff=lfs merge=lfs -text
+apple/sources/content/lighting/house-indirect.rgba16f filter=lfs diff=lfs merge=lfs -text
 
 # Original physical iPhone lighting captures above the explicit-path 1 MiB threshold.
 docs/reviews/room-lighting-phone/mesh.png filter=lfs diff=lfs merge=lfs -text

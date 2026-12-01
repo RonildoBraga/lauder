@@ -29,6 +29,39 @@ final class DuelStage {
   var environmentCutWallCount: Int { environment.cutWallCount }
 
   private let hero: Figure
+  #if DEBUG
+    private var houseLighting: HouseLighting?
+    private var lightingOwners: [String: Entity] = [:]
+    var houseLightingEnabled: Bool { houseLighting != nil }
+    var houseLightingValidationErrors: [String] {
+      houseLighting?.validationErrors ?? ["house lighting is not enabled"]
+    }
+    var houseLightingExposure: Float { houseLighting?.definition.camera.nativeExposure ?? 2 }
+    var houseLightingSnapshot: [String: Any] { houseLighting?.snapshot ?? ["enabled": false] }
+    func setHouseLightingControls(sun: Bool, candles: Bool, blockers: Bool) {
+      houseLighting?.setControls(sun: sun, candles: candles, blockers: blockers)
+    }
+    func enableHouseLighting() async throws {
+      guard houseLighting == nil else { return }
+      guard !sceneSpritesEnabled && spritePilot == nil && !houseTexturesEnabled else {
+        throw SpriteAtlas.Failure.invalid("house lighting requires original native geometry")
+      }
+      try environment.reserveHouseLighting()
+      var owners = Dictionary(
+        uniqueKeysWithValues: environment.lightingOwners.map { ("environment:" + $0.key, $0.value) }
+      )
+      owners.merge(lightingOwners.map { ("stage:" + $0.key, $0.value) }) { first, _ in first }
+      let lighting = try await HouseLighting(owner: root, owners: owners)
+      lighting.registerActor("hero", root: hero.body)
+      for (id, visual) in enemies {
+        lighting.registerActor("enemy.\(id)", root: visual.figure.body)
+      }
+      for name in ["world.light.key", "world.light.fill"] {
+        root.findEntity(named: name)?.isEnabled = false
+      }
+      houseLighting = lighting
+    }
+  #endif
   private(set) var spritePilot: SpritePilot?
   private var spriteRejected = false
   private var sentryResources: SpritePilot.Resources?
@@ -84,6 +117,13 @@ final class DuelStage {
       try environment.exportSpriteSnapshot(to: url)
     }
     func presentHouseTextureComparison(_ fighter: DuelFighter) throws {
+      if houseLightingEnabled {
+        setSpriteFixtureVisibility(environmentVisible: true, cardVisible: false)
+        pose(
+          hero, fighter: fighter, deltaTime: 0,
+          elevation: fighter.location.elevation(at: fighter.position))
+        return
+      }
       guard let atlas = spritePilot?.resources.atlas,
         let frame = atlas.frames.first(where: { $0.clip == "idle" && $0.direction == 4 })
       else { throw SpriteAtlas.Failure.invalid("house comparison requires hero sprites") }
@@ -93,6 +133,11 @@ final class DuelStage {
   #endif
 
   func enableSceneSprites() async throws {
+    #if DEBUG
+      guard !houseLightingEnabled else {
+        throw SpriteAtlas.Failure.invalid("native house lighting already active")
+      }
+    #endif
     guard !sceneSpritesEnabled else { return }
     let sentries = try await SpritePilot.shared(appearance: .sentry)
     try await enableSpritePilot()
@@ -124,6 +169,11 @@ final class DuelStage {
   }
 
   func enableSpritePilot() async throws {
+    #if DEBUG
+      guard !houseLightingEnabled else {
+        throw SpriteAtlas.Failure.invalid("native house lighting already active")
+      }
+    #endif
     guard spritePilot == nil else { return }
     guard WorldCamera.pitchDegrees == 35, WorldCamera.projectionKind == "orthographic" else {
       throw SpriteAtlas.Failure.invalid("the pilot requires the fixed 35° orthographic camera")
@@ -298,6 +348,12 @@ final class DuelStage {
         // Both depth arms use the same pose-independent body and section visibility.
         forceFullExterior: forceFullExterior, threats: threats)
       shortcutDoor.isEnabled = !shortcutOpen && fighter.location.level != .cellar
+      if let houseLighting {
+        var membership = InteriorMembership(
+          position: fighter.position, level: fighter.location.level)
+        membership.update(position: fighter.position, level: fighter.location.level)
+        houseLighting.present(hero: fighter, heroInside: membership.inside, opponents: opponents)
+      }
     }
 
     func showSpriteFixtureReference(_ visible: Bool) {
@@ -473,6 +529,9 @@ final class DuelStage {
     attachSprite(to: visual, id: id)
     root.addChild(visual.figure.body)
     root.addChild(visual.warning)
+    #if DEBUG
+      houseLighting?.registerActor("enemy.\(id)", root: visual.figure.body)
+    #endif
     return visual
   }
 
@@ -556,6 +615,9 @@ final class DuelStage {
     for (id, marker) in clearedMarkers {
       marker.isEnabled = run.clearedEncounters.contains(id) && run.visibilityLevel != .cellar
     }
+    #if DEBUG
+      houseLighting?.present(hero: run.hero, heroInside: run.heroInsideBuilding, opponents: visible)
+    #endif
   }
 
   func resetMotion() {
@@ -673,6 +735,9 @@ final class DuelStage {
     let replacement = Dictionary(
       uniqueKeysWithValues: roles.map { (data.bindings[$0.key]!, $0.value) })
     let models = WorldModels(nodes: data.nodes, in: root, replacing: replacement)
+    #if DEBUG
+      lightingOwners = models.entities
+    #endif
     doorwayFrames = data.doorways.map(models.entity)
     clearedMarkers = data.cleared.map { ($0.encounter, models.entity($0.node)) }
     environment.registerCrossing(shortcutDoor)

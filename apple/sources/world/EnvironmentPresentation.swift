@@ -6,6 +6,16 @@ import simd
 @MainActor
 final class EnvironmentPresentation {
   let root = Entity()
+  #if DEBUG
+    private(set) var lightingOwners: [String: Entity] = [:]
+    private(set) var houseLightingEnabled = false
+    func reserveHouseLighting() throws {
+      try EnvironmentSprites.require(
+        !spritesEnabled && spriteTask == nil && !houseTexturesEnabled && textureTask == nil,
+        "native house lighting is exclusive with baked sprites/textures")
+      houseLightingEnabled = true
+    }
+  #endif
   private let roof = Entity()
   private let cellarContext = Entity()
   private var contextStrips: [(entity: Entity, minimum: SIMD3<Float>, maximum: SIMD3<Float>)] = []
@@ -56,6 +66,9 @@ final class EnvironmentPresentation {
 
   #endif
   func enableHouseTextures() async throws {
+    #if DEBUG
+      try EnvironmentSprites.require(!houseLightingEnabled, "native house lighting already active")
+    #endif
     try EnvironmentSprites.require(
       !spritesEnabled && spriteTask == nil, "sprite and face-texture renderers are exclusive")
     if let textureTask {
@@ -74,6 +87,9 @@ final class EnvironmentPresentation {
   }
 
   func enableSprites() async throws {
+    #if DEBUG
+      try EnvironmentSprites.require(!houseLightingEnabled, "native house lighting already active")
+    #endif
     if let spriteTask {
       try await spriteTask.value
       return
@@ -128,6 +144,9 @@ final class EnvironmentPresentation {
     let data = WorldPresentationDefinition.shared.environment
     let models = WorldModels(
       nodes: data.nodes, in: root, replacing: [data.roof: roof, data.cellarContext: cellarContext])
+    #if DEBUG
+      lightingOwners = models.entities
+    #endif
     for group in data.floors {
       floorGroups[DungeonLayout.Level(rawValue: group.level)!] = models.entity(group.node)
     }

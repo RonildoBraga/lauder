@@ -93,6 +93,16 @@ On the phone, controllers and touch share one input path, whose controls the [in
 
 Use Simulator for everyday checks and intermediate PRs; the [prototype plan](docs/prototype-plan.md) sets the phone checkpoints. Before declaring each milestone complete, use the baseline iPhone 13 Pro Max to verify its affected controls, movement/collision, camera, Pause/Resume, input release, interruptions and disconnect/reconnect. Measure frame pacing for performance claims. Xbox controllers share the input path but have not been tested on hardware. Simulator timing is not phone evidence. The foreground game stays awake, including Pause, and normal idle locking resumes on leaving it. Record results and remaining gaps in the milestone's pull request.
 
+### Playable house lighting preview
+
+```sh
+./apple/scripts/play --house-lighting
+./apple/scripts/house-lighting --views workshop upper cellar outside-east --controls lit no-sun no-candles no-blockers --output .local/house-light-controls
+./apple/scripts/playtest outdoor-journey outdoor-pursuit outdoor-cutaway --house-lighting
+```
+
+This Debug-only path keeps the proven fixed camera and native house/mannequin renderers; it is mutually exclusive with sprite/style comparisons. The [linked rig guide](blender/lighting/house/README.md) owns authoring and deliberate baking. Do not edit the canonical house or current artist document to adjust the separate rig. Standard checks verify its receipt and mutation tests without Blender. A signed cable preview may set generated Info.plist string `LauderHouseLightingPreview=YES` to reopen in the same mode; this local build setting is not committed as a Release default. The [report](docs/reviews/playable-house-lighting.md) separates static controls, gameplay and physical results.
+
 ## World and animation authoring
 
 The separate [room lighting comparison guide](blender/lighting/room-comparison/README.md) covers its saved source, explicit shell controls, offline indirect bake and Simulator capture command. It does not change the playable house or its editing workflow.

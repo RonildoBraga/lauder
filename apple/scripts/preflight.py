@@ -18,6 +18,8 @@ ASSETS = (
     "apple/sources/content/candle-pilot.json",
     "apple/sources/content/lighting/room-comparison.json",
     "apple/sources/content/lighting/room-comparison-indirect.rgba16f",
+    "apple/sources/content/lighting/house-lighting.json",
+    "apple/sources/content/lighting/house-indirect.rgba16f",
     "apple/sources/app/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
     "sprites/atlas/mannequin-atlas.json",
     "sprites/atlas/mannequin-atlas-0.png",
