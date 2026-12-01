@@ -7,13 +7,16 @@ Records retain their original assignments, alternatives and evidence. An old sta
 | Record | What remains applicable |
 | --- | --- |
 | [0001 — Swift/RealityKit](0001-engine.md) | Apple-native engine and interface direction; its original party, perspective and level-import context is historical |
-| [0002 — Blender authoring](0002-blender-source-of-truth.md) | Saved source/provenance discipline for retained assets; the old bridge editor and level/model exports are retired |
+| [0002 — Blender authoring](0002-blender-source-of-truth.md) | Saved-source/provenance discipline; bridge tooling is retired and the current house contract is ADR 0031 |
 | [0022 — Single-hero duel](0022-single-hero-graybox-duel.md) | Gameplay-first reset and retained input/rules/presentation boundaries; the original flat arena is superseded |
-| [0023 — Basic rig and dungeon](0023-basic-rig-dungeon-prototype.md) | Basic mannequin poses and one shared layout; the initial corridor route is superseded by the house |
-| [0024 — Outdoor/house](0024-outdoor-house-prototype.md) | Outdoor travel, sprint, floor/ramp ownership and cutaways, amended by the free-traversal/pursuit decision |
+| [0023 — Basic rig and dungeon](0023-basic-rig-dungeon-prototype.md) | Basic mannequin poses and shared layout; initial corridors and editable Swift literals are superseded |
+| [0024 — Outdoor/house](0024-outdoor-house-prototype.md) | Outdoor travel, sprint and floor/ramp ownership; later free traversal, sealed sections and Blender authoring amend its first slice |
 | [0025 — Hybrid sprite experiment](0025-hybrid-sprite-experiment.md) | Bounded hybrid rendering and independent quality gates; original flat-card results remain historical |
 | [0026 — Capture-matched depth](0026-capture-matched-sprite-depth.md) | Frame-matched geometry and six-state sprite payload; wider pose/terrain/performance limits remain |
-| [0027 — Workshop textures](0027-workshop-texture-pilot.md) | Existing render-box snapshot, exterior-face UVs and shared atlas; the later [phone-preview contract](../reviews/house-texture-phone-preview.md) extends its Debug-only experiment to Release |
+| [0027 — Workshop textures](0027-workshop-texture-pilot.md) | Retained bounded Debug control; its build-59 Release use is historical and the scene candidate uses ADR 0030 |
+| [0029 — Sealed sections](0029-sealed-section-cutaway-pilot.md) | Adopted opaque cutaways and concealed interior ownership; house/tall/passage evidence remains source-bound |
+| [0030 — Scene sprites](0030-scene-sprite-presentation.md) | Unmerged hero/sentry/modular-house candidate, shared resources and fixed image budgets; current review gates are in the plan |
+| [0031 — Blender level authoring](0031-blender-level-authoring.md) | Implemented single editable house source and generated layout/visual/section data; export/check parity passes, rendered validation and review pending |
 
 These records have different degrees of retained scope. Their inclusion does not approve additional content, new rendering systems or every proposed follow-up.
 
@@ -44,7 +47,3 @@ The [single-hero reset](0022-single-hero-graybox-duel.md) supersedes the active 
 | [0021](0021-paired-weapons.md) | Paired squad weapons |
 
 The [history index](../history/README.md) links creative references, prototype chronology, verification records and the preserved bridge checkpoints. Keep record numbers and paths stable when adding a new decision or a scoped supersession note.
-
-- [0029 — Sealed section cutaway pilot](0029-sealed-section-cutaway-pilot.md): bounded house/tall/passage comparison; adoption and delivery pending review.
-
-- [0030 — Sentry and modular house sprites](0030-scene-sprite-presentation.md): assigned extension of the existing image/depth presentation, with shared actor resources and independent house parts; validation and review remain gates.

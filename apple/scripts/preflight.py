@@ -14,6 +14,7 @@ ASSETS = (
     "apple/sources/content/environment/house-pilot-atlas.png",
     "apple/sources/content/environment/house-pilot-geometry.json",
     "apple/sources/content/mannequin.json",
+    "apple/sources/content/house-level.json",
     "apple/sources/app/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
     "sprites/atlas/mannequin-atlas.json",
     "sprites/atlas/mannequin-atlas-0.png",

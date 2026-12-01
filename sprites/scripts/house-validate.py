@@ -17,9 +17,13 @@ RECIPE = 'sprites/environment/house.json'
 TOOLS = [RECIPE, 'sprites/scripts/house-export.py', 'sprites/scripts/house-bake.py',
          'sprites/scripts/house-validate.py', 'sprites/scripts/png.py',
          'sprites/scripts/export.py', 'sprites/scripts/validate.py',
-         'blender/animations/mannequin/verify.py']
+         'blender/animations/mannequin/verify.py',
+         'blender/levels/house/house.blend', 'blender/levels/house/manifest.json',
+         'blender/levels/house/export.py', 'blender/levels/house/level.py',
+         'apple/sources/content/house-level.json']
 CODE = ['apple/sources/world/EnvironmentPresentation.swift', 'apple/sources/world/DuelStage.swift',
-        'apple/sources/world/SealedSectionPresentation.swift', 'apple/sources/gameplay/DungeonLayout.swift']
+        'apple/sources/world/SealedSectionPresentation.swift', 'apple/sources/gameplay/DungeonLayout.swift',
+        'apple/sources/content/WorldDefinition.swift', 'apple/sources/world/WorldPresentationDefinition.swift']
 
 
 def require(value, reason):
@@ -152,6 +156,8 @@ def validate(root=None, folder=None):
         occupied[page].append(r)
         bounds=alpha_bounds(width,height,pixels,r)
         require(bounds is not None and bounds==frame['alphaBounds'], 'actual visible alpha')
+        require(any(pixels[((r[1]+y)*width+r[0]+x)*4+3] >= 128
+                    for y in range(r[3]) for x in range(r[2])), 'no pixels survive runtime alpha-test threshold')
         require(bounds[0]>=1 and bounds[1]>=1 and bounds[2]<=r[2]-1 and bounds[3]<=r[3]-1,
                 'transparent alpha-test packing border')
     capture=data['capture']

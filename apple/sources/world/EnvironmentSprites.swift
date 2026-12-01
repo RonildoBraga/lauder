@@ -155,7 +155,8 @@ enum EnvironmentSprites {
         result.append(
           binding(
             model, size: component.mesh.bounds.extents,
-            colour: [Float(r), Float(g), Float(b)], relativeTo: root, id: path, unlit: unlit))
+            colour: [Float(r), Float(g), Float(b)], relativeTo: root,
+            id: model.components[WorldSpriteIdentity.self]?.id ?? path, unlit: unlit))
       }
       for (index, child) in entity.children.enumerated() {
         visit(child, path: path + ".part\(index)")

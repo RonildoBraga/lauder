@@ -61,6 +61,9 @@ def main():
             [sys.executable, "-I", "-B", "blender/animations/mannequin/verify.py"],
             output / "mannequin.log",
         )
+        print("Checking the Blender-authored world export.", flush=True)
+        run([sys.executable, "-I", "-B", "blender/levels/house/verify.py"], output / "world.log")
+        run([sys.executable, "-I", "-B", "blender/levels/house/test-level.py"], output / "world-tests.log")
         print("Checking bounded sprite capture payloads and provenance.", flush=True)
         run([sys.executable, "-I", "-B", "sprites/scripts/validate.py"], output / "sprites.log")
         run([sys.executable, "-I", "-B", "sprites/scripts/test-validate.py"], output / "sprite-tests.log")

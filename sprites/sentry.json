@@ -201,7 +201,8 @@
     "apple/sources/gameplay/DungeonLayout.swift",
     "apple/sources/gameplay/InteriorMembership.swift",
     "apple/sources/world/PartyMotion.swift",
-    "apple/sources/world/Movement.swift"
+    "apple/sources/world/Movement.swift",
+    "apple/sources/content/WorldDefinition.swift"
   ],
   "runtimeTier": 128,
   "unsupported": [

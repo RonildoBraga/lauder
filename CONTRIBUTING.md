@@ -5,6 +5,7 @@ People and AI-assisted contributors are welcome. The current Swift/RealityKit gr
 ## Before working
 
 Read the [README](README.md) and the documents relevant to the change:
+
 - [History index](docs/history/README.md) and preserved [story bible](docs/story/story-bible.md) only for assigned historical/narrative work; they do not define the current hero or mechanics.
 - [Architecture](docs/architecture.md) and [prototype plan](docs/prototype-plan.md) for technical work.
 - [Gameplay walkthrough](docs/gameplay-script.md) for the player experience, and the distinction between current behaviour and planned interactions.
@@ -16,7 +17,7 @@ An explicit maintainer assignment or instruction authorises that task. Avoid ask
 
 ## Naming conventions
 
-Keep each platform's and tool's files in its own top-level folder, as the [project structure](README.md#project-structure) shows: `apple/` for the iPhone app, `blender/` for the rig and Actions, and `sprites/` for the capture recipe/tools and the generated hero atlas in `sprites/atlas/`, which later platforms can share. A later platform gets a folder of its own beside `apple/`. Use lowercase names for manually maintained folders, with hyphens between words when needed. Swift source filenames use PascalCase, such as `GameWorld.swift`. Other documentation and script filenames use lowercase kebab-case, such as `visual-direction.md` and `export.py`. Importable Python helper modules use snake_case to match Python imports.
+Keep each platform's and tool's files in its own top-level folder, as the [project structure](README.md#project-structure) shows: `apple/` for the app, `blender/` for saved level and animation sources/exporters, and `sprites/` for capture recipes/tools and generated image families. Later platforms can share the checked content and images. A later platform gets a folder of its own beside `apple/`. Use lowercase names for manually maintained folders, with hyphens between words when needed. Swift source filenames use PascalCase, such as `GameWorld.swift`. Other documentation and script filenames use lowercase kebab-case, such as `visual-direction.md` and `export.py`. Importable Python helper modules use snake_case to match Python imports.
 
 Preserve conventional names: `README.md`, `CONTRIBUTING.md`, `AGENTS.md`, `LICENSE`, `Info.plist` and `Lauder.xcodeproj`. Leave Xcode/tool-owned internal folder names unchanged. Targets, modules and products remain `Lauder` and `LauderTests`. Asset resource names retain their intentional case.
 
@@ -46,7 +47,7 @@ Select stable Xcode 27.2 and install an iOS 27 or later iPhone simulator runtime
 
 The script first checks that the required Git LFS assets, the combat sounds and mannequin pose resource, exist and are downloaded payloads rather than Git LFS pointers. Missing assets produce `git lfs install` and `git lfs pull` recovery instructions before any Apple tools run; Git LFS itself is not required when the payloads are already present.
 
-It checks that scenario, active resource and sound declarations shared by Swift and Python agree, with mutation tests that detect drift. It verifies the simple body rig and mannequin export fingerprints without requiring Blender. It validates the committed sprite atlas and its provenance, and compiles the sprite export's pose sampler from the recipe's source list, which the app build does not cover. It then runs offline release-contract tests without credentials and recording-lifecycle tests without Simulator, checks the retained Blender privacy helper, confirms that the [combat sounds](#sounds) and the [app icon](#app-icon) match their generators, runs the selected toolchain's `swift format` with the committed `apple/.swift-format`, builds the shared `Lauder` scheme and runs the hosted Swift Testing target. It prefers an already booted eligible iPhone simulator, otherwise chooses an installed one deterministically. Successful runs remove their own temporary build products, logs and result bundle. Failed runs retain their generated output outside Git and print the directory path for inspection.
+It checks shared scenario/resource declarations, checked level data, mannequin poses and all committed image families, including packaging, provenance and drift mutations. These portable checks require no Blender. It separately compiles the actor sampler from its recipe's source list; a successful app build does not cover that executable ([#325](https://github.com/RonildoBraga/lauder/issues/325)). It then runs offline release-contract tests without credentials and recording-lifecycle tests without Simulator, checks the retained Blender privacy helper, confirms that the [combat sounds](#sounds) and the [app icon](#app-icon) match their generators, runs the selected toolchain's `swift format` with the committed `apple/.swift-format`, builds the shared `Lauder` scheme and runs the hosted Swift Testing target. It prefers an already booted eligible iPhone simulator, otherwise chooses an installed one deterministically. Successful runs remove their own temporary build products, logs and result bundle. Failed runs retain their generated output outside Git and print the directory path for inspection.
 
 The [Check workflow](.github/workflows/check.yml) runs the same command for pull requests and pushes to `main`, with a manual trigger available. It selects Xcode 27.2 on GitHub's [`xcode-27` runner](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md), downloads LFS payloads and requires no signing credentials. A configured workflow is not a successful run; inspect its result for the current commit. Runner/toolchain failures fail the check and must be investigated rather than reported as a passing app test.
 
@@ -72,38 +73,19 @@ Enable **Capture Keyboard** in Device Hub before playing. Tap Escape for Pause/R
 
 It builds the Debug app, launches it with `-LauderPlaytest <scenario>`, records the screen and reports pass/fail with reasons, frame/simulation times, health/stamina, actual contacts, blocks, evasions and Retry. Summaries also report actual camera projection, pitch, offset, optional orthographic vertical span and observed attack-warning kinds. It saves marked screenshots, video, traces and summaries under `.local/playtest/<time>/`, which Git ignores, or under `--output`.
 
-Use `./apple/scripts/playtest --list` for the current scenario names. The scenario families cover:
-
-- The direct cellar-package mission: native fights, real injury/healing, continuous stairs, inside-latch return and the real exit, without an upstairs requirement.
-- The optional upstairs control, real combat death and native Retry, then the retained rear entrance reaching supplies/exit without mandatory kills or consumed medicine.
-- Faster sprint travel, actual stamina expenditure, exhaustion and release/recovery.
-- A committed thrust, perpendicular sidestep and manually requested recovery counter.
-- First-room directional blocking and timed dodge contact; native stage/world tests verify warning phase disappearance and interruption/reset cleanup.
-- Pause/release/resume, fresh movement and native Restart.
-- Active-enemy focus, backpedal/strafe, focus reset and exploration continuing after the first kill.
-- Sustained stick pressure against the east exterior, including camera-forward movement, release/repeat and walk/run reversals, with full wall/roof opacity checked on every recorded frame (`outdoor-wall-contact`).
-
-Scenarios are defined in `apple/sources/world/Playtest.swift`. With no scenario names, the script runs the current complete set. Keep names and exact completed results in the [prototype plan](docs/prototype-plan.md#verification-status), rather than maintaining a second scenario list here.
+Use `./apple/scripts/playtest --list` for the current scenario inventory. Coverage includes mission completion, optional upstairs/shortcut exploration, simultaneous pursuit, both stairs, defensive timing, Focus, sprint/lunge, wall contact, lifecycle and Retry. Scenarios live in `apple/sources/world/Playtest.swift`; keep exact completed results in the [prototype plan](docs/prototype-plan.md#verification-status), rather than maintaining another list here.
 
 Scenario input passes through the ordinary controls and input rules. The HUD shows the route result; the runner records trace/summary evidence. The runner is compiled only in Debug and starts only when requested; released TestFlight builds contain no runner. `PlaytestTests` drives the same scenarios without rendering as part of `./scripts/check`. Headless success, rendered Simulator timing and pointer-driven touches do not establish physical controls, multi-touch, haptics or enjoyment.
 
-The current preview uses orthographic projection at 35° downward pitch and 45° yaw. The dated [camera comparison](docs/history/prototype-plan-through-build-57.md#camera-pitch-comparison--verified-in-simulator) preserves earlier measurements. Debug keeps a perspective control at the same centred actor scale; Release uses the fixed orthographic view. To compare manually:
+The current camera is fixed orthographic at 35° pitch / 45° yaw. Debug retains bounded projection/pitch controls for comparison; Release ignores those overrides. Run `--help` for accepted values:
 
-```bash
+```sh
 ./apple/scripts/play --camera-projection perspective
 ./apple/scripts/play --camera-projection orthographic
-```
-
-To record comparable defensive and boundary/focus moments:
-
-```bash
-./apple/scripts/playtest outdoor-defence outdoor-focus --camera-projection perspective
 ./apple/scripts/playtest outdoor-defence outdoor-focus --camera-projection orthographic
 ```
 
-Both scripts accept only `perspective` or `orthographic`, forwarding the Debug-only `-LauderCameraProjection` argument. They also retain `--camera-pitch 30.5`, `35` or `40`, forwarding `-LauderCameraPitch`. Release ignores both overrides and uses the working preview's fixed orthographic 35° view. The perspective comparison uses a 24° vertical FOV; orthographic uses a full vertical world span of approximately 14.998 m at 35°. Both retain 45° yaw, matching follow/focus behaviour and centred actor size. Projection selection changes no input or combat rule. Compare corresponding marked phases with their recorded timestamps: screenshot capture is asynchronous, so separate runs do not promise identical poses. The projection comparison adds no orbit, user zoom or alternate playable scene.
-
-The small outdoor/house route is the only playable scene. Pause offers **Resume** and **Restart**; the outcome panel offers immediate Retry. There is no level selector, party switch or weapon bench. Room kills continue exploration; recover the cellar package and reach the outdoor exit to finish. Death Retry resets the package/medical reserve/encounters while retaining an opened shortcut; Pause Restart also closes it. Test-only historical collision geometry is retained without the removed bridge policy. The [prototype plan](docs/prototype-plan.md) records current scope and verification; [bridge history](docs/bridge-prototype-plan.md) retains the earlier evidence.
+Compare marked phases and their recorded timestamps, since screenshot capture is asynchronous. The dated [camera comparison](docs/history/prototype-plan-through-build-57.md#camera-pitch-comparison--verified-in-simulator) preserves measurements. The [walkthrough](docs/gameplay-script.md) and [current plan](docs/prototype-plan.md) own gameplay behaviour; [bridge history](docs/bridge-prototype-plan.md) retains earlier results.
 
 If the Simulator keeps crashing in Apple's **PosterBoard** at startup, before Lauder launches, create a new Simulator device rather than looking for the cause in Lauder.
 
@@ -113,32 +95,58 @@ Use Simulator for everyday checks and intermediate PRs; the [prototype plan](doc
 
 ## World and animation authoring
 
-The [one-room texture pilot](docs/decisions/0027-workshop-texture-pilot.md) exports actual constructed presentation boxes; do not maintain another house layout in Blender. From the repository root:
+The canonical [asset pipeline](docs/sprite-asset-pipeline.md) defines sources, generated outputs, coordinates, capture settings, depth, budgets and validation. [ADR 0031](docs/decisions/0031-blender-level-authoring.md) defines the Blender house migration in [#329](https://github.com/RonildoBraga/lauder/issues/329); the [plan](docs/prototype-plan.md) records its implementation gates. Saved `blender/levels/house/house.blend` is the editable level authority, exported to `apple/sources/content/house-level.json`. Do not maintain a second editable layout in Swift or hand-edit generated JSON. Swift retains collision/navigation algorithms and gameplay/visibility policy.
 
-```bash
-./apple/scripts/house-pilot --export-layout --output .local/house-layout
-python3 -I -B blender/environments/house-pilot/export.py --layout .local/house-layout/geometry.json --output .local/house-bake --publish
-./apple/scripts/house-pilot --output .local/house-comparison
+Use the existing Blender executable (shown as `blender` below) to export the saved source in a separate headless process. Export and validate from the repository root:
+
+```sh
+blender --background --factory-startup --python-exit-code 1 --python blender/levels/house/export.py -- --publish
+python3 -I -B blender/levels/house/verify.py
+python3 -I -B blender/levels/house/test-level.py
+```
+
+`--publish` writes the canonical runtime JSON and provenance manifest without saving the `.blend`. A scratch export instead supplies `--source` and `--output` after `--`, with output under a fresh `.local/` directory. After authoring/exporter changes, run `python3 -I -B blender/levels/house/test-blender.py` for independent scratch-scene mutation checks; it needs installed Blender. The guarded `build.py` is a one-time migration aid, not a command for regenerating or overwriting the authored source.
+
+Preserve the open artist document and failed scratch output. Retain layout, visual identities/parents, section ownership and gameplay unless the assigned change explicitly alters them. Normal app checks consume checked JSON without requiring Blender; a runtime snapshot is for parity validation, not another authoring source. Geometry/appearance edits may also require new house images; the [pipeline](docs/sprite-asset-pipeline.md#house-images) defines that separate step.
+
+### House image capture
+
+After exporting the saved level, produce the exact runtime-resolved visual snapshot and bake it:
+
+```sh
+./apple/scripts/house-pilot --export-sprites --output .local/house-sprite-layout
+python3 -I -B sprites/scripts/house-export.py --layout .local/house-sprite-layout/geometry.json --output .local/house-sprite-bake --publish
+```
+
+The snapshot command needs an iOS Simulator. It constructs the checked Blender-authored level using the same Swift Float32 transforms and generated cap geometry as normal play, then writes `geometry.json`. Swift resolves exported content; it does not supply another editable layout. The separate headless Blender bake consumes that snapshot and records level/source/producer provenance. This avoids maintaining another matrix/geometry resolver in Python. Use fresh output directories and run portable/native validation after publishing. Saved-level export itself is headless and does not need Simulator.
+
+For body rigs and Actions, follow the [mannequin source instructions](blender/animations/mannequin/README.md). Rebuild/export intentionally, preserving source fingerprints; do not save or alter the open artist scene. [Sprite tools](sprites/README.md) lists actor capture and portable image validation commands. The retained `blender/scripts/privacy.py` strips local paths from deliberate generated sources; it is not a bridge editor.
+
+### Rendering comparisons
+
+```sh
+./apple/scripts/play
+./apple/scripts/play --sprite-pilot
+./apple/scripts/playtest --sprite-pilot
 ./apple/scripts/play --sprite-pilot --house-textures
 ```
 
-Use fresh output directories to preserve evidence. Export/capture builds and uses an iOS 27+ Simulator; only the bake needs installed Blender. It runs separately headless, saves/reloads its generated scratch scene and leaves the open Blender document alone. Generated runtime files live in `apple/sources/content/environment`; `./scripts/check` validates their provenance, decoded pixels, bounds and native geometry without Blender. `house-pilot` produces twelve matching live/baked static views; use `./apple/scripts/playtest --sprite-pilot --house-textures` for the ordinary input-driven routes. Static views are not traversal, fade or phone-performance evidence. This Debug experiment does not change default/Release world rendering.
+The first command is the 3D/live-lit Debug control. `--sprite-pilot` alone selects hero, sentry and modular house sprites; the candidate Release path prepares them by default. Adding `--house-textures` selects the retained hero/workshop comparison with 3D sentries, not the full scene candidate. These command meanings apply to the current integration, not retrospectively to the dated [#327 evidence](docs/reviews/scene-sprites.md). Both environment image paths are mutually exclusive. Missing or invalid selected resources block play rather than silently restoring another renderer.
 
-For exterior cutaway regressions, capture all four sides with `./apple/scripts/house-pilot --views outside-east outside-west outside-north outside-south --output .local/exterior-comparison`. These labelled static views use the same stable body-box policy as ordinary presentation; the native outdoor traversal test separately checks runtime cutaway and restoration.
+### Sealed section comparison
 
-The current outdoor/house geometry is maintained in [DungeonLayout.swift](apple/sources/gameplay/DungeonLayout.swift), shared by collision, stairs and presentation. Change that one layout rather than creating a second Blender copy. The active [architecture](docs/architecture.md) owns the boundaries; no Blender installation is needed to iterate on gameplay rules.
+```sh
+./apple/scripts/house-pilot --scene-sprites --views outside-east outside-west outside-north outside-south --output .local/exterior-comparison
+./apple/scripts/playtest outdoor-cutaway --sprite-pilot
+```
 
-Blender remains the source of the mannequin's saved rig and Actions in [blender/animations/mannequin](blender/animations/mannequin/README.md). Follow that README to rebuild or export poses intentionally, preserve source/export hashes, and validate the committed JSON. Use a separate headless process without saving or changing the open artist scene. The retained `blender/scripts/privacy.py` helper removes local paths from deliberate generated sources; it is not a bridge editor.
+Use fresh output directories. `house-pilot --help` lists house, doorway, tall-section and narrow-passage views, plus closed/base/uniform controls. Captures record real cut levels, interior eligibility, renderer bindings and ownership errors with a frozen rule clock. They are static comparisons, not traversal, fade or phone-performance evidence. Ordinary input-driven routes separately check cutaway/restoration throughout movement. Test fixtures retain their native opaque shapes.
 
-The current Release preview prepares the sprite hero and the bounded baked workshop before play. Only the hero and baked sword/shield use sprites; enemies, environment geometry and gameplay remain 3D/rule-owned. See the [current plan](docs/prototype-plan.md#rendering-and-asset-scope), [sprite pipeline](docs/sprite-asset-pipeline.md) and [phone-preview contract](docs/reviews/house-texture-phone-preview.md). Canonical sprite pages/manifest live only in `sprites/atlas/`, which the app target references directly; house outputs live in `apple/sources/content/environment/`. Intermediate frames and comparisons stay in ignored local output. Normal checks validate committed payloads and source fingerprints without Blender, including mutation tests and hosted bundle-byte coverage. Regenerate deliberately in a separate headless process, preserving saved sources and the open artist scene.
+The old [workshop pilot](docs/decisions/0027-workshop-texture-pilot.md) remains a Debug control. Its `house-pilot --export-layout` and `blender/environments/house-pilot/export.py` snapshot/bake commands operate on that bounded experiment, not the new saved level source. Keep its resources outside the new house atlas path and never load both environments together. The paused `apple/scripts/sprite-probe` similarly remains a finite calibration tool, not gameplay evidence.
 
-Use `./apple/scripts/play --sprite-pilot --house-textures` for the combined candidate and `./apple/scripts/play` for the 3D/live-lit Debug control. `./apple/scripts/playtest --sprite-pilot --house-textures` drives the ordinary routes. The hero atlas has idle, walk, run, slash, held Guard and Dodge across eight headings: 416 frames on three pages. Capture-matched depth replaces the original flat card. Moving Guard, strafe/backward composition, reactions and other unbaked states remain diagnostic, with visible HUD labels. Natural-grip checks measure the hidden 3D reference and do not establish visible sprite contact. The successful-binding HUD identifies the baked workshop only when it actually loads. Loading/failure blocks play without a silent fallback; calibration fixtures, fault injection and per-frame traces remain Debug-only.
+Preserve `COMPRESS_PNG_FILES = NO` and `STRIP_PNG_TEXT = NO` in both configurations: either conversion changes encoded page bytes. Strict bundle hash/dimension checks cover copying, not actual GPU residency or phone frame pacing. Authoring files and intermediate frames never join app resources.
 
-The separate `apple/scripts/sprite-probe` takes an existing coordinator-built Debug Simulator app, an already booted iPhone Simulator and fresh private output/probe names. It captures a finite paused calibration without uninstalling user data. Follow the evidence record for pass counts and actual results; failed captures preserve their evidence and require a fresh run. It does not establish actual movement, phone performance or production adoption.
-
-The app disables both PNG compression and PNG text stripping in Debug and Release. Xcode's copy tool otherwise converts a page even when only metadata stripping is enabled, changing its encoded bytes. Preserve these settings and the strict bundle SHA-256/dimension test; source PNGs are generated without text metadata. Texture loading/format/residency is a separate P2/P3 concern, not established by file size or the package hash.
-
-The approved [cleanup record](docs/legacy-cleanup-review.md) retires the bridge editor, model registry, reference exports and historical art from the current tree. To study or run the old bridge, use its [checkpoint](docs/milestones/bridge-prototype.md) in a separate worktree with that revision's instructions and required LFS objects. Do not reinstall the retired extension into the current workflow.
+The approved [cleanup record](docs/legacy-cleanup-review.md) retires the bridge editor, registry and reference exports. Study the [historical checkpoint](docs/milestones/bridge-prototype.md) in a separate worktree with that revision's instructions/LFS objects; do not reinstall the retired extension into the current workflow.
 
 ## TestFlight builds
 
@@ -146,7 +154,7 @@ TestFlight builds use the app ID `com.ronildo.lauder` and the maintainer's paid 
 
 An existing App Store Connect API upload key can authenticate both archive and export/upload. Pass `-authenticationKeyPath "$LAUDER_ASC_KEY_PATH"`, `-authenticationKeyID "$LAUDER_ASC_KEY_ID"`, `-authenticationKeyIssuerID "$LAUDER_ASC_ISSUER_ID"` and `-allowProvisioningUpdates`; these variables refer to private local values, never committed credentials. Identify the existing authorised key rather than choosing arbitrarily if several exist. API authentication does not depend on Xcode's saved Apple-account session or a connected phone; signing material must still match the selected team. Keep keys, JWTs and full signing logs private.
 
-Discover Lauder's own App Store Connect record by bundle ID, and inspect both build records and accepted/processing build uploads before selecting and committing a number. Record the source commit and verify the signed archive's bundle ID, version/build, team and symbols. A previous archive is reusable only when its source is correct and its number remains unused. Upload for internal TestFlight testing using Lauder's distribution settings; preserve existing tester membership. Completion requires successful Apple processing and verified availability to the existing intended groups, not only a successful upload command. An explicit assignment may authorise a sequence of reviewed merges and TestFlight deliveries; do not request the same approval at every milestone or treat Simulator delivery as physical-playtest evidence. The [current prototype plan](docs/prototype-plan.md) and [dungeon decision](docs/decisions/0023-basic-rig-dungeon-prototype.md) define the active scope.
+Discover Lauder's own App Store Connect record by bundle ID, and inspect both build records and accepted/processing build uploads before selecting and committing a number. Record the source commit and verify the signed archive's bundle ID, version/build, team and symbols. A previous archive is reusable only when its source is correct and its number remains unused. Upload for internal TestFlight testing using Lauder's distribution settings; preserve existing tester membership. Completion requires successful Apple processing and verified availability to the existing intended groups, not only a successful upload command. An explicit assignment may authorise a sequence of reviewed merges and TestFlight deliveries; do not request the same approval at every milestone or treat Simulator delivery as physical-playtest evidence. The [current prototype plan](docs/prototype-plan.md) defines active scope; [ADR 0031](docs/decisions/0031-blender-level-authoring.md) defines the assigned authoring migration.
 
 ### Reproducible release command
 
@@ -233,7 +241,7 @@ Submit original material or material you are entitled to contribute. For third-p
 
 Group each asset's editable source, deliberate delivery export and a short provenance note together in the repository; use LFS for the applicable binaries. The note records the creator/source URL, licence and attribution, file sizes, and how the export was produced. The active [mannequin authoring folder](blender/animations/mannequin/README.md) keeps its saved sources, scripts, provenance manifest and review outputs together; the checked pose JSON is its runtime delivery. Keep generated build products and caches out of source control.
 
-The active outdoor/house prototype keeps Swift world geometry and checked Blender mannequin poses, with generated hero sprites and a bounded workshop texture preview. The bridge editor and its reference assets are historical checkpoint material under the [approved cleanup](docs/legacy-cleanup-review.md). See the [engine decision](docs/decisions/0001-engine.md), historical [ADR 0002](docs/decisions/0002-blender-source-of-truth.md) and current [dungeon decision](docs/decisions/0023-basic-rig-dungeon-prototype.md).
+The active pipeline uses saved Blender level/pose sources, generated runtime JSON and shared hero/sentry/house image families. The [pipeline](docs/sprite-asset-pipeline.md) owns their canonical paths and provenance. The bridge editor and reference assets remain historical checkpoint material under the [approved cleanup](docs/legacy-cleanup-review.md); [ADR 0031](docs/decisions/0031-blender-level-authoring.md) replaces the disposable Swift-authored house without restoring old tooling.
 
 ### Sounds
 
@@ -257,12 +265,6 @@ python3 apple/scripts/make-app-icon.py
 
 ### Target membership
 
-`apple/sources/` and `apple/tests/` are Xcode folder-synchronised groups, so Swift files and current runtime JSON/WAV/PNG resources join their targets automatically. The app target also synchronises `sprites/atlas/`, and Xcode copies every file in that folder into the bundle root under the same name. It holds only the generated hero manifest and pages; the recipe, tools and notes stay beside it in `sprites/`. Historical bridge assets have been removed from the current tree; no authored Blender file is packaged. The app target does not copy `apple/sources/app/Info.plist` as a resource, since the build uses it as the typed input to the bundle's plist. Review target membership when adding other non-runtime files beneath either folder, so authoring files are not copied into the app. The canonical sprite manifest, three hero PNG pages and workshop resources have explicit preflight, resource-contract and built-bundle coverage as described in the [sprite pipeline](docs/sprite-asset-pipeline.md). Keep new runtime outputs within those checks rather than copying authoring sources or scratch renders into the target.
+`apple/sources/` and `apple/tests/` are Xcode folder-synchronised groups. The app target also synchronises `sprites/atlas/`; Xcode flattens those generated hero, sentry and house resources into the bundle root, so every basename must be globally unique. Runtime level/pose JSON and sound/control resources stay under `apple/sources/content/`. The [pipeline](docs/sprite-asset-pipeline.md#packaging-and-validation) describes exact preflight, resource-contract and built-bundle coverage. Add new runtime outputs to those checks rather than copying authoring sources, recipes, notes or scratch renders into the target.
 
-Keep signing credentials, API keys, personal device identifiers, local account information, generated builds and caches out of the repository.
-
-### Sealed section comparison
-
-The bounded [cutaway pilot](docs/decisions/0029-sealed-section-cutaway-pilot.md) uses `./apple/scripts/house-pilot` with labelled `outside-corner`, `outside-near`, `outside-far`, `tall-near`, `tall-far` and `passage-near` views. Add `-closed` for the unreduced control; fixture `-base` and `-uniform` variants compare reduction levels and cap tones. Doorway views `door-clear`, `door-body`, `door-threshold` and `door-entered` compare panel/body alignment. Run `--help` for the complete inventory. Fixture views use live opaque materials, not an invented baked arm. Output records actual cut levels, room eligibility and ownership errors. Static captures remain distinct from ordinary gameplay routes and phone performance evidence.
-
-Run `./apple/scripts/playtest outdoor-cutaway --sprite-pilot --house-textures` for the ordinary six-checkpoint circuit around the house. Every frame checks sealed interior content and opaque enabled architecture; CSV traces include room eligibility and the actual house cut height.
+`apple/sources/app/Info.plist` is a typed build input, not a copied resource. No `.blend` authoring file is packaged. Review membership when adding any non-runtime file under a synchronised directory. Keep signing credentials, API keys, device identifiers, local account details, generated builds and caches out of the repository.

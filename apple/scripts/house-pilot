@@ -29,6 +29,7 @@ COMPARISON_VIEWS = (VIEWS + DOOR_VIEWS + EXTERIOR_VIEWS + tuple(v + "-closed" fo
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--export-layout", action="store_true")
+    parser.add_argument("--export-sprites", action="store_true", help="export resolved sprite geometry from the authored Blender level data")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--app", type=Path, help="existing Debug app; otherwise build")
     parser.add_argument("--scene-sprites", action="store_true",
@@ -36,7 +37,7 @@ def main():
     parser.add_argument("--views", nargs="+", choices=COMPARISON_VIEWS, default=VIEWS,
                         help="static live/baked views to capture; defaults to the six house views")
     args = parser.parse_args()
-    if args.scene_sprites and (args.export_layout or any(v.startswith(("tall-", "passage-")) for v in args.views)):
+    if args.scene_sprites and (args.export_layout or args.export_sprites or any(v.startswith(("tall-", "passage-")) for v in args.views)):
         parser.error("Scene sprites cover the actual house; use the existing controls for Debug-only fixtures.")
     folder = (args.output or ROOT / ".local/house-pilot" / datetime.datetime.now().strftime("%Y%m%d-%H%M%S")).resolve()
     if not folder.is_relative_to((ROOT / ".local").resolve()) or folder.exists():
@@ -49,11 +50,11 @@ def main():
     subprocess.run(["xcrun", "simctl", "install", device, str(app)], check=True, capture_output=True)
     docs = tools.documents(device).parent
     play.show_simulator()
-    if args.export_layout:
-        source = docs / "house-pilot-geometry.json"
+    if args.export_layout or args.export_sprites:
+        source = docs / ("house-sprite-geometry.json" if args.export_sprites else "house-pilot-geometry.json")
         before = source.stat().st_mtime_ns if source.exists() else 0
         subprocess.run(["xcrun", "simctl", "launch", "--terminate-running-process", device, tools.BUNDLE,
-                        "-LauderSpritePilot", "YES", "-LauderHouseExport", "YES"], check=True, capture_output=True)
+                        "-LauderSpritePilot", "NO", "-LauderSceneSpriteExport" if args.export_sprites else "-LauderHouseExport", "YES"], check=True, capture_output=True)
         for _ in range(100):
             if source.exists() and source.stat().st_mtime_ns != before:
                 shutil.copy2(source, folder / "geometry.json")

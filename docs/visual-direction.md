@@ -2,11 +2,11 @@
 
 ## Current prototype
 
-The current experiment seeks the nostalgic readability of classic isometric games using Blender-rendered sprites over a 3D world. The working camera is orthographic at 35° downward pitch and 45° yaw. The anonymous mannequin hero and its baked sword/shield use eight picture directions while movement and combat facing remain continuous. Enemies, buildings, elevations, collision and navigation retain their 3D owners.
+The current experiment seeks the nostalgic readability of classic isometric games using pre-rendered characters and house parts over a 3D world. The camera is orthographic at 35° downward pitch and 45° yaw. Movement and combat facing remain continuous while actor pictures select eight directions. Collision, elevation, navigation and cutaway policy remain runtime systems.
 
-The [house preview](reviews/house-texture-phone-preview.md) applies one shared baked colour texture to the existing workshop surfaces and stair. Other rooms remain live-lit greybox geometry. It tests a reusable production method, not a finished environment style or approval for a wider art pass. The [architecture](architecture.md#rendering-and-asset-ownership) and [sprite pipeline](sprite-asset-pipeline.md) describe the actual renderer and production boundaries.
+The [Blender-authored house migration](decisions/0031-blender-level-authoring.md) changes content authoring, not the chosen gameplay or artwork: one saved level exports the layout, visual hierarchy, simple collision volumes and room/section markers. The [asset pipeline](sprite-asset-pipeline.md) is the current production contract; the [plan](prototype-plan.md) distinguishes this candidate from the delivered TestFlight control. The older workshop texture preview is a separate Debug comparison, not a second authored world.
 
-Prioritise readable silhouettes, visible ground contact, clear attack preparation and a coherent character/environment colour match. Current captures cover idle, walking, running, slash, held Guard and Dodge; composed motion, terrain-aware feet, colour calibration and phone performance retain their separate gates in the [current plan](prototype-plan.md). No new character design, frozen-world palette or finished story is established by this rendering experiment.
+Prioritise readable silhouettes, visible ground contact, clear attack preparation and a coherent colour match. This bounded source/export contract supports primitive opaque colours and unlit materials; arbitrary texture/shader graphs, artistic polish, terrain-aware feet and sustained phone performance remain separate work. No frozen-world palette or finished campaign identity is established by the house experiment.
 
 ## Historical bridge reference
 

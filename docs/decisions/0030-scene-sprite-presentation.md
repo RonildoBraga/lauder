@@ -1,8 +1,10 @@
 # ADR 0030 — Sentry and modular house sprite presentation
 
 **Date:** 1 December 2026
-**Status:** Unmerged candidate; captures complete, standard checks in progress; visual review and device performance gates remain
+**Status:** Unmerged candidate; original #327 results remain below. The [current plan](../prototype-plan.md) owns subsequent authoring/rendered/review gates.
 **Assignment:** The maintainer says “Proceed to use sprites” after confirming that build 59 has only hero/equipment sprites. [Issue #327](https://github.com/RonildoBraga/lauder/issues/327) tracks the implementation and review.
+
+**Later authoring amendment:** [ADR 0031](0031-blender-level-authoring.md) assigns saved Blender level data as the source of house geometry, replacing the editable Swift/snapshot-only direction below. Image/depth ownership and resource ceilings remain applicable. The allocation below is the original `ad03605` checkpoint; the [canonical pipeline](../sprite-asset-pipeline.md#packing-budgets-and-provenance) records the current #329 capture allocation. The [current plan](../prototype-plan.md) owns live review/migration status; this record preserves the #327 capture checkpoint.
 
 ## Context
 
@@ -26,7 +28,7 @@ Generalising strict pixel-input tools requires honest new hero and sentry captur
 
 ## Measured capture allocation
 
-Fresh frozen-source captures produced:
+Original `ad03605` captures, preserved in the [dated report](../reviews/scene-sprites.md), produced:
 
 | Family | Captured scope | Pages | Logical RGBA bytes | MiB |
 | --- | --- | --- | ---: | ---: |

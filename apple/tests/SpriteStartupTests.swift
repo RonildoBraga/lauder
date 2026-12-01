@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 @testable import Lauder
@@ -45,4 +46,24 @@ struct SpriteStartupTests {
     #expect(!world.isActive)
     #expect(!world.isPaused)
   }
+  #if DEBUG
+    @Test func ordinarySceneAndLegacyWorkshopLoadTheirOwnActualRenderers() async throws {
+      let name = "lauder-sprite-startup-" + UUID().uuidString
+      let config = try #require(UserDefaults(suiteName: name))
+      defer { config.removePersistentDomain(forName: name) }
+      config.set(true, forKey: "LauderSpritePilot")
+      let scene = GameWorld()
+      await scene.prepareSpritePilot(defaults: config)
+      #expect(scene.spriteFailure == nil && scene.spriteEnabled && scene.sceneSpritesEnabled)
+      #expect(!scene.houseTexturesEnabled && scene.sceneSpritePieceCount == 133)
+      scene.stop()
+      config.set(true, forKey: "LauderHouseTextures")
+      let legacy = GameWorld()
+      await legacy.prepareSpritePilot(defaults: config)
+      #expect(legacy.spriteFailure == nil && legacy.spriteEnabled && legacy.houseTexturesEnabled)
+      #expect(!legacy.sceneSpritesEnabled && legacy.sceneSpritePieceCount == 0)
+      legacy.stop()
+    }
+  #endif
+
 }

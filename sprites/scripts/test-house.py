@@ -82,6 +82,18 @@ class HouseTests(unittest.TestCase):
             (folder/'forgotten-comparison.json').write_text('{}')
             with self.assertRaises(ValueError):house.validate(folder=folder)
 
+    def test_nonzero_alpha_below_runtime_threshold_is_not_visible(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder=Path(tmp);data=self.fixture(folder)
+            path=folder/'house-sprites-0.png';width,height,pixels=export.read(path)
+            for index in range(3,len(pixels),4):
+                if pixels[index]:pixels[index]=1
+            export.write(path,width,height,pixels)
+            data['pages'][0]['sha256']=house.sha(path)
+            (folder/'house-sprites.json').write_bytes(house.canonical(data))
+            with self.assertRaisesRegex(ValueError,'runtime alpha-test'):
+                house.validate(folder=folder)
+
     def test_invalid_sources_cannot_silently_drop_house_parts(self):
         for mutate in [lambda s:s['boxes'].append(s['boxes'][0]),
                        lambda s:s['boxes'][0].update(rotation=[0,0,0,0]),

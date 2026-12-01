@@ -268,7 +268,7 @@ def play(device, scenario, folder, timeout, camera_pitch=None, camera_projection
     shutil.copy(results / "trace.csv", folder / f"{scenario}-trace.csv")
     shutil.copy(results / "opponents.csv", folder / f"{scenario}-opponents.csv")
     if sprite_pilot:
-        if (summary.get("sceneSpriteFrames") != summary.get("frames")
+        if not house_textures and (summary.get("sceneSpriteFrames") != summary.get("frames")
                 or summary.get("houseSpritePieces", 0) <= 0
                 or summary.get("sentryResourceFamilies") != 1
                 or not 0 < summary.get("sceneSpriteRGBABytes", 0) <= 112 * 1024 * 1024):

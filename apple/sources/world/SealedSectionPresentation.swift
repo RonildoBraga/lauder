@@ -6,7 +6,7 @@ import simd
 /// Its cap is visual only; collision and interior/combat eligibility have separate owners.
 @MainActor
 final class SealedSectionPresentation {
-  enum Role { case exterior, interior, crossing, opening }
+  enum Role: String { case exterior, interior, crossing, opening }
   struct Piece {
     let entity: Entity
     let role: Role

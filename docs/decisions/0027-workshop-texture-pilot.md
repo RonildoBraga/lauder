@@ -3,6 +3,8 @@
 **Date:** 30 November 2026. **Status:** assigned experiment; implementation and bounded Simulator comparison verified, review requested. Not a decision to replace the live-lit environment.
 **Tracking:** [issue #306](https://github.com/RonildoBraga/lauder/issues/306).
 
+**Later scope and authoring amendment:** this workshop snapshot remains a bounded Debug control. [ADR 0030](0030-scene-sprite-presentation.md) defines the unmerged full-scene image candidate; [ADR 0031](0031-blender-level-authoring.md) assigns saved Blender level authoring instead of editable Swift geometry. The original snapshot direction and evidence below describe this pilot, not the new level-authoring contract.
+
 ## Context and scope
 
 The maintainer assigns the one-room pilot, checking Claude's recommendations first, preserving gameplay and collisions and showing the result in Simulator. Claude proposes baked images on the existing 3D surfaces, rather than a single painted backdrop. The experiment covers the eastern workshop and its upstairs stair only. The western rooms, cellar, exterior, upper floor, doors, enemies and current hero appearance retain their existing rendering.

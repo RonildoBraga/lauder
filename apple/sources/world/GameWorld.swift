@@ -63,10 +63,12 @@ final class GameWorld {
 
   #endif
 
-  func prepareSpritePilot(load: (@MainActor () async throws -> Void)? = nil) async {
+  func prepareSpritePilot(
+    load: (@MainActor () async throws -> Void)? = nil, defaults: UserDefaults = .standard
+  ) async {
     #if DEBUG
-      let name = UserDefaults.standard.string(forKey: "LauderSpriteProbe")
-      guard load != nil || UserDefaults.standard.bool(forKey: "LauderSpritePilot") || name != nil
+      let name = defaults.string(forKey: "LauderSpriteProbe")
+      guard load != nil || defaults.bool(forKey: "LauderSpritePilot") || name != nil
       else {
         return
       }
@@ -85,12 +87,15 @@ final class GameWorld {
       } else {
         #if DEBUG
           // Frozen hero/room calibration controls remain separate from ordinary candidate play.
-          if name != nil || UserDefaults.standard.string(forKey: "LauderHouseView") != nil {
-            if UserDefaults.standard.bool(forKey: "LauderSceneSprites") {
+          if name != nil || defaults.string(forKey: "LauderHouseView") != nil
+            || (defaults.bool(forKey: "LauderHouseTextures")
+              && !defaults.bool(forKey: "LauderSceneSprites"))
+          {
+            if defaults.bool(forKey: "LauderSceneSprites") {
               try await stage.enableSceneSprites()
             } else {
               try await stage.enableSpritePilot()
-              if UserDefaults.standard.bool(forKey: "LauderHouseTextures") {
+              if defaults.bool(forKey: "LauderHouseTextures") {
                 try await stage.enableHouseTextures()
               }
             }
@@ -112,7 +117,7 @@ final class GameWorld {
             name: name,
             documents: FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0],
             stage: stage, camera: camera, owner: root, ruleClock: simulation.elapsed)
-        } else if let view = UserDefaults.standard.string(forKey: "LauderHouseView") {
+        } else if let view = defaults.string(forKey: "LauderHouseView") {
           if session.mode != .paused { session.togglePause() }
           cancelPending()
           houseComparison = try HouseTextureComparison(
@@ -127,7 +132,7 @@ final class GameWorld {
     } catch {
       spriteFailure = "Scene assets could not load. Please close and reopen Lauder."
       #if DEBUG
-        if UserDefaults.standard.bool(forKey: "LauderHouseTextures") {
+        if defaults.bool(forKey: "LauderHouseTextures") {
           spriteFailure = "House texture comparison failed: \(error)"
         }
       #endif
@@ -143,6 +148,7 @@ final class GameWorld {
 
   init(style: MannequinStyle = .current) {
     stage = DuelStage(style: style)
+
     root.name = "dungeon"
     root.addChild(stage.root)
     camera.attach(to: root)

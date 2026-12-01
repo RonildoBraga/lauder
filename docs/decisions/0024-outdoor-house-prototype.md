@@ -4,6 +4,8 @@
 
 **Later amendment:** the maintainer’s [free-traversal decision #293](https://github.com/RonildoBraga/lauder/issues/293) supersedes the initial restriction on fighting/sprinting on stairs and isolated single-floor encounters. The same house geometry now supports per-actor ramp traversal and persistent simultaneous pursuit; see the [current architecture](../architecture.md). Original implementation and release evidence below remain historical.
 
+**Later authoring amendment:** [ADR 0031](0031-blender-level-authoring.md) assigns the saved Blender house as the editable source for the existing layout, visual hierarchy and section metadata. The first migration preserves gameplay; the [current plan](../prototype-plan.md) owns its validation status. Original implementation/release evidence below is unchanged.
+
 ## Authority and scope
 
 After the build 49 dungeon preview, the maintainer requested running, outdoor exploration, plausible building interiors, multiple storeys/cellars and automatic overhead visibility. They accepted the bounded recommendation with “Proceed with your recommendations, write a git issue and watch for Claude feedbacks” (project chat; no public permalink).
