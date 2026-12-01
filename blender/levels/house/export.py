@@ -227,6 +227,10 @@ def read_scene():
 
 
 def read_complete_scene(lighting):
+    from shell import validate_current, RECEIPT
+    if Path(bpy.data.filepath).resolve() == (ROOT / SOURCE).resolve():
+        require(RECEIPT in bpy.context.scene, "Canonical house requires explicit shell migration")
+    validate_current(bpy.context.scene)
     scene = bpy.context.scene
     require(scene.get("ld_world_version") == 2 and scene.get("ld_world_id") == "house", "Not an authored house level")
     objects = {}

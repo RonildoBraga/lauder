@@ -1,6 +1,6 @@
 # Lauder — current prototype plan
 
-**Updated:** 1 December 2026. This document owns active scope, input, verification status and next gates. The [walkthrough](gameplay-script.md) describes the player experience; [architecture](architecture.md) and the [asset pipeline](sprite-asset-pipeline.md) own implementation contracts. Earlier chronology remains in [history](history/README.md).
+**Updated:** 2 December 2026. This document owns active scope, input, verification status and next gates. The [walkthrough](gameplay-script.md) describes the player experience; [architecture](architecture.md) and the [asset pipeline](sprite-asset-pipeline.md) own implementation contracts. Earlier chronology remains in [history](history/README.md).
 
 ## Current scope
 
@@ -13,6 +13,8 @@ Sword, directional Guard, Dodge, Focus, sprint and stamina form the combat/trave
 [#333](https://github.com/RonildoBraga/lauder/issues/333) assigns a sunset lighting profile authored in Blender, shared by captures/native lights, and a current-project preview. [ADR 0032](decisions/0032-shared-sunset-lighting.md) preserves the route, camera, four floor presets and gameplay boundaries while changing lighting ownership/atmosphere.
 
 The maintainer's [#335 assignment](https://github.com/RonildoBraga/lauder/issues/335) authorises a one-room candle-lighting pilot and equal cellar/ground/upper footprints. The saved house now uses the ground's 20 × 9 metre interior footprint with vertically aligned exterior walls and retained stair openings/endpoints. [ADR 0033](decisions/0033-candle-lighting-pilot.md) keeps the lighting comparison separate from normal gameplay and its baked controls.
+
+The maintainer now assigns the full-house connected-shell migration in [#337](https://github.com/RonildoBraga/lauder/issues/337#issuecomment-7323984797). [ADR 0036](decisions/0036-house-shell-authoring.md) retains those aligned floors, both stairs and selective wall/roof cutaways while replacing manual structural assembly with explicit generation. This does not authorise merge, release or a new map. The [house guide](../blender/levels/house/README.md#update-the-connected-shell) defines the bounded supported controls.
 
 ## Rendering and asset scope
 
@@ -56,6 +58,7 @@ Source/lifecycle changes cancel captures and require neutral input. Pause freeze
 
 ## Verification status
 
+- **Current full-house shell / #337:** implemented against `f148a94`, preserving world/candle JSON byte for byte. The [source-bound report](reviews/house-shell-authoring.md) records the new saved source, 19 shell tests, cold-session UI, 49 exporter checks, full standard/native check, genuine dependent captures and six Simulator routes (44 steps / 16,290 frames). Footprint/stairs remain fixed references; hall width and internal partition height are the supported edits. Source construction, aligned floors and runtime cutaway ownership pass; Claude review is pending before merge. The installed phone preview and distributed TestFlight control are unchanged.
 - **Scene sprites / #327:** the [source-bound report](reviews/scene-sprites.md) records its original standard check, all-frame Stage parity, six rendered routes, ten static views and normal Release startup. Those results remain historical. #331 addresses #328's explicit legacy-renderer selection and runtime-threshold alpha findings with regression tests; independent review of the combined stack remains an integration gate.
 - **Sampler contract / #325:** merged into main as `dd8d428`. The standard check compiles the offline sampler with the recipe's own source list, separately from the app build.
 - **Initial Blender migration / `5b97800`:** saved-source export, both runtime snapshot commands and four genuine image bakes verified. The full `./scripts/check` passed, including seven portable level tests, malformed runtime/alias/clipping/renderer-mode cases and hosted native tests (160.994 s native-test interval). Fifteen independent headless Blender scratch controls passed without altering that source.
@@ -72,8 +75,8 @@ Use `./scripts/check` as the standard source/build/native-test gate. `./apple/sc
 
 ## Next gate
 
-The maintainer accepted the corrected dark room and assigned [#339](https://github.com/RonildoBraga/lauder/issues/339): extend it to the playable house and install a signed phone preview. [ADR 0035](decisions/0035-playable-house-lighting.md) defines the linked Blender candle rig, face/floor receiver layers, shared indirect atlas and independent physical shadow shell. The [full-house report](reviews/playable-house-lighting.md) owns source-bound checks and device evidence.
+The active [#337 shell assignment](https://github.com/RonildoBraga/lauder/issues/337#issuecomment-7323984797) has completed source parity, supported edit/update/revert, invalid-edit atomicity, all four saved floor views, geometric coverage, complete managed-structure regeneration, genuine dependent captures, standard checks and Simulator routes. The [shell report](reviews/house-shell-authoring.md) records exact sources and results. Claude must independently review the prepared PR before merging; the parent #340 stack retains its own review gates. No new phone installation, merge or TestFlight release is assigned.
 
-Validate real gameplay, stairs, doorways, cutaway concealment and phone lighting controls before claiming the preview complete. The existing baked sprite paths remain comparisons; the native preview does not permanently retire them. Ask Claude to challenge the lighting/shadow/visibility boundaries through GitHub. TestFlight 59 remains the distributed control; this assignment does not authorise merge or TestFlight.
+The [#339 phone report](reviews/playable-house-lighting.md) retains its original source-bound lighting and gameplay evidence. The baked sprite paths remain comparisons; the native preview does not permanently retire them. TestFlight 59 remains the distributed control.
 
-Do not migrate the canonical house to connected shell controls without unchanged export parity and scratch edit/revert checks. Preserve earlier ineffective candle controls as inconclusive rather than attributing later results to them. Dynamic actor GI, sprite relighting and sustained phone memory/frame pacing remain distinct acceptance questions. [#323](https://github.com/RonildoBraga/lauder/issues/323) remains a separate guard attack-range issue.
+Preserve earlier ineffective candle controls as inconclusive rather than attributing later results to them. Dynamic actor GI, sprite relighting and sustained phone memory/frame pacing remain distinct acceptance questions. [#323](https://github.com/RonildoBraga/lauder/issues/323) remains a separate guard attack-range issue.

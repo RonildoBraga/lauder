@@ -10,6 +10,8 @@ Explore one outdoor site and a house with ground, upper and cellar levels. Recov
 
 The current [#339 task](https://github.com/RonildoBraga/lauder/issues/339) extends the accepted dark room lighting to a playable full-house phone preview: sunset outside, candles on each indoor floor, native 3D surfaces and the existing animated mannequin rigs. It retains the sprite comparisons, gameplay and current cutaway/interior-concealment rules. The [plan](docs/prototype-plan.md#verification-status) and [full-house report](docs/reviews/playable-house-lighting.md) own current checks and delivery status.
 
+The assigned [#337 shell migration](https://github.com/RonildoBraga/lauder/issues/337) simplifies full-house construction in Blender: shared footprint/stair references and an explicit update generate the connected walls, slabs and roof while retaining separate cutaway owners. The [authoring guide](blender/levels/house/README.md#update-the-connected-shell) defines the supported controls; the [migration report](docs/reviews/house-shell-authoring.md) records parity and review gates. This does not change the installed phone build.
+
 The [aligned-house/candle diagnostic](docs/reviews/candle-lighting-phone.md) and [corrected static room phone comparison](docs/reviews/room-lighting-phone.md) preserve earlier results and their limitations. The latter identified RealityView's default image light as the cause of the bright result; the maintainer accepted the corrected darker appearance. The full-house preview is a separate assigned step, with permanent rendering adoption and review still open.
 
 Swift/RealityKit retains movement, collision, elevation, navigation and visibility. The Blender level and saved animation sources supply authored content; generated data and fixed-camera images supply the candidate app's content. The camera stays orthographic at 35° pitch / 45° yaw. See the [architecture](docs/architecture.md) and canonical [asset pipeline](docs/sprite-asset-pipeline.md) for ownership and rendering limits.
@@ -41,7 +43,7 @@ apple/
   tests/                 Swift Testing
   scripts/               Checks, Simulator and release tools
 blender/
-  levels/house/          Saved house source and level exporter
+  levels/house/          Saved house, shell controls and level exporter
   lighting/              Profile validation and session preview
   animations/mannequin/  Saved body rig, Actions and pose export
   environments/          Retained workshop comparison tooling

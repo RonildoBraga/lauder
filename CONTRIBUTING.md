@@ -111,6 +111,8 @@ The canonical [asset pipeline](docs/sprite-asset-pipeline.md) defines sources, g
 
 For floor inspection and Outliner navigation, follow the single [house authoring guide](blender/levels/house/README.md#inspect-by-floor). Its Collections and floor View Layers change editor visibility only; preserve object parenting, stable IDs, transforms and render flags. Saved-preset/export parity is verified; the [plan](docs/prototype-plan.md#verification-status) tracks current app/capture/review gates separately from earlier source-bound gameplay evidence.
 
+For structural edits, follow [Update the connected shell](blender/levels/house/README.md#update-the-connected-shell). Run the session-only `edit.py`, change a supported control, explicitly update, inspect and save before export. Keep generated structural pieces under their existing floor/cutaway owners. Footprint, storeys, exterior openings and stairs remain fixed references; the first migration exposes internal partition height and hall width. Neither export nor app startup repairs or saves stale geometry.
+
 The same guide covers the [session lighting preview](blender/levels/house/README.md#lighting-preview). Saved SUNs and scene exposure drive the shared sunset profile; lighting edits require export and fresh affected sprite captures, as defined by the [pipeline](docs/sprite-asset-pipeline.md#shared-lighting). Changing native lights alone cannot update baked images.
 
 Use the existing Blender executable (shown as `blender` below) to export the saved source in a separate headless process. Export and validate from the repository root:
@@ -121,7 +123,7 @@ python3 -I -B blender/levels/house/verify.py
 python3 -I -B blender/levels/house/test-level.py
 ```
 
-`--publish` writes the canonical runtime JSON and provenance manifest without saving the `.blend`. A scratch export instead supplies `--source` and `--output` after `--`, with output under a fresh `.local/` directory. After authoring/exporter changes, run `python3 -I -B blender/levels/house/test-blender.py` for independent scratch-scene mutation checks; it needs installed Blender. The guarded `build.py` is a one-time migration aid, not a command for regenerating or overwriting the authored source.
+`--publish` writes the canonical runtime JSON and provenance manifest without saving the `.blend`. A scratch export instead supplies `--source` and `--output` after `--`, with output under a fresh `.local/` directory. After authoring/exporter changes, run `python3 -I -B blender/levels/house/test-blender.py` and `python3 -I -B blender/levels/house/test-shell.py` for independent scratch-scene/exporter and shell checks; both need installed Blender. The guarded `build.py` is a one-time migration aid, not a command for regenerating or overwriting the authored source.
 
 Preserve the open artist document and failed scratch output. Retain layout, visual identities/parents, section ownership and gameplay unless the assigned change explicitly alters them. Normal app checks consume checked JSON without requiring Blender; a runtime snapshot is for parity validation, not another authoring source. Geometry/appearance edits may also require new house images; the [pipeline](docs/sprite-asset-pipeline.md#house-images) defines that separate step.
 

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Independent saved-object edit/export controls, using a separate headless scratch process."""
+import argparse
 import json
 from pathlib import Path
 import shutil
@@ -14,7 +15,10 @@ from level import SOURCE, require, sha
 
 
 def main():
-    source = ROOT / SOURCE
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source", type=Path, default=ROOT / SOURCE,
+                        help="Copy this candidate source into an owned scratch directory")
+    source = parser.parse_args().source.resolve()
     before = sha(source)
     folder = Path(tempfile.mkdtemp(prefix="world-source-test-", dir=ROOT / ".local"))
     scratch_source = folder / "control.blend"
@@ -38,7 +42,7 @@ baseline=read_scene()
 scene=bpy.context.scene
 checks=[]
 world=scene.collection.children['World visual meshes']
-assert set(scene.collection.children.keys())=={'World visual meshes','Semantic markers - wire','Lighting'}
+assert set(scene.collection.children.keys())=={'World visual meshes','Semantic markers - wire','Lighting','House controls'}
 assert set(scene.collection.children['Lighting'].children.keys())=={'Candle pilot'}
 assert candle_profile(scene) is not None
 assert set(world.children.keys())=={'Outdoors','Cellar','Ground floor','Upper floor','Roof','Stairs and connections','Presentation helpers'}
@@ -93,29 +97,26 @@ find('lighting.candle.0').data.energy*=1.25
 assert candle_profile(bpy.context.scene)!=before and read_scene()==baseline
 checks.append('actual candle energy edits change the pilot export without changing geometry or the sunset profile')
 load()
-wall=find('owner.wall.ground.6')
-wall.location.x-=0.125
 base=find('visual.environment.environment.wall-base.ground.6')
 shader=next(n for n in base.data.materials[0].node_tree.nodes if n.type=='BSDF_PRINCIPLED')
 shader.inputs['Base Color'].default_value[0]=0.25
 bpy.context.view_layer.update()
-edited=folder/'edited-wall.blend'
+edited=folder/'edited-material.blend'
 forget_local_paths(edited)
 bpy.context.preferences.filepaths.save_version=0
 bpy.ops.wm.save_as_mainfile(filepath=str(edited),check_existing=False,compress=True)
 bpy.ops.wm.open_mainfile(filepath=str(edited),load_ui=False)
 actual=read_scene()
-before=next(l for l in baseline['layout']['levels'] if l['id']==0)['walls'][6]['bounds']
-after=next(l for l in actual['layout']['levels'] if l['id']==0)['walls'][6]['bounds']
-assert all(abs((b-a)-(0.125 if i in (0,2) else 0))<0.00001 for i,(a,b) in enumerate(zip(before,after)))
-for name in ('environment.wall-base.ground.6','environment.wall-top.ground.6'):
- a=next(n for n in baseline['presentation']['environment']['nodes'] if n['id']==name)
- b=next(n for n in actual['presentation']['environment']['nodes'] if n['id']==name)
- assert a['parent']==b['parent'] and abs(b['position'][0]-a['position'][0]-0.125)<0.00001
+assert actual['layout']==baseline['layout']
+for domain in ('environment','stage'):
+ for a,b in zip(baseline['presentation'][domain]['nodes'],actual['presentation'][domain]['nodes']):
+  assert {k:v for k,v in a.items() if k!='box'}=={k:v for k,v in b.items() if k!='box'}
+  if a['box'] is not None:
+   assert {k:v for k,v in a['box'].items() if k!='colour'}=={k:v for k,v in b['box'].items() if k!='colour'}
 colour=next(n for n in actual['presentation']['environment']['nodes'] if n['id']=='environment.wall-base.ground.6')['box']['colour'][0]
 assert abs(colour-0.53709873)<0.00001
 (folder/'edited-level.json').write_bytes(canonical(actual))
-checks+=['saved wall-owner move changes collision and both visual pieces','shader edit changes exported material RGB']
+checks+=['saved material edit preserves generated geometry and ownership','shader edit changes exported material RGB']
 def refuse(label,mutation):
  load();mutation();bpy.context.view_layer.update()
  state=editor_state()
@@ -124,6 +125,7 @@ def refuse(label,mutation):
   assert editor_state()==state,label+' changed editor state on rejection'
   checks.append(label);return
  raise AssertionError('invalid saved-object state accepted: '+label)
+refuse('manual generated wall-owner move requires explicit Update shell',lambda:setattr(find('owner.wall.ground.6').location,'x',find('owner.wall.ground.6').location.x-0.125))
 refuse('duplicate stable IDs rejected',lambda:find('owner.wall.ground.6').__setitem__('ld_id','owner.wall.ground.5'))
 refuse('missing source lighting links rejected',lambda:bpy.context.scene.__delitem__('ld_lighting'))
 refuse('malformed source lighting links rejected',lambda:bpy.context.scene.__setitem__('ld_lighting','{'))

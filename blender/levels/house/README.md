@@ -13,6 +13,35 @@ reference. The [current report](../../../docs/reviews/candle-lighting-pilot.md)
 records source/export and app evidence; earlier reports retain their own source
 hashes.
 
+## Update the connected shell
+
+[#337](https://github.com/RonildoBraga/lauder/issues/337) replaces manual structural
+assembly with shared references and an explicit generator, while retaining the
+same saved geometry and runtime section contract. It is not a single joined mesh:
+walls, floor slabs and roof pieces must still hide independently during gameplay.
+The aligned 20 × 9 metre footprint, storey elevations, exterior openings and both
+stairs are locked references in this first migration. Props and lighting retain
+their existing authoring paths.
+
+Open `edit.py` from this directory in Blender's Text Editor and run it once per
+session. The **Lauder → House shell** panel exposes **Internal partition height**
+(0.8–2.8 m) and **Hall opening width** (1.2–3.5 m). Edit those properties, then
+press **Update house shell** in Object Mode. The same update generates the wall
+runs, opening frame, collision bounds and linked cutaway markers. The **House
+controls** Collection holds these controls and the read-only structural references.
+Generated box meshes are unselectable by default; do not move their owners or edit
+their mesh vertices as an alternative authoring path.
+
+The update is undoable. It does not save, export, bake or start play. Inspect the
+result using the floor views, save deliberately, then export and refresh affected
+captures/bakes. Export rejects stale controls or generated geometry with an
+instruction to update. Unsupported layout/topology changes fail before changing
+geometry; footprint resizing, moved stairs and new exterior openings require a
+separate supported generator change. The [decision](../../../docs/decisions/0036-house-shell-authoring.md)
+and [report](../../../docs/reviews/house-shell-authoring.md) define the migration
+and its validation limits. Run all tests against scratch copies; preserve the
+open artist document.
+
 ## Inspect by floor
 
 The Collections and floor presets are saved in `house.blend`. Each preset has
@@ -45,9 +74,12 @@ existing objects without changing their parent/transform hierarchy:
 
 The separate **Semantic markers - wire** root holds semantic helpers: collision
 footprints, room/mission volumes, stair endpoints and cut planes. It is hidden in
-the viewport by default; reveal it deliberately when editing those markers.
+the viewport by default; reveal it for inspection. Route managed structural edits
+through the shell controls; fixed collision/stair/interior references are not a
+second manual editing path.
 Keep stable `ld_id` values, object parents, transforms, links and render flags
-intact. Use Collections/View Layers for inspection rather than deleting roofs,
+intact. The **House controls** root is separate from visual and semantic roots;
+it is authoring-only and does not add runtime objects. Use Collections/View Layers for inspection rather than deleting roofs,
 reparenting objects or changing `hide_render`, which controls exported content.
 The exporter reads the complete scene regardless of the active inspection preset.
 In its separate headless process, it temporarily enables hidden/excluded
@@ -111,8 +143,10 @@ introduce a second authored layout. Re-export/rebake after an intentional edit.
 Stable `ld_id` custom properties identify objects;
 roles, names, links and list order remain explicit metadata. Scene `ld_structure`
 contains only that structure and references to actual geometry objects, never an
-unchanged coordinate copy. Shared `owner.wall.*` parents move the collision marker,
-base and top together and are flattened out of the exported runtime hierarchy.
+unchanged coordinate copy. Shared `owner.wall.*` parents retain the collision
+marker/base/top linkage and are flattened out of the exported runtime hierarchy.
+Use the shell controls for managed structure; these parents are not a second
+manual placement path.
 
 Coordinates are metres: runtime `(x,y,z) = (-BlenderX, BlenderZ, BlenderY)`.
 Spatial values export on a micrometre grid; quaternion/material channels retain
@@ -127,11 +161,13 @@ Run the independent saved-source controls after source/exporter changes:
 
 ```sh
 python3 -I -B blender/levels/house/test-blender.py
+python3 -I -B blender/levels/house/test-shell.py
 ```
 
-They use scratch copies to prove a saved wall-owner move changes both visual and
-collision exports, a material edit changes RGB, and invalid IDs/geometry/links are
-rejected. The canonical source hash must remain unchanged. This is export evidence,
+They use scratch copies to test exporter rejection, materials, all floor presets,
+shell edit/update/revert, opening clearance, aligned slabs, stairs and stable
+section ownership. Direct moves of generated walls are rejected; supported controls
+must update visual and collision data together. The canonical source hash must remain unchanged. This is export evidence,
 not a rendered gameplay, device-performance or release result.
 
 `build.py` is the guarded migration utility, not the normal authoring command. It

@@ -21,6 +21,7 @@ Records retain their original assignments, alternatives and evidence. An old sta
 | [0033 — Candle-lighting pilot](0033-candle-lighting-pilot.md) | Aligned three-floor footprints and historical neutral-light diagnostic; phone appearance rejected, broader isolation inconclusive |
 | [0034 — Room lighting comparison](0034-room-lighting-comparison.md) | Assigned Cycles/native lighting and sprite/3D study, simpler generated shell authoring and bounded camera-cutaway assessment; production adoption pending |
 | [0035 — Playable house lighting](0035-playable-house-lighting.md) | Assigned sunset/candle phone preview with linked house geometry, independent floor receivers and physical shadow shell; permanent rendering adoption pending |
+| [0036 — Full-house shell authoring](0036-house-shell-authoring.md) | Assigned explicit shell construction with shared footprint/stair references, coherent opening edits and preserved runtime sections; parity and review gates in the plan |
 
 These records have different degrees of retained scope. Their inclusion does not approve additional content, new rendering systems or every proposed follow-up.
 
