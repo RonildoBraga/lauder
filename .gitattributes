@@ -51,3 +51,6 @@ sprites/atlas/enemies/sentry/sentry-atlas-2.png filter=lfs diff=lfs merge=lfs -t
 
 # Original no-argument Release startup evidence above 1 MiB.
 docs/reviews/blender-world/release-startup.png filter=lfs diff=lfs merge=lfs -text
+
+# Original Release startup evidence for the saved floor Collections follow-up.
+docs/reviews/blender-floor-collections/release-startup.png filter=lfs diff=lfs merge=lfs -text
