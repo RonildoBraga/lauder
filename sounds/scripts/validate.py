@@ -62,6 +62,11 @@ def peak_dbfs(pcm):
     return 20 * math.log10(peak / 32767) if peak else -math.inf
 
 
+def text(value):
+    """A field's text, or "" when the field is missing, null or not a string."""
+    return value.strip() if isinstance(value, str) else ""
+
+
 def validate(root=ROOT):
     """Return a list of problems; empty when the library matches its manifest."""
     problems = []
@@ -88,37 +93,36 @@ def validate(root=ROOT):
         if source.get("licence") not in LICENCES:
             problems.append(f"{where}: licence {source.get('licence')!r} is not one of {', '.join(sorted(LICENCES))}")
         for key in ("title", "author"):
-            if not isinstance(source.get(key), str) or not source[key].strip():
+            if not text(source.get(key)):
                 problems.append(f"{where}: {key} is missing")
         for key in ("page", "download"):
-            if not str(source.get(key, "")).startswith("https://"):
+            if not text(source.get(key)).startswith("https://"):
                 problems.append(f"{where}: {key} must be an https:// address")
-        if not SHA256.match(str(source.get("sha256", ""))):
+        if not SHA256.match(text(source.get("sha256"))):
             problems.append(f"{where}: sha256 of the download is missing or malformed")
-        if not DATE.match(str(source.get("retrieved", ""))):
+        if not DATE.match(text(source.get("retrieved"))):
             problems.append(f"{where}: retrieved must be a YYYY-MM-DD date")
-        if source.get("licence") in ATTRIBUTION and not str(source.get("credit", "")).strip():
+        if source.get("licence") in ATTRIBUTION and not text(source.get("credit")):
             problems.append(f"{where}: a CC BY source needs a credit line")
 
     sounds = manifest.get("sounds", [])
-    names = [sound.get("file", "") for sound in sounds]
+    names = [text(sound.get("file")) for sound in sounds]
     for name in sorted({name for name in names if names.count(name) > 1}):
-        problems.append(f"sound {name}: listed more than once")
+        problems.append(f"sound {name or '(unnamed)'}: listed more than once")
     used = set()
-    for sound in sounds:
-        name = sound.get("file", "")
+    for sound, name in zip(sounds, names):
         where = f"sound {name or '(unnamed)'}"
         if not NAME.match(name):
             problems.append(f"{where}: file names are lowercase letters, digits and hyphens, ending .wav")
         if sound.get("source") not in sources:
             problems.append(f"{where}: unknown source {sound.get('source')!r}")
         used.add(sound.get("source"))
-        if not str(sound.get("original", "")).strip():
+        if not text(sound.get("original")):
             problems.append(f"{where}: original (the file's path inside the download) is missing")
-        if not str(sound.get("moment", "")).strip():
+        if not text(sound.get("moment")):
             problems.append(f"{where}: moment (where the game uses it) is missing")
         for key in ("original_sha256", "sha256"):
-            if not SHA256.match(str(sound.get(key, ""))):
+            if not SHA256.match(text(sound.get(key))):
                 problems.append(f"{where}: {key} is missing or malformed")
     for source_id in sorted(set(sources) - used):
         problems.append(f"source {source_id}: no sound uses it")
@@ -126,11 +130,10 @@ def validate(root=ROOT):
     present = sorted(path.name for path in library.iterdir()) if library.is_dir() else []
     for name in sorted(set(present) - set(names)):
         problems.append(f"sounds/library/{name}: not listed in sounds/library.json")
-    for sound in sounds:
-        name = sound.get("file", "")
-        path = library / name
+    for sound, name in zip(sounds, names):
         if not NAME.match(name):
             continue
+        path = library / name
         if not path.is_file():
             problems.append(f"sounds/library/{name}: listed but missing")
             continue
@@ -157,9 +160,10 @@ def validate(root=ROOT):
 
     if any(source.get("licence") in ATTRIBUTION for source_id, source in sources.items() if source_id in used):
         credits = root / "sounds/CREDITS.md"
-        text = credits.read_text() if credits.is_file() else ""
+        listed = credits.read_text() if credits.is_file() else ""
         for source_id, source in sources.items():
-            if source.get("licence") in ATTRIBUTION and source.get("credit") and source["credit"] not in text:
+            credit = text(source.get("credit"))
+            if source.get("licence") in ATTRIBUTION and credit and credit not in listed:
                 problems.append(f"source {source_id}: its credit line is missing from sounds/CREDITS.md")
     return problems
 

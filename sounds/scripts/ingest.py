@@ -52,13 +52,16 @@ def mixed(path, settings):
 
 
 def write(path, samples, peak_dbfs, fade_s):
-    peak = max(abs(value) for value in samples)
-    gain = 10 ** (peak_dbfs / 20) / peak
+    """Fade the end first, then level the faded samples, so a peak inside the fade still lands on target."""
     fade = min(len(samples), max(1, int(RATE * fade_s)))
+    faded = [value * ((len(samples) - index) / fade) if index >= len(samples) - fade else value
+             for index, value in enumerate(samples)]
+    peak = max(abs(value) for value in faded)
+    if not peak:
+        raise SystemExit(f"{path.name}: silent after the fade")
+    gain = 10 ** (peak_dbfs / 20) / peak
     pcm = array.array("h")
-    for index, value in enumerate(samples):
-        if index >= len(samples) - fade:
-            value *= (len(samples) - index) / fade
+    for value in faded:
         pcm.append(max(-32767, min(32767, round(value * gain * 32767))))
     with wave.open(str(path), "wb") as out:
         out.setnchannels(1)

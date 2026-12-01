@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Mutation tests for the sound library check; standard library only, no ffmpeg."""
+"""Mutation tests for the sound library check and the import's levelling; standard library only, no ffmpeg."""
 
+import array
 import copy
 import hashlib
 import json
@@ -13,6 +14,7 @@ import unittest
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import ingest
 import validate
 
 SOURCE = {
@@ -160,6 +162,31 @@ class LibraryTests(unittest.TestCase):
     def test_an_insecure_address_fails(self):
         self.manifest["sources"]["pack"]["page"] = "http://example.org/pack"
         self.assertProblem("must be an https:// address")
+
+    def test_null_fields_count_as_missing(self):
+        sound = self.manifest["sounds"][0]
+        for key, fragment in (("original", "original (the file's path"), ("moment", "moment (where")):
+            with self.subTest(key=key):
+                saved, sound[key] = sound[key], None
+                self.assertProblem(fragment)
+                sound[key] = saved
+        source = self.manifest["sources"]["pack"]
+        source["licence"], source["credit"] = "CC-BY-4.0", None
+        self.assertProblem("needs a credit line")
+
+    def test_a_null_file_name_is_reported_without_crashing(self):
+        self.manifest["sounds"][0]["file"] = None
+        self.assertProblem("(unnamed): file names are lowercase")
+
+
+class IngestTests(unittest.TestCase):
+    def test_a_peak_inside_the_fade_still_lands_on_the_target_level(self):
+        temporary = tempfile.TemporaryDirectory(prefix="lauder-ingest-")
+        self.addCleanup(temporary.cleanup)
+        path = Path(temporary.name) / "late-peak.wav"
+        ingest.write(path, array.array("f", [0.1, -0.1] * 500 + [0.9]), -1.0, 0.005)
+        _, pcm, _ = validate.read_wav(path.read_bytes())
+        self.assertLessEqual(abs(validate.peak_dbfs(pcm) + 1.0), validate.PEAK_TOLERANCE_DB)
 
 
 if __name__ == "__main__":
