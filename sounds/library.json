@@ -6,6 +6,439 @@
     "bits": 16,
     "peak_dbfs": -1.0
   },
-  "sources": {},
-  "sounds": []
+  "sources": {
+    "artisticdude-rpg-sound-pack": {
+      "title": "RPG Sound Pack",
+      "author": "artisticdude",
+      "licence": "CC0-1.0",
+      "page": "https://opengameart.org/content/rpg-sound-pack",
+      "download": "https://opengameart.org/sites/default/files/rpg_sound_pack.zip",
+      "sha256": "f80754a9c04854e30c9da89d0186540ad097309d98b41387b6e83029e2601421",
+      "retrieved": "2026-12-01"
+    },
+    "artisticdude-swishes": {
+      "title": "Swishes Sound Pack",
+      "author": "artisticdude",
+      "licence": "CC0-1.0",
+      "page": "https://opengameart.org/content/swishes-sound-pack",
+      "download": "https://opengameart.org/sites/default/files/swishes.zip",
+      "sha256": "7980215241b739a787dcf26f660ce510bb237900968789395a86911619795693",
+      "retrieved": "2026-12-01"
+    },
+    "jaggedstone-dungeon-ambience": {
+      "title": "Loopable Dungeon Ambience",
+      "author": "JaggedStone",
+      "licence": "CC0-1.0",
+      "page": "https://opengameart.org/content/loopable-dungeon-ambience",
+      "download": "https://opengameart.org/sites/default/files/dungeon_ambient_1_0.ogg",
+      "sha256": "df491823e4877371c34dbda4e9321cd83a4a14fa7573cee0ebca1ae423b70e6e",
+      "retrieved": "2026-12-01"
+    },
+    "kenney-interface-sounds": {
+      "title": "Interface Sounds",
+      "author": "Kenney",
+      "licence": "CC0-1.0",
+      "page": "https://opengameart.org/content/interface-sounds",
+      "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+      "sha256": "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232",
+      "retrieved": "2026-12-01"
+    },
+    "kenney-rpg-audio": {
+      "title": "50 RPG sound effects (RPG Audio)",
+      "author": "Kenney",
+      "licence": "CC0-1.0",
+      "page": "https://opengameart.org/content/50-rpg-sound-effects",
+      "download": "https://opengameart.org/sites/default/files/RPGsounds_Kenney.zip",
+      "sha256": "3ae398ad63e293f9c450bda22d5d81c3af69c74df66fc1400f33c012c0bbc231",
+      "retrieved": "2026-12-01"
+    },
+    "laleksic-various": {
+      "title": "Various Sound Effects",
+      "author": "laleksic",
+      "licence": "CC0-1.0",
+      "page": "https://opengameart.org/content/various-sound-effects",
+      "download": "https://opengameart.org/sites/default/files/sounds_8.zip",
+      "sha256": "82c945e5f3c97e4d38dbf18fa27bcea78dbed73b4078c5bbafc04ad89b4096db",
+      "retrieved": "2026-12-01"
+    },
+    "rubberduck-metal-wood": {
+      "title": "100 CC0 metal and wood SFX",
+      "author": "rubberduck",
+      "licence": "CC0-1.0",
+      "page": "https://opengameart.org/content/100-cc0-metal-and-wood-sfx",
+      "download": "https://opengameart.org/sites/default/files/100-CC0-wood-metal-SFX.zip",
+      "sha256": "be6eba63b03409ac0c77787a956b1503a7c186403d04aef9725c52644a4b7878",
+      "retrieved": "2026-12-01"
+    },
+    "starninjas-sword-attacks": {
+      "title": "20 Sword Sound Effects: attacks",
+      "author": "StarNinjas",
+      "licence": "CC0-1.0",
+      "page": "https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes",
+      "download": "https://opengameart.org/sites/default/files/sword_-_starninjas_1.zip",
+      "sha256": "87a1fe1cfeee5f282fe06a7a9c25ab9ebf24b7674fe19171b7f2762dffb628c1",
+      "retrieved": "2026-12-01"
+    },
+    "tinyworlds-steps": {
+      "title": "Different steps on wood, stone, leaves, gravel and mud",
+      "author": "TinyWorlds",
+      "licence": "CC0-1.0",
+      "page": "https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud",
+      "download": "https://opengameart.org/sites/default/files/%5Bkdd%5DDifferentSteps_0.zip",
+      "sha256": "987d072b7deaa65177e005ddd8185f2351be7c9a76cd7575dea560549c39b33b",
+      "retrieved": "2026-12-01"
+    },
+    "vehicle-tinysized": {
+      "title": "Fantasy Sound Effects (Tinysized)",
+      "author": "Vehicle",
+      "licence": "CC0-1.0",
+      "page": "https://opengameart.org/content/fantasy-sound-effects-tinysized-sfx",
+      "download": "https://opengameart.org/sites/default/files/tinysized.zip",
+      "sha256": "7f00e2b1dae15e68db0e1d6096767f03755e9e7c247128afc3e935e63774d7db",
+      "retrieved": "2026-12-01"
+    }
+  },
+  "sounds": [
+    {
+      "file": "ambience-chimes-wood-rattle.wav",
+      "moment": "Ambience",
+      "source": "vehicle-tinysized",
+      "original": "sfx-cc0/chimes-wood-rattle.wav",
+      "original_sha256": "4b62c715ef1767b6d180d81f9a65738f9777bb7f0f13a24eb31533954a9a3171",
+      "sha256": "03040d6b487fef551834164792b253c5308819a1a455e150a86b361d8c6e503e",
+      "processing": {
+        "trim_start_db": -120,
+        "trim_end_db": -120,
+        "fade_out_s": 0
+      }
+    },
+    {
+      "file": "ambience-dungeon-ambient-1-0.wav",
+      "moment": "Ambience",
+      "source": "jaggedstone-dungeon-ambience",
+      "original": "dungeon_ambient_1_0.ogg",
+      "original_sha256": "df491823e4877371c34dbda4e9321cd83a4a14fa7573cee0ebca1ae423b70e6e",
+      "sha256": "b27ee03dbf98050852ca4e91e504c590e9198d75122eb1c534ecb307f3535e09",
+      "processing": {
+        "trim_start_db": -120,
+        "trim_end_db": -120,
+        "fade_out_s": 0
+      }
+    },
+    {
+      "file": "ambience-water-drop-01.wav",
+      "moment": "Ambience",
+      "source": "vehicle-tinysized",
+      "original": "sfx-cc0/water-drop-01.wav",
+      "original_sha256": "999b0667e48503ff8e5e6effbcacc49f1fc88e64f05c96b37f66ae166b2c7238",
+      "sha256": "bd3fa646cdea3120c13810245756412907abf11064251da31add10282d79db58"
+    },
+    {
+      "file": "ambience-water-drop-02.wav",
+      "moment": "Ambience",
+      "source": "vehicle-tinysized",
+      "original": "sfx-cc0/water-drop-02.wav",
+      "original_sha256": "6dfd259c7375e7df9756f019b05182af72fff418295dd65c3a35223e8e20093e",
+      "sha256": "6629d45d5b5a17f27b0d8f319df6f937aef705df9a88f37f5b15d755f0e27dc3"
+    },
+    {
+      "file": "ambience-water-drop-03.wav",
+      "moment": "Ambience",
+      "source": "vehicle-tinysized",
+      "original": "sfx-cc0/water-drop-03.wav",
+      "original_sha256": "e66ce053a9c8b3a64d26f733310d3c4a62d582124af1c63f9af310bd847dd87b",
+      "sha256": "aada2ab1bc8d7d0aef7505f7e1fe70557370c2bde4bedcbd2c3d3fd70bec2e0c"
+    },
+    {
+      "file": "block-sword-clash-01.wav",
+      "moment": "Sword on shield",
+      "source": "vehicle-tinysized",
+      "original": "sfx-cc0/sword-clash-01.wav",
+      "original_sha256": "58072bf9c80d84a37c4cfaeb694659dad3b5c4ecd24e2f7fc1e7c2fcdc7fc325",
+      "sha256": "ed31a99c192de22bf0ed0fc778358258a49d77f596af327467a10eb37e5d1ae5"
+    },
+    {
+      "file": "dodge-cloth.wav",
+      "moment": "Dodge roll",
+      "source": "artisticdude-rpg-sound-pack",
+      "original": "RPG Sound Pack/inventory/cloth.wav",
+      "original_sha256": "d829b5ed7a47086771c639495713498e44ce28814f4ea6ddf30cb1f18c085c3f",
+      "sha256": "d095eeec68ea1067a257d98c86be3fbbb32990da52143ade070d45b0b1d00850"
+    },
+    {
+      "file": "door-close.wav",
+      "moment": "Doors",
+      "source": "laleksic-various",
+      "original": "door_close.wav",
+      "original_sha256": "a87ec43cf61afb7a4a1d42e50d8b7331951f4d0417daf607cb110e80c9dd614a",
+      "sha256": "611d552b30313814faaef00fca38fa2344e85916472b311ca1edd707807ff0f2"
+    },
+    {
+      "file": "door-creak-open.wav",
+      "moment": "Doors",
+      "source": "laleksic-various",
+      "original": "door_creak_open.wav",
+      "original_sha256": "67ec6952f3de32852ea5a188e6118546107e4d2ca15b3fd4cab64d8993877227",
+      "sha256": "9aa5fa3ea1b755f836d658ed433041d8c4b3dc85ff0b147f0694541a7222b4fe"
+    },
+    {
+      "file": "door-open-2.wav",
+      "moment": "Doors",
+      "source": "kenney-rpg-audio",
+      "original": "OGG/doorOpen_2.ogg",
+      "original_sha256": "68962fb0458c9bac59dec3adefa9849703c7c89d34712de03dd0075d095e79e9",
+      "sha256": "0ecdf42af72c530b8de3db7166b59e366e827cda19afcfcabbab029be832d18f"
+    },
+    {
+      "file": "door.wav",
+      "moment": "Doors",
+      "source": "artisticdude-rpg-sound-pack",
+      "original": "RPG Sound Pack/world/door.wav",
+      "original_sha256": "a49cc72a835c1cbdb60877f8b926400e06d544a8d44f5eea2a7686a5f120a32d",
+      "sha256": "4dcc58e6167aeb5550fd0f5108f1fcd346890474ee1d2f0efa7419de29eb8b91"
+    },
+    {
+      "file": "fall-drop-leather.wav",
+      "moment": "Body falls; Picking up the package",
+      "source": "kenney-rpg-audio",
+      "original": "OGG/dropLeather.ogg",
+      "original_sha256": "097e1d3b74949b0145fda0519d40b7e0773ab82ec4858727f95be830927e1a45",
+      "sha256": "23f9f93afdfb5ccc8deeb49d8dad7428d392bd8e34b42dd56d7bdb384faf86e8"
+    },
+    {
+      "file": "fall-metal-falling-01.wav",
+      "moment": "Body falls",
+      "source": "rubberduck-metal-wood",
+      "original": "metal_falling_01.ogg",
+      "original_sha256": "84f68de4298918630f328087486619e4b80892f7655724f9d391af730b37cea0",
+      "sha256": "393bd4003a94c399c2b431fa8f19e99cb861f973b4c6c5878727ec2e6196f226"
+    },
+    {
+      "file": "guard-break-metal-hammer-hit-02.wav",
+      "moment": "Guard break",
+      "source": "vehicle-tinysized",
+      "original": "sfx-cc0/metal-hammer-hit-02.wav",
+      "original_sha256": "867f94bfb19e7fb43ccc4a06147d1c259d9f36129afa3ff441cfcffe13a786de",
+      "sha256": "cc8f27ca4fba970d025e56c7205cad6e5c54778dff26bc6a6f1bfa5fcc730e8c"
+    },
+    {
+      "file": "guard-break-wood-breaking-02.wav",
+      "moment": "Guard break",
+      "source": "rubberduck-metal-wood",
+      "original": "wood_breaking_02.ogg",
+      "original_sha256": "042e97ceaa551dd3fcccba0e9bdf1e8145133ac4d2ee0b0cbcd0ee698b7cb229",
+      "sha256": "a7f835cf7382574177d9297d93daa5d55628da17baa41c6421d97f30b3087f58"
+    },
+    {
+      "file": "heal-bottle-glass-uncork-01.wav",
+      "moment": "Healing",
+      "source": "vehicle-tinysized",
+      "original": "sfx-cc0/bottle-glass-uncork-01.wav",
+      "original_sha256": "af8a6f3fde9764856cbd1dde6749912876764e2c2cb34a5b72f97ee6c476f3b4",
+      "sha256": "17893c1eee716227fa25cdb0fa0f0b5afdd134b5573e14ee5b45138aa55a139d"
+    },
+    {
+      "file": "heal-bottle.wav",
+      "moment": "Healing",
+      "source": "artisticdude-rpg-sound-pack",
+      "original": "RPG Sound Pack/inventory/bottle.wav",
+      "original_sha256": "b80e52ce602f0e8f75b3a80516771a759b815416f749888f72cadcd9448ecea0",
+      "sha256": "014d46b629597193bd15f67425459df9053f8fe7e90ac8e9f129ed05fb95972b"
+    },
+    {
+      "file": "heal-vial-glass-uncork-01.wav",
+      "moment": "Healing",
+      "source": "vehicle-tinysized",
+      "original": "sfx-cc0/vial-glass-uncork-01.wav",
+      "original_sha256": "ed873427b5b41827e904f7bdc75bd41147d9466d1c46a641b1bbaec1ebd644f4",
+      "sha256": "d15457b29a85dbaab64a5589d4cd6b7bfa67a4655eb13e023d251168f8cbe164"
+    },
+    {
+      "file": "heal-water-vial-fill-01.wav",
+      "moment": "Healing",
+      "source": "vehicle-tinysized",
+      "original": "sfx-cc0/water-vial-fill-01.wav",
+      "original_sha256": "6f1b325dcb28e726296185fcd3462b08ed77373559e4f6afd61ac0529e67d6d3",
+      "sha256": "25387167c18370018be3bedfae1ef298ba2d0e2b63c50408a0cb0805904f0e61"
+    },
+    {
+      "file": "hit-apple-cut-01.wav",
+      "moment": "Sword hits a body",
+      "source": "vehicle-tinysized",
+      "original": "sfx-cc0/apple-cut-01.wav",
+      "original_sha256": "ffe06f3cf2f4404b0ba0ef615607291a3e641bfe1a4f8322217a81873d4da154",
+      "sha256": "a8d0676ac04cfa3fdcb52cc948c192c737c182cde9443d82851e18d1341a8f73"
+    },
+    {
+      "file": "hit-knife-slice.wav",
+      "moment": "Sword hits a body",
+      "source": "kenney-rpg-audio",
+      "original": "OGG/knifeSlice.ogg",
+      "original_sha256": "4cd96dc630bed9840c15f1dd2306da2cc56a4da26a5d3f1a03c5a7265ac5e54f",
+      "sha256": "1781bfdfbd719f9f2913d107a763ed2cd72c8475ca089ee6ba4f657f40325ff2"
+    },
+    {
+      "file": "latch-grind-stone.wav",
+      "moment": "Latch and door control",
+      "source": "laleksic-various",
+      "original": "grind_stone.wav",
+      "original_sha256": "cf2f371486684639f6c2dca7642ae209130fcef391a0d9ec3d4a90541e0bf255",
+      "sha256": "f28cd155c4e905e8a044a0d98c727f1bf3acccf31406c1272231e7fffa0b4d8f"
+    },
+    {
+      "file": "latch-lock-open-01.wav",
+      "moment": "Latch and door control",
+      "source": "rubberduck-metal-wood",
+      "original": "lock_open_01.ogg",
+      "original_sha256": "f37728690c9559d32527b55e25102a1acb7beafdfab7ad12e099285d13d29e01",
+      "sha256": "fbcc541982401633676789ea3160faf5fcc5c7333b47099915534786a955e96e"
+    },
+    {
+      "file": "latch-metal-latch.wav",
+      "moment": "Latch and door control",
+      "source": "kenney-rpg-audio",
+      "original": "OGG/metalLatch.ogg",
+      "original_sha256": "ba9ba60b172b3ebc131a940f25793cd2e207aca7af73dc80d637277f060f1708",
+      "sha256": "0984dad863396d1fa64eea3539a4ebcbdf58e9158a9e632e9dd58cdc075cdcfb"
+    },
+    {
+      "file": "pickup-belt-handle1.wav",
+      "moment": "Picking up the package",
+      "source": "kenney-rpg-audio",
+      "original": "OGG/beltHandle1.ogg",
+      "original_sha256": "2ef665bd8b65dbe669f4560be38a6d8f04a162e618b15a49e3e71b58e558aab0",
+      "sha256": "dab80f2fac8404b4bfe8017bbc379e10341ffa4148bf4545ebe72532882aea9d"
+    },
+    {
+      "file": "pickup-handle-small-leather.wav",
+      "moment": "Picking up the package",
+      "source": "kenney-rpg-audio",
+      "original": "OGG/handleSmallLeather.ogg",
+      "original_sha256": "ae3cbf695aa0a8b98b5a80a835be5a3ccbd5446a24db2235cd4c3cd6fc92ed96",
+      "sha256": "289408248e9fa0731a8088d1fcde1fea80a9182c3bb97ed3f25905796157989a"
+    },
+    {
+      "file": "sentry-swing-sword-7.wav",
+      "moment": "Sentry's sweep and thrust",
+      "source": "starninjas-sword-attacks",
+      "original": "sword - StarNinjas/sword.7.ogg",
+      "original_sha256": "66f2a2e63182fa14470a63fc4a862ff77fa861f69a6a41d8e9874c9853c2d9dd",
+      "sha256": "7cc83a6dd83c1b4451a762f335584f6db006ddfdeeb44d8081689f37b61a56b3"
+    },
+    {
+      "file": "slash-swing.wav",
+      "moment": "Hero's slash",
+      "source": "artisticdude-rpg-sound-pack",
+      "original": "RPG Sound Pack/battle/swing.wav",
+      "original_sha256": "c7d50b9cb20ccda5aee6c023f4450915594061e36f3f9e78af241ca9fde0f817",
+      "sha256": "6b89887686340724782f0330879ac6ee245468282ccd2a105b2841fae22e6b3d"
+    },
+    {
+      "file": "slash-swish-1.wav",
+      "moment": "Hero's slash",
+      "source": "artisticdude-swishes",
+      "original": "swishes/swish-1.wav",
+      "original_sha256": "9a15c881345c1ce1c39cc31f52f081c8c4dc81fa41111e0079400f39d3ba0e45",
+      "sha256": "ede3bc111155a828189c52ca4a4297328320e62865f812d398b5f5ddcd38ac56"
+    },
+    {
+      "file": "step-boots-leather-step-01.wav",
+      "moment": "Footsteps outdoors",
+      "source": "vehicle-tinysized",
+      "original": "sfx-cc0/boots-leather-step-01.wav",
+      "original_sha256": "5b0de415a95f7ad5ef4541d8142415587b2898c43ac26a45862cf14756894a06",
+      "sha256": "748fe257373a22ce161eae6f5770a3ebc8e59f5e0fb4985388962a0754806376"
+    },
+    {
+      "file": "step-floor-creak-01.wav",
+      "moment": "Footsteps indoors and on stairs",
+      "source": "vehicle-tinysized",
+      "original": "sfx-cc0/floor-creak-01.wav",
+      "original_sha256": "565bd04de41d915c2ff7eb875f2a0b965e1b3688607215f7820ca9ca80a14b41",
+      "sha256": "819934a645f54b1ffc149f195a839c51f59391c1b3262a3fb6614b10de8d473f"
+    },
+    {
+      "file": "step-footstep05.wav",
+      "moment": "Footsteps indoors and on stairs",
+      "source": "kenney-rpg-audio",
+      "original": "OGG/footstep05.ogg",
+      "original_sha256": "817957e1f95d97fd36870064c41673895575cde17bccb245f50364c86ed10198",
+      "sha256": "5d2b544533391c7801814eda803600c1bf67bbe020bb3a24a46e53057bb6b653"
+    },
+    {
+      "file": "step-gravel.wav",
+      "moment": "Footsteps outdoors",
+      "source": "tinyworlds-steps",
+      "original": "gravel.ogg",
+      "original_sha256": "34e6057ec1581b5cb8802e4942952b00b1dac235bfcb0ed8cff0ceb15a3ebbbf",
+      "sha256": "23fb15cf4b67a0a0fbebf7552d360eb23479cd624c68a4cdd57999e2b30fbdca"
+    },
+    {
+      "file": "step-stone01.wav",
+      "moment": "Footsteps outdoors",
+      "source": "tinyworlds-steps",
+      "original": "stone01.ogg",
+      "original_sha256": "99b04d784eb6b531777a64fb0e319f104eb7cdd6b625c1fac68f511605930a2c",
+      "sha256": "c2840197d96abc19463db097b136c17c8fbd9dfd8665bb6978840763aea2dea2"
+    },
+    {
+      "file": "step-wood03.wav",
+      "moment": "Footsteps indoors and on stairs",
+      "source": "tinyworlds-steps",
+      "original": "wood03.ogg",
+      "original_sha256": "9b677c284389163f132b94e1323ea713a4c7ac9d5fba849cf7cbf8b53a1627e2",
+      "sha256": "2f27656b17e278dab68f63d8daf6fd5c8dd7050da19fcad0de6a4d7d48e8503e"
+    },
+    {
+      "file": "ui-back-002.wav",
+      "moment": "Menus",
+      "source": "kenney-interface-sounds",
+      "original": "Audio/back_002.ogg",
+      "original_sha256": "61581c58194e3f19f531072edabbc344204c7e0a2887b8ededce4357bcf09195",
+      "sha256": "b7b18b4ee11169d90ec4b83a2ec4cf7fc94c060bcf0a973e008898900f67b1ef"
+    },
+    {
+      "file": "ui-confirmation-001.wav",
+      "moment": "Menus",
+      "source": "kenney-interface-sounds",
+      "original": "Audio/confirmation_001.ogg",
+      "original_sha256": "063564703b6094d70718a3e787a55cc9141611e4ecd6b6637f8828f79b4a8c3a",
+      "sha256": "c9272c4f7ad51448019f754488e43c3c7e2392d7ffc5036e72ec273424459d23"
+    },
+    {
+      "file": "ui-confirmation-002.wav",
+      "moment": "Menus",
+      "source": "kenney-interface-sounds",
+      "original": "Audio/confirmation_002.ogg",
+      "original_sha256": "33b17a9a9a2397c62b285c52c33a907fdffb476909c99e42dde603f6a7a8b12c",
+      "sha256": "9ddfa6a7ef248da00f906dc06bfd92fa9a2b2a345a77bb9d0d2455e210e225d5"
+    },
+    {
+      "file": "ui-switch-001.wav",
+      "moment": "Menus",
+      "source": "kenney-interface-sounds",
+      "original": "Audio/switch_001.ogg",
+      "original_sha256": "3b74efad87f1e69dbd1d05c5ad952ab90859b5a3d11da6ec5bd79b4f03b42afa",
+      "sha256": "17cbd7c051de7e7f33cbbe0cabacb4622274a2c8fd1130a255d72c72273127e3"
+    },
+    {
+      "file": "ui-toggle-001.wav",
+      "moment": "Menus",
+      "source": "kenney-interface-sounds",
+      "original": "Audio/toggle_001.ogg",
+      "original_sha256": "ca1d2dde5f0b286abac4f070e23edab8f30927c8a533665cdf2ac6492a415e49",
+      "sha256": "d23dc85bfea6680a5456d935bbf68368569d4b46fd4d6b08954051fcbdface0f"
+    },
+    {
+      "file": "windup-metal-knife-scrape-01.wav",
+      "moment": "Sentry wind-up cue",
+      "source": "vehicle-tinysized",
+      "original": "sfx-cc0/metal-knife-scrape-01.wav",
+      "original_sha256": "80a8a2647f9ac8dfa5709b75563cda48a8c815725094de6107201d65815c9e7a",
+      "sha256": "ec6a177d248cd5115a11183d0ad492ef77b3d9e768d2f0e63040ecfbd4429417"
+    }
+  ],
+  "tools": {
+    "ffmpeg": "9.0.1"
+  }
 }
