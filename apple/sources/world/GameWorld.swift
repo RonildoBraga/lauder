@@ -51,9 +51,11 @@ final class GameWorld {
     var houseLightingSnapshot: [String: Any] { stage.houseLightingSnapshot }
     var houseLightingValidationErrors: [String] { stage.houseLightingValidationErrors }
     private static func wantsHouseLighting(_ defaults: UserDefaults) -> Bool {
-      defaults.bool(forKey: "LauderHouseLighting")
-        || Bundle.main.object(forInfoDictionaryKey: "LauderHouseLightingPreview") as? String
-          == "YES"
+      #if LAUDER_HOUSE_LIGHTING_PREVIEW
+        return true
+      #else
+        return defaults.bool(forKey: "LauderHouseLighting")
+      #endif
     }
     var spritePresentation: SpritePresentation? { stage.spritePresentation }
     var sceneSpritePieceCount: Int { stage.sceneSpritePieceCount }

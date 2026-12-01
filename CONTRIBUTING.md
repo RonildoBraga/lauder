@@ -101,7 +101,7 @@ Use Simulator for everyday checks and intermediate PRs; the [prototype plan](doc
 ./apple/scripts/playtest outdoor-journey outdoor-pursuit outdoor-cutaway --house-lighting
 ```
 
-This Debug-only path keeps the proven fixed camera and native house/mannequin renderers; it is mutually exclusive with sprite/style comparisons. The [linked rig guide](blender/lighting/house/README.md) owns authoring and deliberate baking. Do not edit the canonical house or current artist document to adjust the separate rig. Standard checks verify its receipt and mutation tests without Blender. A signed cable preview may set generated Info.plist string `LauderHouseLightingPreview=YES` to reopen in the same mode; this local build setting is not committed as a Release default. The [report](docs/reviews/playable-house-lighting.md) separates static controls, gameplay and physical results.
+This Debug-only path keeps the proven fixed camera and native house/mannequin renderers; it is mutually exclusive with sprite/style comparisons. The [linked rig guide](blender/lighting/house/README.md) owns authoring and deliberate baking. Do not edit the canonical house or current artist document to adjust the separate rig. Standard checks verify its receipt and mutation tests without Blender. A signed cable preview may add `LAUDER_HOUSE_LIGHTING_PREVIEW` to its Debug compilation conditions to reopen in the same mode; this local build setting is not committed as a Release default. The [report](docs/reviews/playable-house-lighting.md) separates static controls, gameplay and physical results.
 
 ## World and animation authoring
 
