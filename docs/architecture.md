@@ -23,13 +23,15 @@ Use Swift 6, RealityKit, SwiftUI and Swift Testing, with one app/module and one 
 | EnvironmentPresentation / EnvironmentSprites | Construct authored visual owners and bind captured appearance beneath them | Visual changes cannot alter collision or room eligibility |
 | CandleLightingPilot (Debug) | Separate neutral-idle/native-room lighting diagnostic | No normal-play relighting, combat or navigation authority |
 | RoomLightingComparison (Debug) | Source-derived static lighting and sprite/3D controls with an indirect atlas | No gameplay, production renderer or camera-cutaway authority |
-| HouseLighting / HouseShadowBlockers (Debug) | Source-derived native house lighting, per-actor floor receivers and independent physical shadow shell | No collision, gameplay, room eligibility or permanent sprite retirement |
+| HouseLighting / HouseShadowBlockers (Debug and assigned TestFlight preview) | Source-derived native house lighting, per-actor floor receivers and independent physical shadow shell | No collision, gameplay, room eligibility or permanent sprite retirement |
 | InteriorMembership / SectionCutaway / SealedSectionPresentation | Simulation-owned building/door eligibility; stable body-box reductions, opaque caps and grouped clipping | Conceal rooms outside without changing solid footprints |
 | AttackWarningGeometry | Cached conservative ground cues from current reach, floors and scenery | No contact or damage authority |
 
 The assigned [ADR 0034 comparison](decisions/0034-room-lighting-comparison.md) uses a separate saved room and checked triangle/UV/light export. A small PBR fixture combines baked indirect reflected radiance with live direct spotlights; matched static actor controls compare neutral images against actual pose boxes. Shell authoring uses a few controls to generate independently visible pieces. This does not change the production house schema or the current visibility rules. Keep camera cuts separate from physical light blockers and conceal interiors when outside. The [report](reviews/room-lighting-comparison.md) owns observed rendering limits.
 
 The assigned [playable extension](decisions/0035-playable-house-lighting.md) links that approach to the unchanged house and existing animated rigs. `BakedIndirectTexture` shares only bounded HDR validation/upload. Receiver meshes remain below their original visibility owners; a fixed-camera shadow shell retains physical walls independently. The separate [lighting rig](../blender/lighting/house/README.md) links the canonical geometry and owns candle settings. Its source-bound output supplies appearance only, with each actor retaining its own floor/interior context.
+
+The assigned internal TestFlight delivery enables that native core with `LAUDER_HOUSE_LIGHTING_PREVIEW` in Release, preserving the same fixed camera, exposure, actor-floor updates and cutaways. Diagnostic defaults and comparison/capture/playtest runners remain Debug-only. The Release selection is a scoped preview; the retained sprite paths remain separate comparisons.
 
 ## Swift conventions
 

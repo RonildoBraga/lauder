@@ -1,4 +1,5 @@
 import Foundation
+import RealityKit
 import Testing
 
 @testable import Lauder
@@ -63,6 +64,54 @@ struct SpriteStartupTests {
       #expect(legacy.spriteFailure == nil && legacy.spriteEnabled && legacy.houseTexturesEnabled)
       #expect(!legacy.sceneSpritesEnabled && legacy.sceneSpritePieceCount == 0)
       legacy.stop()
+    }
+  #endif
+
+  #if !DEBUG && LAUDER_HOUSE_LIGHTING_PREVIEW
+    @Test func releaseHousePreviewIgnoresDiagnosticAndSpriteOverrides() async throws {
+      let name = "lauder-release-house-startup-" + UUID().uuidString
+      let config = try #require(UserDefaults(suiteName: name))
+      defer { config.removePersistentDomain(forName: name) }
+      config.set(false, forKey: "LauderHouseLighting")
+      config.set(true, forKey: "LauderSpritePilot")
+      config.set(true, forKey: "LauderSceneSprites")
+      config.set(true, forKey: "LauderHouseTextures")
+      config.set("workshop", forKey: "LauderHouseView")
+      config.set("indoor-3d", forKey: "LauderRoomLightingView")
+      config.set(true, forKey: "LauderHouseSunOff")
+      config.set(true, forKey: "LauderHouseCandlesOff")
+      config.set(true, forKey: "LauderHouseBlockersOff")
+      let world = GameWorld()
+      defer { world.stop() }
+      let start = world.run.hero.position
+      await world.prepareSpritePilot(defaults: config)
+      #expect(world.spriteFailure == nil)
+      #expect(world.houseLightingEnabled)
+      #expect(!world.spriteEnabled && !world.sceneSpritesEnabled && !world.houseTexturesEnabled)
+      #expect(world.root.findEntity(named: "house-lighting") != nil)
+      #expect(world.root.findEntity(named: "house-lighting.shadow-blockers") != nil)
+      #expect(world.houseLightingValidationErrors.isEmpty)
+      #expect(
+        world.root.findEntity(named: "duel.camera")?.components[ToneMappingComponent.self]?.exposure
+          == 2)
+      let lighting = world.houseLightingSnapshot
+      #expect(lighting["sunEnabled"] as? Bool == true)
+      #expect(lighting["candlesEnabled"] as? Bool == true)
+      #expect(lighting["imageBasedLight"] as? String == "none")
+      let actors = try #require(lighting["actors"] as? [[String: Any]])
+      #expect(
+        actors.contains { $0["id"] as? String == "hero" && $0["zones"] as? [String] == ["outside"] }
+      )
+      #expect(actors.allSatisfy { $0["layersValid"] as? Bool == true })
+      let candles = try #require(lighting["candles"] as? [[String: Any]])
+      #expect(candles.count == 6)
+      for floor in ["cellar", "ground", "upper"] {
+        #expect(candles.filter { $0["zone"] as? String == floor }.count == 2)
+      }
+      #expect(candles.allSatisfy { $0["enabled"] as? Bool == false })
+      #expect(world.run.hero.position == start)
+      #expect(!world.isPaused)
+      #expect(world.projection(aspect: 1).orthographicHeight != nil)
     }
   #endif
 

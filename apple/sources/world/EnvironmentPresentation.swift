@@ -6,7 +6,7 @@ import simd
 @MainActor
 final class EnvironmentPresentation {
   let root = Entity()
-  #if DEBUG
+  #if DEBUG || LAUDER_HOUSE_LIGHTING_PREVIEW
     private(set) var lightingOwners: [String: Entity] = [:]
     private(set) var houseLightingEnabled = false
     func reserveHouseLighting() throws {
@@ -66,7 +66,7 @@ final class EnvironmentPresentation {
 
   #endif
   func enableHouseTextures() async throws {
-    #if DEBUG
+    #if DEBUG || LAUDER_HOUSE_LIGHTING_PREVIEW
       try EnvironmentSprites.require(!houseLightingEnabled, "native house lighting already active")
     #endif
     try EnvironmentSprites.require(
@@ -87,7 +87,7 @@ final class EnvironmentPresentation {
   }
 
   func enableSprites() async throws {
-    #if DEBUG
+    #if DEBUG || LAUDER_HOUSE_LIGHTING_PREVIEW
       try EnvironmentSprites.require(!houseLightingEnabled, "native house lighting already active")
     #endif
     if let spriteTask {
@@ -144,7 +144,7 @@ final class EnvironmentPresentation {
     let data = WorldPresentationDefinition.shared.environment
     let models = WorldModels(
       nodes: data.nodes, in: root, replacing: [data.roof: roof, data.cellarContext: cellarContext])
-    #if DEBUG
+    #if DEBUG || LAUDER_HOUSE_LIGHTING_PREVIEW
       lightingOwners = models.entities
     #endif
     for group in data.floors {

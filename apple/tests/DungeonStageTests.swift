@@ -26,7 +26,9 @@ struct DungeonStageTests {
       let actualGrip = shield.convert(position: [0, 0, 0.08], to: body)
       #expect(simd_distance(actualGrip, intendedGrip) < 0.00001)
       #expect(simd_distance(hand.position(relativeTo: body), actualGrip) < 0.001)
-      #expect(stage.heroPresentation.leftGripGap < 0.001)
+      #if DEBUG
+        #expect(stage.heroPresentation.leftGripGap < 0.001)
+      #endif
     }
   }
 

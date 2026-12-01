@@ -70,7 +70,7 @@ final class WorldCamera {
   func attach(to root: Entity) { root.addChild(entity) }
   func projection(aspect: Float) -> CameraProjection { rig.projection(aspect: aspect) }
 
-  #if DEBUG
+  #if DEBUG || LAUDER_HOUSE_LIGHTING_PREVIEW
     func setExposure(_ exposure: Float) {
       entity.components.set(ToneMappingComponent(exposure: exposure))
     }

@@ -1,4 +1,4 @@
-#if DEBUG
+#if DEBUG || LAUDER_HOUSE_LIGHTING_PREVIEW
   import RealityKit
   import simd
 

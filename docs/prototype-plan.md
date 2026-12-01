@@ -18,7 +18,7 @@ The maintainer now assigns the full-house connected-shell migration in [#337](ht
 
 ## Rendering and asset scope
 
-The fixed camera is orthographic, 35° downward pitch / 45° yaw. Debug without `--sprite-pilot` retains the 3D control. The unmerged scene-sprite branch uses the candidate by default in Release; the existing TestFlight binary remains unchanged.
+The fixed camera is orthographic, 35° downward pitch / 45° yaw. Debug without comparison flags retains the 3D control. The assigned TestFlight delivery branch uses `LAUDER_HOUSE_LIGHTING_PREVIEW` in Release for the native sunset/candle house; diagnostic defaults and capture/playtest runners remain Debug-only. Existing scene-sprite paths remain comparisons. Configuration alone does not update the existing TestFlight binary.
 
 | Element | Scene-sprite candidate | Delivered build 59 |
 | --- | --- | --- |
@@ -32,6 +32,8 @@ The canonical [pipeline](sprite-asset-pipeline.md) owns image counts, allocation
 The #335 Debug diagnostic adds only neutral idle headings for a hero and guard, drawn on existing depth surfaces/normals beside a source-derived native 3D room. It is a fixed-pose lighting proof, not animated neutral gameplay or relighting of the existing house images. The Blender **Exterior light control** remains a global authoring control; room-filtering results come from the separate rendered diagnostic.
 
 ## Delivery status
+
+**Authorised TestFlight preview:** build **0.1.0 (60)** is in preparation on the dedicated delivery branch, using the native sunset/candle renderer in Release. Two hosted Release startup tests and normal no-argument launch pass; Debug runners/capture types are absent. The [delivery report](reviews/house-shell-testflight.md) tracks the exact archive, processing and tester-access gates. This is not yet a successfully distributed build.
 
 **Delivered control:** TestFlight 0.1.0 (59), source `b6afe348d0fbebef3e4528e041a80baa395b22ed`. [PR #326](https://github.com/RonildoBraga/lauder/pull/326#issuecomment-7292934225) records successful Apple processing, existing-tester access and exact notes. It includes accepted cutaways and doorway fixes, with hero sprites, 3D sentries and the workshop texture.
 
@@ -75,7 +77,7 @@ Use `./scripts/check` as the standard source/build/native-test gate. `./apple/sc
 
 ## Next gate
 
-The active [#337 shell assignment](https://github.com/RonildoBraga/lauder/issues/337#issuecomment-7323984797) has completed source parity, supported edit/update/revert, invalid-edit atomicity, all four saved floor views, geometric coverage, complete managed-structure regeneration, genuine dependent captures, standard checks and Simulator routes. The [shell report](reviews/house-shell-authoring.md) records exact sources and results. Claude must independently review the prepared PR before merging; the parent #340 stack retains its own review gates. No new phone installation, merge or TestFlight release is assigned.
+The active [#337 shell assignment](https://github.com/RonildoBraga/lauder/issues/337#issuecomment-7323984797) has completed source parity, supported edit/update/revert, invalid-edit atomicity, all four saved floor views, geometric coverage, complete managed-structure regeneration, genuine dependent captures, standard checks and Simulator routes. The [shell report](reviews/house-shell-authoring.md) records exact sources and results. Claude must independently review the prepared PR before merging; the parent #340 stack retains its own review gates. The maintainer subsequently assigned an internal TestFlight preview, requiring the exact reviewed delivery tree, Release startup, archive/signing, Apple processing and existing-tester access checks. This does not authorise merging the stack.
 
 The [#339 phone report](reviews/playable-house-lighting.md) retains its original source-bound lighting and gameplay evidence. The baked sprite paths remain comparisons; the native preview does not permanently retire them. TestFlight 59 remains the distributed control.
 

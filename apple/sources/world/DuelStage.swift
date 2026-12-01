@@ -29,7 +29,7 @@ final class DuelStage {
   var environmentCutWallCount: Int { environment.cutWallCount }
 
   private let hero: Figure
-  #if DEBUG
+  #if DEBUG || LAUDER_HOUSE_LIGHTING_PREVIEW
     private var houseLighting: HouseLighting?
     private var lightingOwners: [String: Entity] = [:]
     var houseLightingEnabled: Bool { houseLighting != nil }
@@ -133,7 +133,7 @@ final class DuelStage {
   #endif
 
   func enableSceneSprites() async throws {
-    #if DEBUG
+    #if DEBUG || LAUDER_HOUSE_LIGHTING_PREVIEW
       guard !houseLightingEnabled else {
         throw SpriteAtlas.Failure.invalid("native house lighting already active")
       }
@@ -169,7 +169,7 @@ final class DuelStage {
   }
 
   func enableSpritePilot() async throws {
-    #if DEBUG
+    #if DEBUG || LAUDER_HOUSE_LIGHTING_PREVIEW
       guard !houseLightingEnabled else {
         throw SpriteAtlas.Failure.invalid("native house lighting already active")
       }
@@ -529,7 +529,7 @@ final class DuelStage {
     attachSprite(to: visual, id: id)
     root.addChild(visual.figure.body)
     root.addChild(visual.warning)
-    #if DEBUG
+    #if DEBUG || LAUDER_HOUSE_LIGHTING_PREVIEW
       houseLighting?.registerActor("enemy.\(id)", root: visual.figure.body)
     #endif
     return visual
@@ -615,7 +615,7 @@ final class DuelStage {
     for (id, marker) in clearedMarkers {
       marker.isEnabled = run.clearedEncounters.contains(id) && run.visibilityLevel != .cellar
     }
-    #if DEBUG
+    #if DEBUG || LAUDER_HOUSE_LIGHTING_PREVIEW
       houseLighting?.present(hero: run.hero, heroInside: run.heroInsideBuilding, opponents: visible)
     #endif
   }
@@ -735,7 +735,7 @@ final class DuelStage {
     let replacement = Dictionary(
       uniqueKeysWithValues: roles.map { (data.bindings[$0.key]!, $0.value) })
     let models = WorldModels(nodes: data.nodes, in: root, replacing: replacement)
-    #if DEBUG
+    #if DEBUG || LAUDER_HOUSE_LIGHTING_PREVIEW
       lightingOwners = models.entities
     #endif
     doorwayFrames = data.doorways.map(models.entity)

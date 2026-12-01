@@ -145,29 +145,32 @@ struct SteppedMannequinTests {
     #expect(mannequin.root.transform.matrix == matrix_identity_float4x4)
   }
 
-  @Test func stageSnapsOnlyTheMannequinAndMeasuresActualEntities() throws {
-    for index in 0..<8 {
-      for epsilon: Float in [-0.0001, 0.0001] {
-        let yaw = Float(index) * .pi / 4 + .pi / 8 + epsilon
-        let duel = DuelSimulation(heroYaw: yaw)
-        for style in MannequinStyle.allCases {
-          let stage = DuelStage(style: style)
-          stage.present(duel, deltaTime: 0)
-          let snapshot = stage.heroPresentation
-          let body = try #require(stage.root.findEntity(named: "duel.hero"))
-          let wrapper = try #require(stage.root.findEntity(named: "hero.drawn-facing"))
-          let weapon = try #require(stage.root.findEntity(named: "hero.weapon"))
-          #expect(wrapper.parent === body && weapon.parent === body)
-          #expect(angleGap(snapshot.bodyYaw, yaw) < 0.00001)
-          #expect(angleGap(snapshot.drawnYaw, style.drawnYaw(for: yaw)) < 0.00001)
-          #expect(angleGap(snapshot.weaponYaw, yaw) < 0.00001)
-          #expect(
-            snapshot.basePoseRevision == 1 && snapshot.selectedClip == "idle" && snapshot.enabled)
-          #expect(stage.enemyPresentation.enabled)
+  #if DEBUG
+    @Test func stageSnapsOnlyTheMannequinAndMeasuresActualEntities() throws {
+      for index in 0..<8 {
+        for epsilon: Float in [-0.0001, 0.0001] {
+          let yaw = Float(index) * .pi / 4 + .pi / 8 + epsilon
+          let duel = DuelSimulation(heroYaw: yaw)
+          for style in MannequinStyle.allCases {
+            let stage = DuelStage(style: style)
+            stage.present(duel, deltaTime: 0)
+            let snapshot = stage.heroPresentation
+            let body = try #require(stage.root.findEntity(named: "duel.hero"))
+            let wrapper = try #require(stage.root.findEntity(named: "hero.drawn-facing"))
+            let weapon = try #require(stage.root.findEntity(named: "hero.weapon"))
+            #expect(wrapper.parent === body && weapon.parent === body)
+            #expect(angleGap(snapshot.bodyYaw, yaw) < 0.00001)
+            #expect(angleGap(snapshot.drawnYaw, style.drawnYaw(for: yaw)) < 0.00001)
+            #expect(angleGap(snapshot.weaponYaw, yaw) < 0.00001)
+            #expect(
+              snapshot.basePoseRevision == 1 && snapshot.selectedClip == "idle" && snapshot.enabled)
+            #expect(stage.enemyPresentation.enabled)
+          }
         }
       }
     }
-  }
+
+  #endif
 
   /// Natural reach is deliberately measured, never repaired by stretching or moving the weapon.
   @Test(

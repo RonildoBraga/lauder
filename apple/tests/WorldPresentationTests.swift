@@ -246,11 +246,13 @@ struct WorldPresentationTests {
     #expect(Set(definition.environment.floors.map(\.level)) == [-1, 0, 1])
     #expect(Set(definition.environment.walls.map(\.level)) == [-1, 0, 1])
     #expect(Set(definition.environment.stairs.map(\.id)) == Set(DungeonLayout.stairs.map(\.id)))
-    let stage = DuelStage()
-    #expect(stage.sectionValidationErrors.isEmpty)
-    let ids = stage.houseSpriteSnapshot.boxes.map(\.id)
-    #expect(!ids.isEmpty && Set(ids).count == ids.count && ids.allSatisfy { !$0.isEmpty })
-    #expect(ids.contains("environment.section.house.cap"))
+    #if DEBUG
+      let stage = DuelStage()
+      #expect(stage.sectionValidationErrors.isEmpty)
+      let ids = stage.houseSpriteSnapshot.boxes.map(\.id)
+      #expect(!ids.isEmpty && Set(ids).count == ids.count && ids.allSatisfy { !$0.isEmpty })
+      #expect(ids.contains("environment.section.house.cap"))
+    #endif
   }
   @Test func rotatedOpeningAndGateOwnersCannotReachTheAxisAlignedClipper() throws {
     for domain in ["environment", "stage"] {

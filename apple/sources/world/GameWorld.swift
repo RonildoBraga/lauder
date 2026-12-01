@@ -33,6 +33,20 @@ final class GameWorld {
   var spriteUnsupported: [String] { stage.spriteUnsupported }
   private(set) var houseTexturesEnabled = false
   private(set) var sceneSpritesEnabled = false
+  #if DEBUG || LAUDER_HOUSE_LIGHTING_PREVIEW
+    private(set) var houseLightingEnabled = false
+    var houseLightingSnapshot: [String: Any] { stage.houseLightingSnapshot }
+    var houseLightingValidationErrors: [String] { stage.houseLightingValidationErrors }
+  #endif
+  private static func wantsHouseLighting(_ defaults: UserDefaults) -> Bool {
+    #if LAUDER_HOUSE_LIGHTING_PREVIEW
+      return true
+    #elseif DEBUG
+      return defaults.bool(forKey: "LauderHouseLighting")
+    #else
+      return false
+    #endif
+  }
   #if DEBUG
     @ObservationIgnored private(set) var playtest: PlaytestRunner?
     @ObservationIgnored private(set) var spriteProbe: SpriteProbe?
@@ -41,21 +55,11 @@ final class GameWorld {
     @ObservationIgnored private var houseComparison: HouseTextureComparison?
     @ObservationIgnored private var candleComparison: CandleLightingPilot?
     private var roomComparison: RoomLightingComparison?
-    private(set) var houseLightingEnabled = false
     @ObservationIgnored private var houseLightingCapture: HouseLightingCapture?
     var lightingComparisonLabel: String? {
       roomComparison?.label ?? candleComparison?.label
         ?? (houseLightingEnabled && houseComparison != nil
           ? "House lighting comparison · movement disabled" : nil)
-    }
-    var houseLightingSnapshot: [String: Any] { stage.houseLightingSnapshot }
-    var houseLightingValidationErrors: [String] { stage.houseLightingValidationErrors }
-    private static func wantsHouseLighting(_ defaults: UserDefaults) -> Bool {
-      #if LAUDER_HOUSE_LIGHTING_PREVIEW
-        return true
-      #else
-        return defaults.bool(forKey: "LauderHouseLighting")
-      #endif
     }
     var spritePresentation: SpritePresentation? { stage.spritePresentation }
     var sceneSpritePieceCount: Int { stage.sceneSpritePieceCount }
@@ -152,6 +156,9 @@ final class GameWorld {
           } else {
             try await stage.enableSceneSprites()
           }
+        #elseif LAUDER_HOUSE_LIGHTING_PREVIEW
+          try await stage.enableHouseLighting()
+          camera.setExposure(stage.houseLightingExposure)
         #else
           try await stage.enableSceneSprites()
         #endif
@@ -194,6 +201,9 @@ final class GameWorld {
         }
       #else
         stage.present(run, deltaTime: 0, projection: camera.projection(aspect: 1))
+        #if LAUDER_HOUSE_LIGHTING_PREVIEW
+          houseLightingEnabled = stage.houseLightingEnabled
+        #endif
       #endif
     } catch {
       spriteFailure = Game.assetFailureMessage
@@ -217,19 +227,21 @@ final class GameWorld {
   var visualStyle: MannequinStyle { stage.visualStyle }
 
   init(style: MannequinStyle = .current) {
-    #if DEBUG
-      if Self.wantsHouseLighting(.standard) {
-        camera = WorldCamera(
-          orthographicHeight: WorldCamera.orthographicHeight(forPitch: 35),
-          offset: WorldCamera.offset(forPitch: 35))
-      } else if UserDefaults.standard.string(forKey: "LauderRoomLightingView") != nil {
-        camera = WorldCamera(orthographicHeight: 9, offset: WorldCamera.offset(forPitch: 35))
-      } else {
+    if Self.wantsHouseLighting(.standard) {
+      camera = WorldCamera(
+        orthographicHeight: WorldCamera.orthographicHeight(forPitch: 35),
+        offset: WorldCamera.offset(forPitch: 35))
+    } else {
+      #if DEBUG
+        if UserDefaults.standard.string(forKey: "LauderRoomLightingView") != nil {
+          camera = WorldCamera(orthographicHeight: 9, offset: WorldCamera.offset(forPitch: 35))
+        } else {
+          camera = WorldCamera()
+        }
+      #else
         camera = WorldCamera()
-      }
-    #else
-      camera = WorldCamera()
-    #endif
+      #endif
+    }
     stage = DuelStage(style: style)
 
     root.name = "dungeon"

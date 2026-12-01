@@ -1,4 +1,4 @@
-#if DEBUG
+#if DEBUG || LAUDER_HOUSE_LIGHTING_PREVIEW
   import CryptoKit
   import Foundation
   import RealityKit
@@ -44,6 +44,10 @@
       var ownerKey: String { ownerScope + ":" + ownerNodeID }
     }
     struct Light: Decodable, Sendable {
+      struct Shadow: Decodable, Sendable {
+        let enabled: Bool
+        let lightSize: Float
+      }
       let id: String
       let zone: Zone
       let type: String
@@ -55,7 +59,7 @@
       let innerAngleDegrees: Float
       let outerAngleDegrees: Float
       let blenderEnergyWatts: Float
-      let shadow: RoomLightingDefinition.Light.Shadow
+      let shadow: Shadow
     }
     let version: Int
     let id: String
