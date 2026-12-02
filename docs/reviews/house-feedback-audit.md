@@ -71,6 +71,8 @@ These are concrete audition candidates from the maintainer-selected roles, not a
 
 Together these ten files total 532,356 bytes. The preparation clip lasts longer than either current sentry wind-up; audition its actual onset/tail rather than stretching, trimming or retiming combat automatically.
 
+All ten peak at −1.00 dBFS, but their integrated sample RMS ranges from −30.34 dBFS (block) to −17.28 dBFS (healing): a 13.06 dB spread. This calculation includes the whole file and its decay; it is not LUFS, perceived loudness or an instruction to match RMS. Contextual audition and measured summed headroom must guide gain choices.
+
 ## Bounded comparison plan
 
 After the #327 integration, use one unmerged comparison branch. Keep rules, timings, camera, lighting, collision and input mappings unchanged. First record the current renderer and the same controlled event sequence. Compare prepared players against a small bounded player pool using identical files/events; test an engine/node pool only if overlap, scheduling or measurements demonstrate a need. Apple's [`AVAudioPlayer`](https://developer.apple.com/documentation/avfaudio/avaudioplayer) supports simultaneous players and per-player gain/pan; its documentation recommends `AVAudioEngine` for advanced playback. Neither statement establishes the cheapest option for this app.
