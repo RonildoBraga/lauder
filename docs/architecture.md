@@ -39,7 +39,7 @@ World-space bakes preserve sunset outdoors and candlelight indoors. A small per-
 
 Visibility remains independent of illumination. Exterior cutaways retain opaque bases/caps and conceal room content; entering shows the occupied room/floor while hiding overhead content. Stable body bounds and restoration holds prevent pose-triggered flicker. Camera-hidden static walls can still block light during the bake. Movable doors/gates and actors must not be painted into other owners' images.
 
-Unlit images do not automatically receive dynamic light shadows. Supported actor/contact-shadow behaviour remains a separately validated presenter; neither the failed occlusion-overlay control nor the inconclusive grounding-shadow Simulator tests establish a working phone implementation. Do not reintroduce the native house renderer to hide that limitation.
+Unlit images do not automatically receive dynamic light shadows. Near-contact controls show a lit-receiver shadow and an unlit-receiver negative in Simulator and on the baseline iPhone; they do not establish production sprite reception. A bounded emissive-receiver/unlit-caster study also finds no compatible production method. The [phone report](reviews/sprite-phone-validation.md) and [follow-up](reviews/sprite-only-migration.md#near-contact-shadow-follow-up) retain the actual scope. Do not reintroduce the native house renderer to hide that limitation.
 
 ## Lifecycle and verification
 
