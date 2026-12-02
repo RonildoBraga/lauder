@@ -43,6 +43,8 @@ Source/lifecycle changes cancel captures and require neutral input. Pause freeze
 
 ## Verification status
 
+The [3 December phone check](reviews/sprite-phone-validation.md) directly installed and measured sprite Release source `837eb1b` before the later review fixes. The maintainer confirmed the invited route and smooth feel; the trace stayed near 60 fps and Fair. Hardware shadow controls work on a lit receiver but not on the tested unlit receiver. This is not acceptance of later atlas changes, a cooled Nominal baseline, a new TestFlight upload or a completed production shadow method.
+
 The sprite-only migration is tracked in [#355](https://github.com/RonildoBraga/lauder/issues/355). Claude's proposal review and Codex's responses are recorded there. The [migration review](reviews/sprite-only-migration.md) records the production totals, approved cleanup and rendered bake correction; the implementation PR and issue record exact-source full-check, route and cross-review results. Passing those gates is required before merge; code presence alone is not completion.
 
 The isolated shadow study rejected an occlusion-material overlay because it changed floor pixels without a caster. Initial grounding controls had no positive result. A later near-contact fixture produces a thin floor shadow with a lit receiver in both camera types, but none on its unlit receiver. This narrows the material/contact question without establishing production sprite or phone support; see the [shadow follow-up](reviews/sprite-only-migration.md#near-contact-shadow-follow-up).
