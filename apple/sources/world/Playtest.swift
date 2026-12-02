@@ -9,7 +9,7 @@
   final class PlaytestRunner {
     enum Route: Sendable {
       case journey, defence, recovery, focus, sprint, lunge, shortcut, retreat, pursuit, pressure
-      case wallContact, cutaway
+      case wallContact, cutaway, recoveryDetour
     }
     private nonisolated static let journey = Route.journey
     private nonisolated static let defence = Route.defence
@@ -23,6 +23,7 @@
     private nonisolated static let pressure = Route.pressure
     private nonisolated static let wallContact = Route.wallContact
     private nonisolated static let cutaway = Route.cutaway
+    private nonisolated static let recoveryDetour = Route.recoveryDetour
     nonisolated static let scenarios: [(String, Route)] = [
       ("outdoor-journey", journey),
       ("outdoor-defence", defence),
@@ -36,6 +37,7 @@
       ("outdoor-pressure", pressure),
       ("outdoor-wall-contact", wallContact),
       ("outdoor-cutaway", cutaway),
+      ("outdoor-recovery-detour", recoveryDetour),
     ]
     nonisolated static var scenarioNames: [String] { scenarios.map(\.0) }
 
@@ -187,6 +189,7 @@
       case .pressure: 4
       case .wallContact: 14
       case .cutaway: 6
+      case .recoveryDetour: 7
       }
     }
 
@@ -228,6 +231,7 @@
       }
       switch route {
       case .journey: return journeyInput(world)
+      case .recoveryDetour: return recoveryDetourInput(world)
       case .defence: return defenceInput(world)
       case .recovery: return recoveryInput(world)
       case .focus: return focusInput(world)
@@ -671,7 +675,7 @@
         mark("first room entered")
         advance()
       case 1:
-        // A real native injury makes the optional recovery find meaningful; no injected health.
+        // A real injury proves the direct cellar route does not silently grant upstairs recovery.
         if world.simulation.hitsTaken == 0 { return .init() }
         if !world.run.clearedEncounters.contains(0) { return combatInput(world) }
         guard world.run.outcome == .fighting else {
@@ -698,19 +702,21 @@
           world,
           through: [
             [-11.8, -1.8], [-12.5, 0.3], [-15, 0.3], [-15, -5.65], [-12.5, -5.65],
-            [-12.5, -4],
+            DungeonLayout.suppliesPosition,
           ])
         {
           return input
         }
-        guard world.run.currentLevel == .cellar, world.run.healingUsed,
+        guard world.run.currentLevel == .cellar, !world.run.healingUsed,
           world.run.suppliesRecovered
         else {
-          fail("The cellar did not recover supplies and heal the real injury", world: world)
+          fail(
+            "The cellar must recover only supplies without granting upstairs recovery", world: world
+          )
           return .init()
         }
         completed = 5
-        mark("cellar supplies recovered and injury healed")
+        mark("cellar supplies recovered without upstairs medicine")
         advance()
       case 5:
         if let input = walk(
@@ -741,7 +747,7 @@
         if world.run.outcome != .won {
           return walk(world, through: [[6, 5], [6, -9.5], [-22.5, -9.5]]) ?? .init()
         }
-        guard world.run.clearedEncounters.count == 2, world.run.healingUsed,
+        guard world.run.clearedEncounters.count == 2, !world.run.healingUsed,
           world.run.suppliesRecovered, world.run.shortcutOpen,
           levelsVisited == Set([-1, 0]), minimumElevation <= -2.99
         else {
@@ -750,6 +756,117 @@
         }
         completed = 8
         mark("supplies brought to outdoor exit")
+        finish(world)
+      }
+      return .init()
+    }
+
+    /// Choose upstairs recovery after a real injury, then use its optional quieter return route.
+    private func recoveryDetourInput(_ world: GameWorld) -> InputRules.Raw {
+      switch stage {
+      case 0:
+        if let input = enterFirstRoom(world) { return input }
+        completed = 1
+        mark("workshop entered before recovery choice")
+        advance()
+      case 1:
+        if world.simulation.hitsTaken == 0 { return .init() }
+        if !world.run.clearedEncounters.contains(0) { return combatInput(world) }
+        guard world.run.hero.health < DuelSimulation.heroMaxHealth, !world.run.healingUsed else {
+          fail("The recovery detour needs a real unhealed injury", world: world)
+          return .init()
+        }
+        completed = 2
+        mark("real injury leaves an upstairs recovery choice")
+        advance()
+      case 2:
+        if let input = walk(
+          world,
+          through: [
+            [-4, -1.8], [0.8, 0.1], [0.8, -4.55], [-3.5, -4.55],
+            DungeonLayout.healingPosition, [-3.5, -4.55], DungeonLayout.upperDiscovery,
+          ])
+        {
+          return input
+        }
+        guard world.run.currentLevel == .upper, world.run.healingUsed,
+          world.run.hero.health == DuelSimulation.heroMaxHealth, !world.run.suppliesRecovered,
+          world.run.shortcutOpen
+        else {
+          fail(
+            "Upstairs must heal the injury and open the route without awarding cellar supplies",
+            world: world)
+          return .init()
+        }
+        completed = 3
+        mark("upstairs medicine heals and optional control opens rear route")
+        advance()
+      case 3:
+        if let input = walk(
+          world,
+          through: [
+            [-3.5, -4.55], [0.8, -4.55], [0.8, 0.1], [0.8, 1.2], [3.2, 1.2], [3.2, 5.2],
+          ])
+        {
+          return input
+        }
+        guard world.run.currentLevel == .ground, world.run.clearedEncounters == [0] else {
+          fail(
+            "Recovery detour must return outside without requiring the second fight", world: world)
+          return .init()
+        }
+        completed = 4
+        mark("recovery route returns to courtyard before cellar")
+        advance()
+      case 4:
+        if let input = walk(
+          world,
+          through: [
+            [-20, 5.2], [-20, -3], [-17, -3], [-17, 0.8], [-15, 0.8], [-15, 0.3],
+            [-15, -5.65], [-12.5, -5.65], DungeonLayout.suppliesPosition,
+          ])
+        {
+          return input
+        }
+        guard world.run.currentLevel == .cellar, world.run.suppliesRecovered,
+          world.run.hero.health == DuelSimulation.heroMaxHealth, world.run.healingUsed,
+          world.run.clearedEncounters == [0], world.run.activeEncounter == nil
+        else {
+          fail(
+            "The rear route must recover only the cellar package after upstairs healing",
+            world: world)
+          return .init()
+        }
+        completed = 5
+        mark("rear route recovers cellar package after optional healing")
+        advance()
+      case 5:
+        if let input = walk(
+          world,
+          through: [
+            [-12.5, -5.65], [-15, -5.65], [-15, 0.3], [-15, 0.8], [-17, 0.8], [-17, -3], [-20, -3],
+          ])
+        {
+          return input
+        }
+        completed = 6
+        mark("healed mission returns through service entrance")
+        advance()
+      default:
+        if world.run.outcome != .won {
+          return walk(world, through: [DungeonLayout.exitPosition]) ?? .init()
+        }
+        guard world.run.healingUsed, world.run.suppliesRecovered, world.run.shortcutOpen,
+          world.run.clearedEncounters == [0], world.run.hero.health == DuelSimulation.heroMaxHealth,
+          levelsVisited == Set([-1, 0, 1]), minimumElevation <= -2.99, maximumElevation >= 2.99
+        else {
+          fail(
+            "The upstairs recovery choice did not complete the optional three-floor route",
+            world: world)
+          return .init()
+        }
+        completed = 7
+        mark("upstairs recovery detour completes mission without second fight")
         finish(world)
       }
       return .init()

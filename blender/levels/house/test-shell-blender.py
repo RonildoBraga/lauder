@@ -18,7 +18,9 @@ from level import canonical
 
 C = Matrix(((-1, 0, 0, 0), (0, 0, 1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
 LEVEL_NAMES = {0: "ground", 1: "upper", -1: "cellar"}
-BASELINE_SHA256 = "a18d57c0f17d91944bc0175a2c521f708018d199cb74994104a2b87f01521663"
+# The #343 pickup split intentionally changes mission fields and two medical roots;
+# structural shell geometry/IDs remain pinned by the independent coverage/rebuild tests.
+BASELINE_SHA256 = "9499f3fc584441d4c52bcaf25d1fd3a085674ed1b32bc125ff41873baf7ffc8a"
 SOURCE, BASELINE, OUTPUT = (Path(value) for value in sys.argv[sys.argv.index("--") + 1:])
 EPSILON = 0.00005
 
@@ -192,6 +194,24 @@ class HouseShellTests(unittest.TestCase):
         self.assertEqual(editor_state(self.scene), before)
         self.assertEqual([layer.name for layer in self.scene.view_layers],
                          ["All levels", "Cellar only", "Ground only", "Upper only"])
+
+    def test_pickup_source_anchors_areas_and_visuals_belong_to_their_own_floor(self):
+        with complete_scene():
+            data = read_scene()
+            for pickup, level, elevation in (("healing", 1, 3), ("supplies", -1, -3)):
+                anchor = self.control("marker.anchor."+pickup+"Position")
+                area = self.control("marker.area."+pickup+"Area")
+                self.assertEqual(data["layout"]["anchorLevels"][pickup], level)
+                self.assertAlmostEqual((C @ anchor.matrix_world.translation).y, elevation, places=5)
+                self.assertAlmostEqual(physical_bounds(area)[0][1], elevation, places=5)
+                collection = "Upper floor" if level == 1 else "Cellar"
+                roles = ("healingAvailable", "healingSpent") if pickup == "healing" else ("suppliesAvailable", "suppliesRecovered")
+                for role in roles:
+                    identity = data["presentation"]["stage"]["bindings"][role]
+                    obj = self.control("visual.stage."+identity)
+                    self.assertEqual([c.name for c in obj.users_collection], [collection])
+                    for child in obj.children_recursive:
+                        self.assertEqual([c.name for c in child.users_collection], [collection])
 
     def test_explicit_rebuild_preserves_geometry_ids_materials_and_runtime_ownership(self):
         before = self.snapshot()

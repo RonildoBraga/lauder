@@ -288,6 +288,8 @@ def read_complete_scene(lighting):
     data = resolve(template)
     require("lighting" not in data, "Lighting must come from actual SUN objects, not source structure numbers")
     data["lighting"] = lighting
+    # Validate declared mission fields/levels before indexing them for source-height checks.
+    validate(data)
     # Clipping bounds are authored in these owners' world-aligned frames. Rotated roofs
     # and ramps remain supported; opening/crossing owners cannot rotate those bounds.
     clip_ids = [("environment", item["node"]) for item in data["presentation"]["environment"]["section"]["pieces"]
@@ -299,6 +301,24 @@ def read_complete_scene(lighting):
         require(Vector((rotation.x,rotation.y,rotation.z)).length <= 0.00001 and abs(abs(rotation.w)-1) <= 0.00001,
                 "Clipping owner must remain globally unrotated: " + identity)
     elevations = {item["id"]: item["elevation"] for item in data["layout"]["levels"]}
+    for pickup in ("healing", "supplies"):
+        expected = elevations[data["layout"]["anchorLevels"][pickup]]
+        anchor = objects[template["layout"]["anchors"][pickup+"Position"]["$object"]]
+        area = objects[template["layout"]["areas"][pickup+"Area"]["$object"]]
+        require(abs((C @ anchor.matrix_world.translation).y - expected) < 0.00002,
+                "Pickup anchor must meet its declared floor: " + pickup)
+        low, _ = world_bounds(area, aligned=True)
+        require(abs(low[1] - expected) < 0.00002,
+                "Pickup area must meet its declared floor: " + pickup)
+        rectangle = data["layout"]["areas"][pickup+"Area"]
+        roles = ("healingAvailable", "healingSpent") if pickup == "healing" else ("suppliesAvailable", "suppliesRecovered")
+        for role in roles:
+            visual = objects["visual.stage."+data["presentation"]["stage"]["bindings"][role]]
+            low, high = world_bounds(visual)
+            require(abs(low[1] - expected) < 0.00002
+                    and low[0] >= rectangle[0] - 0.00002 and high[0] <= rectangle[2] + 0.00002
+                    and low[2] >= rectangle[1] - 0.00002 and high[2] <= rectangle[3] + 0.00002,
+                    "Pickup visual must meet its own floor and area: " + role)
     for authored, result in zip(template["layout"]["levels"], data["layout"]["levels"]):
         for wall in authored["walls"]:
             low, _ = world_bounds(objects[wall["bounds"]["$object"]], aligned=True)
@@ -307,7 +327,6 @@ def read_complete_scene(lighting):
         for endpoint, level in (("start", "from"), ("end", "to")):
             point = C @ objects[authored[endpoint]["$object"]].matrix_world.translation
             require(abs(point.y - elevations[result[level]]) < 0.00002, "Stair endpoint must meet its linked floor")
-    validate(data)
     return data
 
 

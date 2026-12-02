@@ -50,7 +50,7 @@
       let gate = try #require(stage.root.findEntity(named: "dungeon.shortcut.closed"))
       for level: DungeonLayout.Level in [.cellar, .ground] {
         let fighter = DuelFighter(
-          position: DungeonLayout.healingPosition, location: .init(level: level), yaw: 0,
+          position: DungeonLayout.suppliesPosition, location: .init(level: level), yaw: 0,
           health: 100)
         let projection = CameraRig(
           offset: WorldCamera.offset, fieldOfView: WorldCamera.fieldOfView,

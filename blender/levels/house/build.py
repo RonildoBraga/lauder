@@ -176,10 +176,11 @@ def main():
         volume["bounds"] = ref(rectangle("interior."+str(index),volume["bounds"]),"rect")
     authored_elevations = {item["id"]:item["elevation"] for item in layout["levels"]}
     for key,value in layout["anchors"].items():
-        level = layout["anchorLevels"]["healing"] if key == "healingPosition" else layout["anchorLevels"]["exit"] if key == "exitPosition" else 1 if key == "upperDiscovery" else 0
+        level = layout["anchorLevels"][key.removesuffix("Position")] if key in ("healingPosition", "suppliesPosition", "exitPosition") else 1 if key == "upperDiscovery" else 0
         layout["anchors"][key] = ref(point("anchor."+key,value,authored_elevations[level]),"point")
     for key,value in layout["areas"].items():
-        layout["areas"][key] = ref(rectangle("area."+key,value),"rect")
+        level = layout["anchorLevels"][key.removesuffix("Area")] if key in ("healingArea", "suppliesArea", "exitArea") else 0
+        layout["areas"][key] = ref(rectangle("area."+key,value,elevation=authored_elevations[level]),"rect")
     wall_owners = {}
     level_names = {-1:"cellar",0:"ground",1:"upper"}
     elevations = {item["id"]:item["elevation"] for item in layout["levels"]}

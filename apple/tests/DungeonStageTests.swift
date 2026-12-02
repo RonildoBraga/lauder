@@ -51,7 +51,8 @@ struct DungeonStageTests {
 
     stage.present(run, deltaTime: 0)
     #expect(control.isEnabled && openControl.isEnabled && !lockedControl.isEnabled)
-    #expect(!door.isEnabled && !supplies.isEnabled && !medical.isEnabled && !exit.isEnabled)
+    #expect(!door.isEnabled && !supplies.isEnabled && medical.isEnabled && !spent.isEnabled)
+    #expect(!exit.isEnabled)
     run.retry()
     stage.present(run, deltaTime: 0)
     #expect(!control.isEnabled && openControl.isEnabled && !door.isEnabled)
@@ -61,15 +62,15 @@ struct DungeonStageTests {
     try #require(run.hero.health == DuelSimulation.heroMaxHealth && !run.suppliesRecovered)
     stage.present(run, deltaTime: 0)
     #expect(supplies.isEnabled && !recovered.isEnabled)
-    #expect(medical.isEnabled && !spent.isEnabled && !exit.isEnabled)
-    try #require(walk(&run, to: DungeonLayout.healingPosition))
+    #expect(!medical.isEnabled && !spent.isEnabled && !exit.isEnabled)
+    try #require(walk(&run, to: DungeonLayout.suppliesPosition))
     try #require(run.suppliesRecovered && !run.healingUsed)
     let hero = run.hero
     let minimums = run.obstacles.map(\.minimum)
     let maximums = run.obstacles.map(\.maximum)
     for _ in 0..<3 { stage.present(run, deltaTime: DuelSimulation.fixedStep) }
     #expect(!supplies.isEnabled && recovered.isEnabled)
-    #expect(medical.isEnabled && !spent.isEnabled, "full-health mission pickup preserves medicine")
+    #expect(!medical.isEnabled && !spent.isEnabled, "upstairs medicine stays on its own floor")
     #expect(run.hero == hero, "markers do not award healing or move the hero")
     #expect(run.obstacles.map(\.minimum) == minimums && run.obstacles.map(\.maximum) == maximums)
 
@@ -84,7 +85,7 @@ struct DungeonStageTests {
     #expect(!door.isEnabled && openControl.isEnabled)
     try MissionTestRoute.enterCellar(&run)
     stage.present(run, deltaTime: 0)
-    #expect(supplies.isEnabled && !recovered.isEnabled && medical.isEnabled && !spent.isEnabled)
+    #expect(supplies.isEnabled && !recovered.isEnabled && !medical.isEnabled && !spent.isEnabled)
     run.restart()
     stage.resetMotion()
     stage.present(run, deltaTime: 0)
@@ -93,18 +94,21 @@ struct DungeonStageTests {
   }
 
   @Test
-  func packageAndMedicalGeometryAreDistinctInsideTheSharedTriggerAndNeverSolid() throws {
+  func packageAndMedicalGeometryKeepSeparateSupportedTriggersAndAreNeverSolid() throws {
     let stage = DuelStage()
     let package = try #require(stage.root.findEntity(named: "dungeon.supplies.available"))
     let medical = try #require(stage.root.findEntity(named: "dungeon.healing.available"))
     let packageBounds = package.visualBounds(relativeTo: stage.root)
     let medicalBounds = medical.visualBounds(relativeTo: stage.root)
-    for bounds in [packageBounds, medicalBounds] {
-      #expect(DungeonLayout.healingArea.contains([bounds.min.x, bounds.min.z]))
-      #expect(DungeonLayout.healingArea.contains([bounds.max.x, bounds.max.z]))
-      #expect(abs(bounds.min.y - DungeonLayout.level(.cellar).elevation) < 0.0001)
+    for (bounds, area, level) in [
+      (packageBounds, DungeonLayout.suppliesArea, DungeonLayout.suppliesLevel),
+      (medicalBounds, DungeonLayout.healingArea, DungeonLayout.healingLevel),
+    ] {
+      #expect(area.contains([bounds.min.x, bounds.min.z]))
+      #expect(area.contains([bounds.max.x, bounds.max.z]))
+      #expect(abs(bounds.min.y - DungeonLayout.level(level).elevation) < 0.0001)
     }
-    #expect(packageBounds.max.x + 0.1 < medicalBounds.min.x)
+    #expect(packageBounds.max.y + 5 < medicalBounds.min.y)
     #expect(packageBounds.extents.y > medicalBounds.extents.y)
     for name in [
       "dungeon.supplies.available", "dungeon.supplies.recovered", "dungeon.healing.available",

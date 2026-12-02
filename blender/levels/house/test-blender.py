@@ -126,6 +126,11 @@ def refuse(label,mutation):
   checks.append(label);return
  raise AssertionError('invalid saved-object state accepted: '+label)
 refuse('manual generated wall-owner move requires explicit Update shell',lambda:setattr(find('owner.wall.ground.6').location,'x',find('owner.wall.ground.6').location.x-0.125))
+for pickup in ('healing','supplies'):
+ refuse(pickup+' anchor vertical mismatch rejected',lambda pickup=pickup:setattr(find('marker.anchor.'+pickup+'Position').location,'z',find('marker.anchor.'+pickup+'Position').location.z+1))
+ refuse(pickup+' area vertical mismatch rejected',lambda pickup=pickup:setattr(find('marker.area.'+pickup+'Area').location,'z',find('marker.area.'+pickup+'Area').location.z+1))
+ role='healing.available' if pickup=='healing' else 'supplies.available'
+ refuse(pickup+' visual on wrong floor rejected',lambda role=role:setattr(find('visual.stage.dungeon.'+role).location,'z',find('visual.stage.dungeon.'+role).location.z+1))
 refuse('duplicate stable IDs rejected',lambda:find('owner.wall.ground.6').__setitem__('ld_id','owner.wall.ground.5'))
 refuse('missing source lighting links rejected',lambda:bpy.context.scene.__delitem__('ld_lighting'))
 refuse('malformed source lighting links rejected',lambda:bpy.context.scene.__setitem__('ld_lighting','{'))

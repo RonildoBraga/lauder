@@ -88,6 +88,10 @@ flags remain unchanged. Use normal Collection/View Layer editing. Saving a
 changed source still requires deliberate export/provenance checks below, even
 when runtime JSON is unchanged.
 
+## Mission markers
+
+The medical reserve belongs to **Upper floor**, at runtime level 1; the mission package stays in **Cellar**, at level -1. Their separate semantic position/area markers export through `healingPosition`/`healingArea` and `suppliesPosition`/`suppliesArea`, with explicit `anchorLevels`. Swift owns pickup, healing and Retry rules. Moving these props does not change shell controls, stair references or collision. Refresh affected captures and provenance after saving and exporting.
+
 ## Lighting preview
 
 The [shared sunset profile](../../../docs/decisions/0032-shared-sunset-lighting.md)

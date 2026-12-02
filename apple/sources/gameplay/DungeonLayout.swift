@@ -116,10 +116,13 @@ enum DungeonLayout {
   static let heroSpawn = WorldDefinition.point(authored.anchors.heroSpawn)
   static let firstEntry = WorldDefinition.point(authored.anchors.firstEntry)
   static let secondEntry = WorldDefinition.point(authored.anchors.secondEntry)
+  static let suppliesLevel = Level(rawValue: authored.anchorLevels.supplies)!
   static let healingLevel = Level(rawValue: authored.anchorLevels.healing)!
   static let exitLevel = Level(rawValue: authored.anchorLevels.exit)!
   static let healingPosition = WorldDefinition.point(authored.anchors.healingPosition)
   static let healingArea = WorldDefinition.rect(authored.areas.healingArea)
+  static let suppliesPosition = WorldDefinition.point(authored.anchors.suppliesPosition)
+  static let suppliesArea = WorldDefinition.rect(authored.areas.suppliesArea)
   static let shortcutOpening = WorldDefinition.rect(authored.areas.shortcutOpening)
   static let exitArea = WorldDefinition.rect(authored.areas.exitArea)
   static let exitPosition = WorldDefinition.point(authored.anchors.exitPosition)

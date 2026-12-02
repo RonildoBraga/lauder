@@ -83,7 +83,8 @@ struct EnvironmentVisibilityTests {
           }
           if overlapping { overlapFrames += 1 }
         }
-        if world.run.currentLevel == .cellar && !world.run.isOnStairs && world.run.healingUsed {
+        if world.run.currentLevel == .cellar && !world.run.isOnStairs && world.run.suppliesRecovered
+        {
           break
         }
         if runner.isFinished { break }

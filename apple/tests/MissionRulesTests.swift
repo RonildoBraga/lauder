@@ -33,9 +33,51 @@ struct MissionRulesTests {
     #expect(pickup.filter { $0 == .suppliesRecovered }.count == 1)
     #expect(!pickup.contains { if case .healed = $0 { true } else { false } })
     try MissionTestRoute.walk(&run, to: [-12.5, -5.65], avoidingCombat: true)
-    try MissionTestRoute.walk(&run, to: DungeonLayout.healingPosition, avoidingCombat: true)
+    try MissionTestRoute.walk(&run, to: DungeonLayout.suppliesPosition, avoidingCombat: true)
     #expect(run.takeEvents().isEmpty)
     #expect(!run.healingUsed && run.hero.health == 100)
+  }
+
+  @Test func upstairsMedicineAtFullHealthDoesNotConsumeItOrRecoverCellarSupplies() throws {
+    var run = try MissionTestRoute.unlockedRun()
+    _ = run.takeEvents()
+    try MissionTestRoute.walk(&run, to: DungeonLayout.healingPosition, avoidingCombat: true)
+    #expect(run.currentLevel == .upper && !run.healingUsed && !run.suppliesRecovered)
+    #expect(run.hero.health == 100 && run.takeEvents().isEmpty)
+  }
+
+  @Test func anInjuredPlayerMustReachTheUpperFloorForTheOneUseRecovery() throws {
+    var run = DungeonRun()
+    for point: SIMD2<Float> in [[3.2, 5.2], [3.2, 1.2], DungeonLayout.firstEntry] {
+      try MissionTestRoute.walk(&run, to: point)
+    }
+    for _ in 0..<1800 where run.simulation.hitsTaken == 0 {
+      run.step(.neutral, deltaTime: DuelSimulation.fixedStep)
+    }
+    try #require(run.hero.health == 60)
+    try MissionTestRoute.defeatActiveEnemy(&run)
+    let injured = run.hero.health
+    for point: SIMD2<Float> in [[-4, -1.8], [-8.5, -1.8], DungeonLayout.healingPosition] {
+      try MissionTestRoute.walk(&run, to: point, avoidingCombat: true)
+    }
+    _ = run.takeEvents()
+    for _ in 0..<60 { run.step(.neutral, deltaTime: DuelSimulation.fixedStep) }
+    #expect(run.currentLevel == .ground && run.hero.health == injured && !run.healingUsed)
+    #expect(
+      !run.suppliesRecovered && run.takeEvents().isEmpty, "no recovery through the upper slab")
+    for point: SIMD2<Float> in [[-8.5, -1.8], [-4, -1.8]] {
+      try MissionTestRoute.walk(&run, to: point, avoidingCombat: true)
+    }
+    try MissionTestRoute.enterUpper(&run)
+    _ = run.takeEvents()
+    try MissionTestRoute.walk(&run, to: DungeonLayout.healingPosition, avoidingCombat: true)
+    #expect(run.currentLevel == .upper && run.healingUsed && !run.suppliesRecovered)
+    #expect(run.hero.health == min(100, injured + 40))
+    #expect(run.takeEvents().filter { if case .healed = $0 { true } else { false } }.count == 1)
+    for _ in 0..<90 { run.step(.neutral, deltaTime: DuelSimulation.fixedStep) }
+    #expect(run.takeEvents().isEmpty)
+    run.retry()
+    #expect(!run.healingUsed && !run.suppliesRecovered && run.hero.health == 100)
   }
 
   @Test func anEmptyHandedExitCannotWinAndTheClosedRearDoorRemainsSolid() throws {
@@ -115,7 +157,7 @@ struct MissionRulesTests {
     try #require(run.activeEncounter == nil && run.outcome == .fighting)
     let injured = run.hero.health
     #expect(run.suppliesRecovered && !run.healingUsed && run.clearedEncounters == [0])
-    try MissionTestRoute.enterCellar(&run)
+    try MissionTestRoute.enterUpper(&run)
     _ = run.takeEvents()
     try MissionTestRoute.walk(&run, to: DungeonLayout.healingPosition, avoidingCombat: true)
     #expect(run.suppliesRecovered && run.healingUsed && run.hero.health == min(100, injured + 40))
@@ -130,6 +172,14 @@ struct MissionRulesTests {
 
 /// Shared rule/renderer fixtures use the actual mission routes and ordinary input only.
 enum MissionTestRoute {
+  static func enterUpper(_ run: inout DungeonRun) throws {
+    try #require(run.currentLevel == .ground && run.activeEncounter == nil && !run.isOnStairs)
+    for point: SIMD2<Float> in [[0.8, 0.1], [0.8, -4.55], [-3.5, -4.55]] {
+      try walk(&run, to: point, avoidingCombat: true)
+    }
+    try #require(run.currentLevel == .upper && !run.isOnStairs)
+  }
+
   static func unlockedRun() throws -> DungeonRun {
     var run = DungeonRun()
     for point: SIMD2<Float> in [[3.2, 5.2], [3.2, 1.2], DungeonLayout.firstEntry] {
@@ -172,7 +222,7 @@ enum MissionTestRoute {
 
   static func recoverSupplies(_ run: inout DungeonRun) throws {
     try enterCellar(&run)
-    try walk(&run, to: DungeonLayout.healingPosition, avoidingCombat: true)
+    try walk(&run, to: DungeonLayout.suppliesPosition, avoidingCombat: true)
     try #require(run.suppliesRecovered && run.currentLevel == .cellar)
   }
 

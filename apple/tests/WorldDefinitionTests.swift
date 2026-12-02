@@ -28,7 +28,10 @@ struct WorldDefinitionTests {
     #expect(DungeonLayout.level(.ground).elevation == 0)
     #expect(DungeonLayout.level(.upper).elevation == 3)
     #expect(DungeonLayout.level(.cellar).elevation == -3)
-    #expect(DungeonLayout.healingPosition == [-12.5, -4])
+    #expect(DungeonLayout.suppliesPosition == [-12.5, -4])
+    #expect(DungeonLayout.suppliesLevel == .cellar)
+    #expect(DungeonLayout.healingPosition == [-10, -4])
+    #expect(DungeonLayout.healingLevel == .upper)
     #expect(DungeonLayout.exitPosition == [-22.5, -9.5])
     #expect(
       DungeonLayout.stairs[0].start == [0.8, -0.5] && DungeonLayout.stairs[0].end == [0.8, -4])
@@ -162,6 +165,37 @@ struct WorldDefinitionTests {
         var anchors = layout["anchors"] as! [String: Any]
         anchors["heroSpawn"] = [2.15, -3]
         layout["anchors"] = anchors
+        data["layout"] = layout
+      },
+      { data in
+        var layout = data["layout"] as! [String: Any]
+        var anchors = layout["anchors"] as! [String: Any]
+        anchors.removeValue(forKey: "suppliesPosition")
+        layout["anchors"] = anchors
+        data["layout"] = layout
+      },
+      { data in
+        var layout = data["layout"] as! [String: Any]
+        var levels = layout["anchorLevels"] as! [String: Any]
+        levels["supplies"] = 2
+        layout["anchorLevels"] = levels
+        data["layout"] = layout
+      },
+      { data in
+        var layout = data["layout"] as! [String: Any]
+        var areas = layout["areas"] as! [String: Any]
+        areas["suppliesArea"] = [-10.7, -4.7, -9.3, -3.3]
+        layout["areas"] = areas
+        data["layout"] = layout
+      },
+      { data in
+        var layout = data["layout"] as! [String: Any]
+        var anchors = layout["anchors"] as! [String: Any]
+        var areas = layout["areas"] as! [String: Any]
+        anchors["healingPosition"] = [0.8, -2]
+        areas["healingArea"] = [0.2, -2.6, 1.4, -1.4]
+        layout["anchors"] = anchors
+        layout["areas"] = areas
         data["layout"] = layout
       },
       { data in

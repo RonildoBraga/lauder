@@ -104,7 +104,7 @@
         position = [-2.5, -2]
         location = .init(level: .upper)
       case "cellar":
-        position = DungeonLayout.healingPosition
+        position = DungeonLayout.suppliesPosition
         location = .init(level: .cellar)
       case "tall-clear":
         position = [3, 3]

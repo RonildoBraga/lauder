@@ -65,16 +65,19 @@ struct WorldDefinition: Decodable, Sendable {
     let heroSpawn: [Float]
     let firstEntry: [Float]
     let secondEntry: [Float]
+    let suppliesPosition: [Float]
     let healingPosition: [Float]
     let exitPosition: [Float]
     let upperDiscovery: [Float]
   }
   struct Areas: Decodable, Sendable {
+    let suppliesArea: [Float]
     let healingArea: [Float]
     let shortcutOpening: [Float]
     let exitArea: [Float]
   }
   struct AnchorLevels: Decodable, Sendable {
+    let supplies: Int
     let healing: Int
     let exit: Int
   }
@@ -355,24 +358,30 @@ struct WorldDefinition: Decodable, Sendable {
       }, "closed gate must span an exterior portal")
     let a = l.anchors
     let points = [
-      a.heroSpawn, a.firstEntry, a.secondEntry, a.healingPosition, a.exitPosition, a.upperDiscovery,
+      a.heroSpawn, a.firstEntry, a.secondEntry, a.suppliesPosition, a.healingPosition,
+      a.exitPosition,
+      a.upperDiscovery,
     ]
     try require(
       points.allSatisfy { vector($0, count: 2) && site.contains(Self.point($0)) },
       "authored anchor outside site")
     try require(
-      levels[l.anchorLevels.healing] != nil && levels[l.anchorLevels.exit] != nil,
+      levels[l.anchorLevels.supplies] != nil && levels[l.anchorLevels.healing] != nil
+        && levels[l.anchorLevels.exit] != nil,
       "anchor floor links")
     try require(
-      [l.areas.healingArea, l.areas.shortcutOpening, l.areas.exitArea].allSatisfy(rectangle),
+      [l.areas.suppliesArea, l.areas.healingArea, l.areas.shortcutOpening, l.areas.exitArea]
+        .allSatisfy(rectangle),
       "interaction areas")
     try require(
-      [l.areas.healingArea, l.areas.shortcutOpening, l.areas.exitArea].allSatisfy {
-        let bounds = Self.rect($0)
-        return site.contains(bounds.minimum) && site.contains(bounds.maximum)
-      }, "interaction area outside site")
+      [l.areas.suppliesArea, l.areas.healingArea, l.areas.shortcutOpening, l.areas.exitArea]
+        .allSatisfy {
+          let bounds = Self.rect($0)
+          return site.contains(bounds.minimum) && site.contains(bounds.maximum)
+        }, "interaction area outside site")
     try require(
-      Self.rect(l.areas.healingArea).contains(Self.point(a.healingPosition))
+      Self.rect(l.areas.suppliesArea).contains(Self.point(a.suppliesPosition))
+        && Self.rect(l.areas.healingArea).contains(Self.point(a.healingPosition))
         && Self.rect(l.areas.exitArea).contains(Self.point(a.exitPosition)),
       "interaction anchor/area mismatch")
     try require(
@@ -398,6 +407,7 @@ struct WorldDefinition: Decodable, Sendable {
     try require(supported(a.heroSpawn, at: 0), "hero spawn lacks clear supported ground")
     for (point, level) in [
       (a.firstEntry, 0), (a.secondEntry, 0),
+      (a.suppliesPosition, l.anchorLevels.supplies),
       (a.healingPosition, l.anchorLevels.healing), (a.exitPosition, l.anchorLevels.exit),
       (a.upperDiscovery, 1),
     ] {

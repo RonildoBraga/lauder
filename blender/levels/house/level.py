@@ -63,14 +63,14 @@ def validate(data):
     require(set(layout) == expected, "Unexpected layout fields")
     for key in ("siteBounds", "buildingBounds"):
         rect(layout[key])
-    require(set(layout["anchors"]) == {"heroSpawn", "firstEntry", "secondEntry", "healingPosition",
+    require(set(layout["anchors"]) == {"heroSpawn", "firstEntry", "secondEntry", "healingPosition", "suppliesPosition",
                                       "exitPosition", "upperDiscovery"}, "Missing mission anchor")
-    require(set(layout["areas"]) == {"healingArea", "shortcutOpening", "exitArea"}, "Missing mission area")
+    require(set(layout["areas"]) == {"healingArea", "suppliesArea", "shortcutOpening", "exitArea"}, "Missing mission area")
     for value in layout["anchors"].values():
         vector(value, 2)
     for value in layout["areas"].values():
         rect(value)
-    require(set(layout["anchorLevels"]) == {"healing", "exit"}
+    require(set(layout["anchorLevels"]) == {"healing", "supplies", "exit"}
             and set(layout["anchorLevels"].values()) <= LEVELS, "Invalid mission anchor level")
     require({item["id"] for item in layout["levels"]} == LEVELS
             and len(layout["levels"]) == 3, "Expected ground, upper and cellar")
@@ -81,6 +81,15 @@ def validate(data):
             rect(floor)
         for wall in level["walls"]:
             validate_wall(wall)
+    levels = {item["id"]:item for item in layout["levels"]}
+    for pickup in ("healing", "supplies"):
+        point, area = layout["anchors"][pickup+"Position"], layout["areas"][pickup+"Area"]
+        require(area[0] <= point[0] <= area[2] and area[1] <= point[1] <= area[3],
+                "Pickup anchor must be inside its own area")
+        require(any(floor[0] <= area[0] and floor[1] <= area[1]
+                    and floor[2] >= area[2] and floor[3] >= area[3]
+                    for floor in levels[layout["anchorLevels"][pickup]]["floors"]),
+                "Pickup area must be supported by its declared floor")
     validate_wall(layout["gate"])
     for volume in layout["interiorVolumes"]:
         require(volume["level"] in LEVELS, "Invalid interior level")

@@ -92,13 +92,18 @@ struct DungeonRun: Sendable {
     if enemies.count > 1 { return "Multiple pursuers. Keep room to retreat." }
     if !enemies.isEmpty { return "Enemy pursuing. Keep an escape route." }
     if suppliesRecovered {
+      if !healingUsed && hero.health < DuelSimulation.heroMaxHealth {
+        return "Supplies secured; medicine upstairs or southwest exit."
+      }
       return "Supplies secured → southwest exit."
     }
     if shortcutOpen {
       return "Rear door open → cellar supplies."
     }
     if clearedEncounters.contains(0) {
-      return "Cellar supplies; upstairs opens rear door."
+      return !healingUsed && hero.health < DuelSimulation.heroMaxHealth
+        ? "Medicine upstairs; mission supplies in cellar."
+        : "Cellar supplies; upstairs opens rear door."
     }
     return "Recover cellar supplies; enter from the east."
   }
@@ -178,10 +183,12 @@ struct DungeonRun: Sendable {
           emit(.healed(recovered))
         }
       }
-      if !suppliesRecovered {
-        suppliesRecovered = true
-        emit(.suppliesRecovered)
-      }
+    }
+    if !suppliesRecovered, !isOnStairs, currentLevel == DungeonLayout.suppliesLevel,
+      DungeonLayout.suppliesArea.contains(hero.position)
+    {
+      suppliesRecovered = true
+      emit(.suppliesRecovered)
     }
     if currentLevel == .ground, DungeonLayout.shortcutOpening.contains(hero.position) {
       openShortcut()

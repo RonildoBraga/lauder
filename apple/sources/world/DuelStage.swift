@@ -601,8 +601,9 @@ final class DuelStage {
     }
     shortcutDoor.isEnabled = !run.shortcutOpen && run.visibilityLevel != .cellar
     let atHealingLevel = run.currentLevel == DungeonLayout.healingLevel
-    suppliesAvailable.isEnabled = !run.suppliesRecovered && atHealingLevel
-    suppliesRecovered.isEnabled = run.suppliesRecovered && atHealingLevel
+    let atSuppliesLevel = run.currentLevel == DungeonLayout.suppliesLevel
+    suppliesAvailable.isEnabled = !run.suppliesRecovered && atSuppliesLevel
+    suppliesRecovered.isEnabled = run.suppliesRecovered && atSuppliesLevel
     healingAvailable.isEnabled = !run.healingUsed && atHealingLevel
     healingSpent.isEnabled = run.healingUsed && atHealingLevel
     upperControl.isEnabled = run.currentLevel == .upper

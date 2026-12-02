@@ -25,6 +25,30 @@ class LevelTests(unittest.TestCase):
         self.assertEqual(proof["stairs"], 2)
         self.assertEqual(proof["visualNodes"], 180)
 
+    def test_medicine_and_package_have_distinct_supported_floor_ownership(self):
+        layout = self.baseline["layout"]
+        self.assertEqual(layout["anchorLevels"]["healing"], 1)
+        self.assertEqual(layout["anchorLevels"]["supplies"], -1)
+        self.assertEqual(layout["anchors"]["healingPosition"], [-10, -4])
+        self.assertEqual(layout["anchors"]["suppliesPosition"], [-12.5, -4])
+        self.assertEqual(layout["areas"]["healingArea"], [-10.7, -4.7, -9.3, -3.3])
+        self.assertEqual(layout["areas"]["suppliesArea"], [-13.2, -4.7, -11.8, -3.3])
+        mutations = [lambda d: d["layout"]["anchors"].pop("suppliesPosition"),
+                     lambda d: d["layout"]["areas"].pop("suppliesArea"),
+                     lambda d: d["layout"]["anchorLevels"].pop("supplies"),
+                     lambda d: d["layout"]["anchors"]["healingPosition"].__setitem__(0, 40),
+                     lambda d: d["layout"]["areas"].update(healingArea=[0,-3,1,-1]),
+                     lambda d: d["layout"]["anchorLevels"].update(supplies=99)]
+        def cover_stair_hole(data):
+            data["layout"]["anchors"]["healingPosition"] = [.5, -2]
+            data["layout"]["areas"]["healingArea"] = [0,-3,1,-1]
+        mutations.append(cover_stair_hole)
+        for mutation in mutations:
+            changed = copy.deepcopy(self.baseline)
+            mutation(changed)
+            with self.subTest(mutation=mutation), self.assertRaises(ValueError):
+                validate(changed)
+
     def test_current_house_floors_and_shells_share_the_ground_footprint(self):
         layout = self.baseline["layout"]
         footprint = layout["buildingBounds"]
