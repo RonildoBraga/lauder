@@ -33,15 +33,7 @@ def authored_world(obj, cache):
 
 
 def zone_for(point, normal, world):
-    # Sample the space immediately in front of a surface. This gives a facade's
-    # outer/inner face and a slab's top/ceiling separate, stable lighting ownership.
-    sample = point + normal * .04
-    for volume in world["layout"]["interiorVolumes"]:
-        a, b, c, d = volume["bounds"]
-        elevation = next(x["elevation"] for x in world["layout"]["levels"] if x["id"] == volume["level"])
-        if a < sample.x < c and b < sample.z < d and elevation <= sample.y < elevation + 3:
-            return next(name for name, level in ZONE_LEVELS.items() if level == volume["level"])
-    return "outside"
+    return contract.surface_zone(point, normal, world)
 
 
 def object_triangles(obj, matrix, world):

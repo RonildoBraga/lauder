@@ -65,6 +65,44 @@ def world_point(matrix, point):
     return [sum(matrix[c][r]*point[c] for c in range(3))+matrix[3][r] for r in range(3)]
 
 
+def surface_zone(point, normal, world):
+    """Classify room-facing surfaces, including doors inset into an exterior wall."""
+    layout = world["layout"]
+    sample = [point[i] + normal[i] * .04 for i in range(3)]
+    zones = {-1: "cellar", 0: "ground", 1: "upper"}
+    for volume in layout["interiorVolumes"]:
+        a, b, c, d = volume["bounds"]
+        floor = next(x for x in layout["levels"] if x["id"] == volume["level"])
+        if floor["elevation"] <= sample[1] < floor["elevation"] + 3:
+            if a < sample[0] < c and b < sample[2] < d:
+                return zones[volume["level"]]
+            # The current schema's door portals belong to the ground level. A
+            # bar's room-facing plane can sit within the wall slab, behind its
+            # interior boundary; sample beyond that slab only through a portal.
+            if volume["level"] != 0:
+                continue
+            for axis, low, high in ((0, a, c), (2, b, d)):
+                inward = normal[axis]
+                if abs(inward) < .999:
+                    continue
+                edge = low if inward > 0 else high
+                lo, hi = (0, 2) if axis == 0 else (1, 3)
+                walls = [w["bounds"] for w in floor["walls"] if w["role"] == "shell"
+                         and abs(w["bounds"][hi if inward > 0 else lo] - edge) < .0001]
+                if not walls:
+                    continue
+                outer = min(w[lo] for w in walls) if inward > 0 else max(w[hi] for w in walls)
+                if not min(edge, outer) <= point[axis] <= max(edge, outer):
+                    continue
+                across, along = (0, 1) if axis == 0 else (1, 0)
+                for door in layout["doorways"]:
+                    if "outdoors" in door["spaces"] and door["alongX"] == (axis == 2) \
+                            and abs(door["centre"][across] - edge) <= abs(outer-edge) + .0001 \
+                            and abs(point[2 if axis == 0 else 0] - door["centre"][along]) < door["width"] / 2:
+                        return zones[volume["level"]]
+    return "outside"
+
+
 def validate(value, data, world, world_hash):
     require(set(value) == {"version", "id", "camera", "worldSHA256", "parts", "blockers", "lights", "atlas"}
             and type(value["version"]) is int and value["version"] == 1 and value["id"] == "house-lighting", "invalid root contract")

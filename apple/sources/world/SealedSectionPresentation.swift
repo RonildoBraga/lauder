@@ -52,7 +52,7 @@ final class SealedSectionPresentation {
     capRGB = [Float(r), Float(g), Float(b)]
     cap = ModelEntity(
       mesh: .generateBox(size: capSize),
-      materials: [SimpleMaterial(color: capColour, roughness: 1, isMetallic: false)])
+      materials: [UnlitMaterial(color: capColour, applyPostProcessToneMap: false)])
     cap.name = "environment.section.\(id).cap"
     cap.position = [
       (definition.minimum.x + definition.maximum.x) / 2, definition.minimum.y,

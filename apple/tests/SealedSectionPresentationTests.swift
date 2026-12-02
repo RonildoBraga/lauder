@@ -45,7 +45,7 @@ struct SealedSectionPresentationTests {
         #expect(entity.components[OpacityComponent.self] == nil)
       }
     }
-    let material = try #require(section.cap.model?.materials.first as? SimpleMaterial)
+    let material = try #require(section.cap.model?.materials.first as? UnlitMaterial)
     #expect(material.color.tint.cgColor.alpha == 1)
     #expect(section.validationErrors.isEmpty)
     section.present(bodies: [], projection: view, deltaTime: 0, interiorEligible: true)

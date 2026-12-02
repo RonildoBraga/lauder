@@ -27,6 +27,21 @@ class HouseLightingContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, message):
             contract.validate(value, self.data, self.world, self.world_hash)
 
+    def test_inset_exterior_gate_faces_the_room_without_sunset_leak(self):
+        # Actual service-gate faces lie inside the west wall's thickness.
+        self.assertEqual(contract.surface_zone([-18.11, 1.15, -3], [1, 0, 0], self.world), "ground")
+        self.assertEqual(contract.surface_zone([-18.19, 1.15, -3], [-1, 0, 0], self.world), "outside")
+        self.assertEqual(contract.surface_zone([2.15, 1.15, .75], [-1, 0, 0], self.world), "ground")
+        self.assertEqual(contract.surface_zone([2.15, 1.15, .75], [1, 0, 0], self.world), "outside")
+
+    def test_door_sampling_does_not_extend_beyond_portal_wall_or_floor(self):
+        for point in ([-18.11, 1.15, -5], [-18.31, 1.15, -3],
+                      [-18.11, 4.15, -3], [-18.11, -1.85, -3]):
+            self.assertEqual(contract.surface_zone(point, [1, 0, 0], self.world), "outside")
+        self.assertEqual(contract.surface_zone([-17.9, 1.15, -5], [1, 0, 0], self.world), "ground")
+        self.assertEqual(contract.surface_zone([-17.9, 4.15, -5], [1, 0, 0], self.world), "upper")
+        self.assertEqual(contract.surface_zone([-17.9, -1.85, -5], [1, 0, 0], self.world), "cellar")
+
     def test_current_complete_resource(self):
         stats = contract.validate(self.value, self.data, self.world, self.world_hash)
         self.assertGreater(stats['nonblackPixels'], 100)

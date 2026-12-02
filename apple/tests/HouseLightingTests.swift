@@ -97,6 +97,31 @@
       #expect(HouseLighting.zones(fighter: fighter, inside: false) == [.outside])
     }
 
+    @Test func indoorFillNeverTargetsStaticOrOutdoorLayersAndCuesAreUnlit() throws {
+      for zone in HouseLightingDefinition.Zone.allCases {
+        let layers = HouseLighting.actorLayers(zones: [zone])
+        #expect(layers.contains(zone.layer))
+        #expect(layers.contains(HouseLighting.actorFillLayer) == (zone != .outside))
+        #expect(zone.layer != HouseLighting.actorFillLayer)
+      }
+      #expect(
+        HouseLighting.actorLayers(zones: [.ground, .upper])
+          == [
+            HouseLightingDefinition.Zone.ground.layer, HouseLightingDefinition.Zone.upper.layer,
+            HouseLighting.actorFillLayer,
+          ])
+      let stage = DuelStage()
+      let ring = try #require(stage.root.findEntity(named: "duel.focus-ring"))
+      #expect(ring.children.count == 16)
+      for child in ring.children {
+        let model = try #require(child as? ModelEntity)
+        #expect(model.model?.materials.first is UnlitMaterial)
+      }
+      let cap = try #require(
+        stage.root.findEntity(named: "environment.section.house.cap") as? ModelEntity)
+      #expect(cap.model?.materials.first is UnlitMaterial)
+    }
+
     @Test func sharedHDRReaderAcceptsOnlyTheTwoBoundedFamiliesAndChecksActualHalfValues() throws {
       let data = Data(repeating: 0, count: 2_097_152)
       func definition(file: String, bytes: Data) throws -> BakedIndirectTexture.Definition {
@@ -143,6 +168,22 @@
       try await stage.enableHouseLighting()
       var run = DungeonRun()
       stage.present(run, deltaTime: 0)
+      let keySun = try #require(
+        stage.root.findEntity(named: "house-lighting.sun.key") as? DirectionalLight)
+      let fillSun = try #require(
+        stage.root.findEntity(named: "house-lighting.sun.fill") as? DirectionalLight)
+      let actorFill = try #require(
+        stage.root.findEntity(named: "house-lighting.actor-fill") as? DirectionalLight)
+      #expect(keySun.components[DirectionalLightComponent.Shadow.self] != nil)
+      #expect(fillSun.components[DirectionalLightComponent.Shadow.self] == nil)
+      #expect(actorFill.components[DirectionalLightComponent.Shadow.self] == nil)
+      #expect(actorFill.light.layers == [HouseLighting.actorFillLayer])
+      #expect(actorFill.light.intensity == 300)
+      let resource = try HouseLightingDefinition.load()
+      for part in resource.parts {
+        let model = try #require(stage.root.findEntity(named: part.id) as? ModelEntity)
+        #expect(model.components[RenderLayerComponent.self]?.layers == [part.zone.layer])
+      }
       #expect(stage.houseLightingEnabled)
       #expect(stage.houseLightingValidationErrors.isEmpty)
       #expect(!stage.sceneSpritesEnabled && !stage.houseTexturesEnabled)
@@ -190,12 +231,17 @@
         splitActors.contains {
           $0["id"] as? String == "enemy.17" && $0["zones"] as? [String] == ["cellar"]
         })
+      let changes = try #require(stage.houseLightingSnapshot["candleStateChanges"] as? Int)
+      for _ in 0..<3 { try present(upperHero, guard: guardFighter) }
+      #expect(stage.houseLightingSnapshot["candleStateChanges"] as? Int == changes)
       let floorLights = try #require(stage.houseLightingSnapshot["candles"] as? [[String: Any]])
       #expect(floorLights.filter { $0["enabled"] as? Bool == true }.count == 4)
       #expect(floorLights.allSatisfy { ($0["enabled"] as? Bool) == ($0["shadow"] as? Bool) })
       upperHero.location = .init(level: .ground, stair: 0)
       upperHero.position = (DungeonLayout.stairs[0].start + DungeonLayout.stairs[0].end) / 2
       try present(upperHero, guard: guardFighter)
+      // Only the two newly relevant ground lamps change; upper/cellar maps stay intact.
+      #expect(stage.houseLightingSnapshot["candleStateChanges"] as? Int == changes + 2)
       #expect(stage.houseLightingValidationErrors.isEmpty)
       let clock = run.simulation.elapsed
       run.step(.init(), deltaTime: 0.1)
