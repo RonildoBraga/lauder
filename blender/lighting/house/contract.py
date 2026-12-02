@@ -2,7 +2,14 @@
 import json
 import math
 from pathlib import Path
+import struct
+import sys
 from source import ROOT, WORLD, FIELD, RECEIPT, fingerprints, digest
+
+sys.path.insert(0,str(ROOT/'blender'))
+from lighting.profile import resolve_recipe
+
+RECIPE = 'sprites/environment/house.json'
 
 
 def require(ok,message):
@@ -11,6 +18,25 @@ def require(ok,message):
 
 def colour(value):
     return isinstance(value,list) and len(value)==3 and all(type(v) in (float,int) and math.isfinite(v) and 0<=v<=1 for v in value)
+
+
+def field_inputs(root=ROOT):
+    return {**fingerprints(root), RECIPE:digest(root/RECIPE)}
+
+
+def render_settings(root=ROOT):
+    return resolve_recipe(json.loads((root/RECIPE).read_text()),root)['render']
+
+
+def validate_render(record,render):
+    for key in ('exposure','gamma'):
+        expected=struct.unpack('>f',struct.pack('>f',render[key]))[0]
+        actual=record.get(key)
+        require(type(actual) in (float,int) and math.isfinite(actual) and actual==expected,
+                'actual '+key+' differs from resolved recipe')
+    for key in ('viewTransform','look','displayDevice','engine','samples'):
+        require(type(record.get(key)) is type(render[key]) and record[key]==render[key],
+                'actual '+key+' differs from resolved recipe')
 
 
 def floor_colours_from_png(width,height,pixels):
@@ -31,9 +57,9 @@ def validate(data,world):
     for floor in data['floors']:
         require(set(floor)=={'level','origin','cellSize','width','height','colours','valid'},'floor fields')
         w,h=floor['width'],floor['height']
-        require(type(w) is int and type(h) is int and 1<=w<=256 and 1<=h<=256 and w*h<=10_000,'field allocation')
+        require(type(w) is int and type(h) is int and 2<=w<=128 and 2<=h<=128 and w*h<=10_000,'field allocation')
         require(isinstance(floor['origin'],list) and len(floor['origin'])==2
-                and all(type(v) in (float,int) and math.isfinite(v) for v in floor['origin'])
+                and all(type(v) in (float,int) and math.isfinite(v) and abs(v)<=100 for v in floor['origin'])
                 and type(floor['cellSize']) in (float,int) and .1<=floor['cellSize']<=2,'sample coordinates')
         require(len(floor['colours'])==len(floor['valid'])==w*h and all(colour(c) for c in floor['colours'])
                 and all(type(v) is bool for v in floor['valid']) and any(floor['valid']),'sample payloads')
@@ -57,9 +83,10 @@ def verify(root=ROOT,directory=None):
     receipt=folder/'manifest.json' if folder else root/RECEIPT
     data=json.loads(path.read_text());record=json.loads(receipt.read_text())
     proof=validate(data,json.loads((root/WORLD).read_text()))
-    require(record['inputs']==fingerprints(root) and record['sourceUnchanged'] is True,'saved source receipt')
+    require(record['inputs']==field_inputs(root) and record['sourceUnchanged'] is True,'saved source receipt')
     require(record['tools']=={n:digest(root/n) for n in ['blender/lighting/house/'+f for f in ('bake.py','contract.py','validate.py')]},'producer receipt')
     require(record['outputs']=={FIELD:digest(path)},'output receipt')
+    validate_render(record,render_settings(root))
     require(record['engine']=='CYCLES' and record['samples']==64 and record['diffuseBounces']==4
             and record['maxBounces']==8 and record['bakeSUNShadows'] is True
             and len(record['candles'])==6 and all(c['shadow'] is True for c in record['candles'])

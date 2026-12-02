@@ -15,7 +15,7 @@ from source import ROOT, WORLD, FIELD, RECEIPT, prepare, fingerprints, digest
 sys.path.insert(0,str(ROOT/'sprites/scripts'))
 sys.path.insert(0,str(ROOT/'blender'))
 from png import read
-from contract import floor_colours_from_png
+from contract import field_inputs, floor_colours_from_png, validate_render
 from lighting.profile import resolve_recipe
 
 C = Matrix(((-1,0,0,0),(0,0,1,0),(0,1,0,0),(0,0,0,1)))
@@ -64,11 +64,15 @@ def main():
     folder=args.output.resolve()
     if folder.exists() or not folder.is_relative_to(ROOT/'.local'):raise ValueError('Use a fresh ignored output folder')
     folder.mkdir(parents=True)
-    before=fingerprints();tools={n:digest(ROOT/n) for n in TOOLS}
+    before=field_inputs();tools={n:digest(ROOT/n) for n in TOOLS}
     world=json.loads((ROOT/WORLD).read_text())
     scene,collection,physical,record=prepare()
     recipe=resolve_recipe(json.loads((ROOT/'sprites/environment/house.json').read_text()),ROOT)
     scene.view_settings.exposure=recipe['render']['exposure']
+    record.update(exposure=scene.view_settings.exposure, gamma=scene.view_settings.gamma,
+                  viewTransform=scene.view_settings.view_transform, look=scene.view_settings.look,
+                  displayDevice=scene.display_settings.display_device)
+    validate_render(record,recipe['render'])
     lowx,lowz,highx,highz=world['layout']['buildingBounds'];cell=.5
     width,height=math.ceil((highx-lowx)/cell),math.ceil((highz-lowz)/cell)
     origin=[lowx+cell/2,lowz+cell/2]
@@ -86,7 +90,7 @@ def main():
     outside=probe(scene,collection,folder,'outside',[5,5],.5,1,1,1.05)[0]
     data={'version':1,'minimum':.22,'outsideColour':outside,'floors':floors}
     path=folder/'sprite-lighting.json';path.write_text(json.dumps(data,separators=(',',':'),sort_keys=True)+'\n')
-    if fingerprints()!=before or tools!={n:digest(ROOT/n) for n in TOOLS}:raise ValueError('Source/producer changed during probe bake')
+    if field_inputs()!=before or tools!={n:digest(ROOT/n) for n in TOOLS}:raise ValueError('Source/producer changed during probe bake')
     record.update(inputs=before,tools=tools,outputs={FIELD:digest(path)},
                   coordinateConvention='runtime X/Z; row-major increasing Z then X; origin is first cell centre',
                   colourConvention='White diffuse chest-height probe, Cycles direct+indirect, AgX display RGB multipliers; approximate actor tint, not physical relighting',

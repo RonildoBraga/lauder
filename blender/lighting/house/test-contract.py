@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Offline field extent, floor/wall masking and malformed-payload regressions."""
 import copy
+import struct
 import unittest
 from pathlib import Path
 import sys
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from contract import validate, floor_colours_from_png
+from contract import validate, floor_colours_from_png, render_settings, validate_render
 
 
 class FieldTests(unittest.TestCase):
@@ -16,6 +17,67 @@ class FieldTests(unittest.TestCase):
             {'level':level,'origin':[.25,.25],'cellSize':.5,'width':2,'height':2,
              'colours':[[.4,.3,.2] for _ in range(4)],'valid':[True]*4} for level in [-1,0,1]]}
         return data,world
+
+    def grid_fixture(self,width=2,height=2,origin=(.25,.25)):
+        cell=.5
+        bounds=[origin[0]-cell/2,origin[1]-cell/2,
+                origin[0]-cell/2+width*cell,origin[1]-cell/2+height*cell]
+        world={'layout':{'buildingBounds':bounds,'levels':[
+            {'id':level,'floors':[bounds.copy()],'walls':[]} for level in [-1,0,1]]}}
+        data={'version':1,'minimum':.22,'outsideColour':[1,.8,.6],'floors':[
+            {'level':level,'origin':list(origin),'cellSize':cell,'width':width,'height':height,
+             'colours':[[.4,.3,.2] for _ in range(width*height)],'valid':[True]*(width*height)}
+            for level in [-1,0,1]]}
+        return data,world
+
+    def actual_render(self):
+        render=render_settings()
+        record={key:render[key] for key in
+                ('engine','samples','viewTransform','look','displayDevice','exposure','gamma')}
+        for key in ('exposure','gamma'):
+            record[key]=struct.unpack('>f',struct.pack('>f',render[key]))[0]
+        return record,render
+
+    def test_actual_colour_management_matches_resolved_recipe_binary32(self):
+        record,render=self.actual_render()
+        self.assertEqual(record['exposure'],struct.unpack('>f',struct.pack('>f',.63))[0])
+        validate_render(record,render)
+
+    def test_wrong_saved_or_adjacent_exposure_is_rejected(self):
+        record,render=self.actual_render()
+        bits=struct.unpack('>I',struct.pack('>f',record['exposure']))[0]
+        adjacent=struct.unpack('>f',struct.pack('>I',bits+1))[0]
+        for exposure in (1.0,.63,adjacent,float('nan'),True):
+            changed=copy.deepcopy(record);changed['exposure']=exposure
+            with self.subTest(exposure=exposure),self.assertRaisesRegex(ValueError,'actual exposure'):
+                validate_render(changed,render)
+
+    def test_wrong_or_missing_capture_colour_management_is_rejected(self):
+        record,render=self.actual_render()
+        for key,wrong in [('viewTransform','Standard'),('look','None'),('displayDevice','Display P3'),
+                          ('gamma',1.01),('samples',32),('engine','BLENDER_EEVEE_NEXT')]:
+            for value in (wrong,None):
+                changed=copy.deepcopy(record);changed[key]=value
+                with self.subTest(key=key,value=value),self.assertRaises(ValueError):
+                    validate_render(changed,render)
+
+    def test_runtime_grid_dimensions_are_enforced_before_publication(self):
+        for width,height in [(1,2),(2,1),(129,2),(2,129),(128,79)]:
+            data,world=self.grid_fixture(width,height)
+            with self.subTest(width=width,height=height),self.assertRaisesRegex(ValueError,'field allocation'):
+                validate(data,world)
+        for width,height in [(128,2),(2,128),(128,78)]:
+            data,world=self.grid_fixture(width,height)
+            self.assertEqual(validate(data,world)['cells'],3*width*height)
+
+    def test_runtime_origin_bounds_have_matching_canonical_extent(self):
+        for origin in [(100,-100),(-100,100)]:
+            data,world=self.grid_fixture(origin=origin)
+            validate(data,world)
+        for origin in [(100.0001,0),(0,-100.0001)]:
+            data,world=self.grid_fixture(origin=origin)
+            with self.subTest(origin=origin),self.assertRaisesRegex(ValueError,'sample coordinates'):
+                validate(data,world)
 
     def test_png_rows_become_increasing_world_z_without_reversing_x(self):
         # Two distinct X samples on each of three asymmetric PNG rows (high Z first).
