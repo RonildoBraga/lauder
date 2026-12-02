@@ -2,6 +2,8 @@
 
 [ADR 0038 — baked sprites](0038-sprite-only-presentation.md) owns current presentation. The [architecture](../architecture.md), [asset pipeline](../sprite-asset-pipeline.md) and [prototype plan](../prototype-plan.md) own runtime boundaries, production and live verification respectively.
 
+Keep decision numbers and paths stable, and preserve original assignments, alternatives and evidence. The maintainer's documentation cleanup changes the former rule that all original text stays in place: a superseded record may be a concise stub only when it links its complete original at an immutable checkpoint. In-place amendments must name the superseding decision. This preserves recovery and review history without retaining obsolete active instructions.
+
 ## Current foundations
 
 | Record | Retained responsibility |
@@ -25,3 +27,25 @@ Records [0025](0025-hybrid-sprite-experiment.md), [0027](0027-workshop-texture-p
 ## Historical bridge decisions
 
 Records 0003–0021 describe the retired party/firearm/bridge prototype. Their stable paths and the [history index](../history/README.md) preserve context; they do not restore that runtime or artwork scope. Keep decision numbers/paths stable, but remove obsolete active instructions when a new decision supersedes them.
+
+| Record | Earlier subject |
+| --- | --- |
+| [0003](0003-squad-movement.md) | Squad movement and orders |
+| [0004](0004-brooklyn-bridge-opening.md) | Brooklyn Bridge opening |
+| [0005](0005-squad-combat-experiment.md) | Squad combat experiment |
+| [0006](0006-salvage-and-exploration-experiment.md) | Salvage experiment |
+| [0007](0007-aiming-and-shot-feedback.md) | Firearm aiming and feedback |
+| [0008](0008-weapon-feel-and-combat-plan.md) | Weapon feel and combat plan |
+| [0009](0009-leader-cover.md) | Leader cover |
+| [0010](0010-squad-weapons.md) | Squad weapons |
+| [0011](0011-companion-combat.md) | Companion combat |
+| [0012](0012-tactical-enemies.md) | Cover/flank/flush enemies |
+| [0013](0013-relay-run.md) | Relay Run mission |
+| [0014](0014-continuous-combat-arena.md) | Continuous combat arena |
+| [0015](0015-weapon-variety-and-map-range.md) | Firearm variety and range |
+| [0016](0016-combat-balance-and-readability.md) | Firearm balance and readability |
+| [0017](0017-bridge-only-reset.md) | Earlier bridge-only reset |
+| [0018](0018-runtime-boundaries.md) | Bridge runtime responsibilities and checks |
+| [0019](0019-dodge-roll.md) | Whole-pawn bridge dodge |
+| [0020](0020-lock-on.md) | Bridge targeting/lock |
+| [0021](0021-paired-weapons.md) | Paired squad weapons |

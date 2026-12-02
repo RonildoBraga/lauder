@@ -38,4 +38,19 @@ Review evidence remains at its original paths, including:
 - [P1 sprite bake](../reviews/p1-sprite-bake.md), [original P2 presenter](../reviews/p2-sprite-presenter.md), [sprite preview](../reviews/sprite-phone-preview.md) and [capture-matched depth/motion](../reviews/sprite-depth-and-motion.md) and [build 56 delivery](../reviews/sprite-depth-testflight-56.md).
 - [Stair navigation](../reviews/stair-navigation.md), [one-room texture comparison](../reviews/house-texture-pilot/README.md) and [house phone-preview contract](../reviews/house-texture-phone-preview.md).
 
+## House and lighting checkpoints after build 57
+
+| Record | Preserved evidence |
+| --- | --- |
+| [Colour calibration](../reviews/sprite-colour-calibration.md) | Original hero/workshop brightening and build-58 preview sources |
+| [Scene sprites](../reviews/scene-sprites.md) | Earlier hero, sentry and modular-house image extension and sealed-cutaway comparison |
+| [Blender world](../reviews/blender-world-authoring.md) and [floor Collections](../reviews/blender-floor-collections.md) | Single saved level source, complete-floor inspection and exporter parity |
+| [Sunset profile](../reviews/sunset-lighting.md) | Shared authored lighting pilot; the later candle requirement supersedes its uniform interior look |
+| [Playable house lighting](../reviews/playable-house-lighting.md) | Retired native candle/sunset preview and its physical/Simulator controls |
+| [House shell](../reviews/house-shell-authoring.md) and [build-60 delivery](../reviews/house-shell-testflight.md) | Connected-shell migration and source-bound processing/tester-access evidence |
+| [House quality backlog](../reviews/house-quality-backlog.md) and [native performance control](https://github.com/RonildoBraga/lauder/issues/346#issuecomment-7339653855) | Native readability/cost work; the first phone recording held 60 fps but went Fair → Serious, with the route unconfirmed |
+| [Upstairs recovery detour](../reviews/upstairs-recovery-detour.md) | Optional medicine implementation and checks; #343's human meaningful-choice feedback remains separate |
+
+These reports retain their own sources, delivery states and failed/partial controls. Their native renderers, comparison flags and lighting tools are historical. The [current plan](../prototype-plan.md) records the later sprite migration and transfers #346's unresolved performance concern to #355 without claiming a thermal fix.
+
 Some of these records document failed comparisons or limitations that still apply. Retain their images, provenance and source references when simplifying active documentation. Current review, release and physical acceptance gates belong in the [current plan](../prototype-plan.md).

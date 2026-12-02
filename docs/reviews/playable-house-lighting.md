@@ -1,6 +1,6 @@
 # Playable house lighting
 
-Tracking: [#339](https://github.com/RonildoBraga/lauder/issues/339). Design: [ADR 0035](../decisions/0035-playable-house-lighting.md). This report separates the current preview from the distributed TestFlight control.
+**Historical native-renderer evidence.** Tracking: [#339](https://github.com/RonildoBraga/lauder/issues/339). Design at that checkpoint: [ADR 0035](../decisions/0035-playable-house-lighting.md). The source-specific preview and TestFlight control below predate the sprite-only direction in [ADR 0038](../decisions/0038-sprite-only-presentation.md); they are not current runtime instructions.
 
 ## What is being tested
 
@@ -29,6 +29,8 @@ The first low-sample Simulator pass showed noisy interior shading and an unreada
 The image above is deliberately frozen for lighting comparison. The installed game is left in the [normal playable view](playable-house-lighting/phone-playable.png), with movement enabled.
 
 ## Reproduce
+
+The commands below require the historical tooling preserved at [native checkpoint `fe92800`](https://github.com/RonildoBraga/lauder/tree/fe92800895f0b20a91addb6d6afd0f616c75c44b). They are removed from current source. Measurements above remain bound to their stated original commits, not to a new run at that later checkpoint.
 
 ```sh
 ./apple/scripts/play --house-lighting

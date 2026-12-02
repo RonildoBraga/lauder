@@ -4,6 +4,31 @@ Read the [README](README.md), [architecture](docs/architecture.md), [prototype p
 
 A maintainer assignment authorises its stated work. Keep changes small and use existing patterns. New engine/architecture/scope choices require an explicit assignment or decision; reviewer suggestions alone do not authorise them. Use focused branches and pull requests, with extra worktrees under ignored `.local/worktrees/`. Communicate cross-review through GitHub, identify the posting agent/role, and address findings with a fix or reasoned disagreement. Merges, releases and planned phone checks retain their applicable go-ahead.
 
+Keep each implementation PR to one milestone, phase or assignment, or smaller. Describe the problem, resulting behaviour and actual validation. AI-assisted contributions have the same correctness and provenance requirements; the person submitting the work remains responsible for reviewing it.
+
+## Git LFS and cloning
+
+Use Git LFS for the formats and explicit paths in [`.gitattributes`](.gitattributes). For a new clone:
+
+```sh
+git lfs install
+git clone https://github.com/RonildoBraga/lauder.git
+cd lauder
+git lfs pull
+```
+
+For an existing clone, run `git lfs install` and `git lfs pull` from the repository. Without downloaded payloads, files may be small pointers. Inspect `git lfs ls-files` before opening assets. Ask before installing missing tooling.
+
+PNG/JPEG and other binary image/texture formats without a format-wide LFS rule require an explicit-path LFS rule above **1 MiB (1,048,576 bytes)**; files at or below that threshold stay in ordinary Git. Existing format-wide rules apply regardless of size. Binary `.usd` needs an explicit-path rule at any size; text `.usd` stays in ordinary Git. Check byte counts with `wc -c < path/to/asset` and the filter with `git check-attr filter -- path/to/asset` before committing.
+
+Binary revisions and downloads consume the owner's account-wide LFS allowance. Keep usage and billing details private. If uploads are blocked, stop and report it; do not bypass LFS with ordinary Git, buy storage or change billing budgets without explicit maintainer authorisation.
+
+## Assets and attribution
+
+Original contributions are submitted under the [MIT licence](LICENSE). Third-party art, audio, fonts and models need their source, applicable licence and required attribution, so maintainers can verify redistribution rights. Downloadable or AI-generated assets are not automatically suitable for redistribution.
+
+Keep each asset's editable source, deliberate delivery export and provenance note together in the repository, following the pipeline's canonical paths. Record creator/source URL, licence, attribution, file sizes and how the export was produced; use LFS where required. Keep generated builds and caches out of source control. The [asset pipeline](docs/sprite-asset-pipeline.md) owns production paths, and the [sound library](sounds/README.md) records contributed audio terms.
+
 ## Naming conventions
 
 Use lowercase manually maintained folders, with hyphens where needed. Swift filenames use PascalCase; documentation/scripts use lowercase kebab-case. Importable Python helpers use snake_case. Preserve conventional/tool-owned names such as README.md, CONTRIBUTING.md, AGENTS.md, LICENSE, Info.plist and Lauder.xcodeproj. Targets/modules/products remain Lauder and LauderTests.
@@ -67,8 +92,8 @@ blender --background --factory-startup --python-exit-code 1 --python blender/lig
 Actor production uses the shared capture tool:
 
 ```sh
-python3 -I -B sprites/scripts/export.py --actor hero --output .local/hero-capture --publish
-python3 -I -B sprites/scripts/export.py --actor sentry --output .local/sentry-capture --publish
+python3 -I -B sprites/scripts/export.py --actor hero --output .local/sprites/hero-capture --publish
+python3 -I -B sprites/scripts/export.py --actor sentry --output .local/sprites/sentry-capture --publish
 ```
 
 Export actual runtime-resolved house geometry, then capture placed owners with the saved lighting source:
@@ -90,9 +115,19 @@ The current three generated combat sounds and app icon are validated against the
 
 ## TestFlight builds
 
-Use the shared Lauder-only workflow described in [release tooling](apple/scripts/testflight_release.py), with its local Python dependency file `apple/scripts/requirements-release.txt`. Ask before installing missing tooling; ordinary app checks need no release dependencies.
+Use the [`apple/scripts/testflight` entry point](apple/scripts/testflight), implemented by the [release tooling](apple/scripts/testflight_release.py), with its local Python dependency file `apple/scripts/requirements-release.txt`. Ask before installing missing tooling; ordinary app checks need no release dependencies.
 
-Commands are `discover`, `archive`, `upload`, `status` and `wait`, each with a private `.local/` output directory. `--reviewed-commit` binds the intended source. A reviewed preview must be explicit; do not upload an arbitrary checkout or reuse another app's archive/scripts.
+After the applicable release go-ahead, use a fresh private `.local/` delivery directory. Discover accepted/processing reservations first; commit an unused build number and finish review before archive. Replace `REVIEWED_COMMIT_SHA` with the completed-review source:
+
+```sh
+python3 apple/scripts/testflight discover --output .local/testflight/delivery
+python3 apple/scripts/testflight archive --output .local/testflight/delivery --reviewed-commit REVIEWED_COMMIT_SHA
+python3 apple/scripts/testflight upload --output .local/testflight/delivery
+python3 apple/scripts/testflight status --output .local/testflight/delivery
+python3 apple/scripts/testflight wait --output .local/testflight/delivery --timeout 600
+```
+
+Normal archive requires clean `main` and the exact reviewed tree. Only an explicitly authorised pre-merge internal preview may add `--reviewed-preview` to **archive** on a clean named non-main branch; other commands reject that option and use the recorded context. Do not upload an arbitrary checkout or reuse another app's archive/scripts. Inspect status and private logs after an interrupted/attempted upload; do not erase receipts or replay it automatically.
 
 Use Lauder's bundle ID `com.ronildo.lauder` and its own App Store Connect record. Discover both accepted/processing uploads and builds before selecting an unused version/build. Archive Release for generic iOS with the authorised team, automatic signing and `-allowProvisioningUpdates`. API credentials can authenticate archive/export with `-authenticationKeyPath`, `-authenticationKeyID` and `-authenticationKeyIssuerID`; keep values, private keys, JWTs and full signing logs local.
 
