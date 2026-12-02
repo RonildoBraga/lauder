@@ -82,7 +82,6 @@ struct WorldPresentationDefinition: Decodable, Sendable {
   }
   struct Environment: Decodable, Sendable {
     let nodes: [Node]
-    let tracked: [String]
     let roof: String
     let cellarContext: String
     let floors: [Group]
@@ -222,14 +221,13 @@ struct WorldPresentationDefinition: Decodable, Sendable {
       Set(groups).count == groups.count
         && groups.allSatisfy { envByID[$0]?.box == nil && envByID[$0] != nil },
       "distinct visibility group nodes")
-    try require(environment.tracked.allSatisfy { envByID[$0]?.box != nil }, "tracked boxes")
     try require(environment.section.id == "house", "supported section identity")
     let sealed = Set(environment.section.pieces.map(\.node))
     let floors = environment.openings.map(\.floor)
     let shrouds = environment.openings.map(\.shroud)
     try require(
       Set(floors).count == floors.count && Set(shrouds).count == shrouds.count
-        && Set(floors).isDisjoint(with: Set(environment.tracked + environment.site).union(sealed)),
+        && Set(floors).isDisjoint(with: Set(environment.site).union(sealed)),
       "independent opening floors")
     try require(
       environment.openings.allSatisfy { opening in
@@ -245,7 +243,7 @@ struct WorldPresentationDefinition: Decodable, Sendable {
       "distinct stage role groups")
 
     let required =
-      [environment.roof, environment.cellarContext] + environment.tracked + environment.site
+      [environment.roof, environment.cellarContext] + environment.site
       + environment.floors.map(\.node) + environment.walls.map(\.node)
       + environment.stairs.map(\.node) + environment.contexts.map(\.node)
       + environment.wallTops.map(\.node) + environment.section.pieces.map(\.node)
@@ -263,14 +261,23 @@ struct WorldPresentationDefinition: Decodable, Sendable {
         }, "section ownership")
     let owners = Set(environment.section.pieces.map(\.node))
     let site = Set(environment.site)
-    for tracked in environment.tracked where !site.contains(tracked) {
+    let structural = Set(
+      [environment.roof] + environment.floors.map(\.node) + environment.walls.map(\.node)
+        + environment.stairs.map(\.node))
+    for visual in environment.nodes where visual.box != nil {
       var count = 0
-      var node: String? = tracked
+      var structuralOwner = false
+      var siteOwner = false
+      var node: String? = visual.id
       while let id = node {
         if owners.contains(id) { count += 1 }
+        structuralOwner = structuralOwner || structural.contains(id)
+        siteOwner = siteOwner || site.contains(id)
         node = envByID[id]?.parent
       }
-      try require(count == 1, "tracked house box needs exactly one section ancestor owner")
+      try require(
+        structuralOwner && !siteOwner ? visual.spriteID != nil && count == 1 : count <= 1,
+        "sprite structural/cutaway ownership")
     }
     try require(
       environment.contexts.allSatisfy { bounds($0.minimum, $0.maximum) }

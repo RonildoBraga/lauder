@@ -1,0 +1,57 @@
+# Sprite-only migration review
+
+**Codex — implementer.** This report covers the implementation branch for [#355](https://github.com/RonildoBraga/lauder/issues/355), based on native checkpoint `fe92800895f0b20a91addb6d6afd0f616c75c44b`. [ADR 0038](../decisions/0038-sprite-only-presentation.md) records the authorised direction. It is not evidence of a new TestFlight upload or phone acceptance.
+
+## Changes
+
+Debug and Release prepare the same hero, shared sentry and placed-house sprite resources. Rules, input, navigation, elevation, stairs, combat, fixed camera and section/cutaway ownership remain. Failed assets disable the stage and gameplay; there is no native fallback. Release advances the existing animation clock without updating the hidden reference skeleton, IK, props and materials each frame. Debug retains independent reference sampling for validation.
+
+The native house lighting, indirect-map uploads, candle/room/workshop diagnostics, probe selectors and dependent checks/resources are removed. Actual world-geometry export, pixel/depth checks, recording lifecycle, resource/startup tests and release/data-preservation tools remain. Existing simple outdoor terrain/cues and their two shadowless lights remain; unlit sprites do not receive them.
+
+Static house owners are freshly captured in their actual placements with the full physical house blocking light. Camera-hidden roofs/walls still occlude candles/sun during capture. Actors and movable doors/gates do not contribute stale transport. Neutral actor images receive approximate colour from a 2,160-cell, three-floor baked field, with wall-aware interpolation, stair blending, a readability minimum and temporal smoothing. The field contains AgX display-RGB white-probe multipliers, not physical irradiance.
+
+## Production assets
+
+| Family | Frames / placed owners | Pages | Allocated RGBA bytes |
+| --- | ---: | ---: | ---: |
+| Hero | 416 | 2 | 31,457,280 |
+| Shared sentry | 736 | 7 | 59,562,176 |
+| House | 131 | 4 | 25,675,520 |
+| Total | | 13 | **116,694,976** |
+
+This is 111.29 MiB against the existing 112 MiB ceiling. No animation heading, phase, sample or capture resolution was removed. Deterministic packing and exact RGBA deduplication share pixels while preserving separate frame/depth/instance metadata. The house meets its 32 MiB hard limit but still exceeds its aspirational 8 MiB target. These are allocated logical image bytes, excluding mesh buffers, decoded copies and actual process/GPU residency.
+
+## Approved authored cleanup
+
+The maintainer explicitly approved deleting `blender/lighting/room-comparison/room.blend` and removing only the canonical house's unused `Lighting/Candle pilot` collection, containing `lighting.pilot.room`, `lighting.candle.0` and `lighting.candle.1`. [Approval relay](https://github.com/RonildoBraga/lauder/issues/355#issuecomment-7343452270).
+
+The cleaned source preserves all 180 visual objects' geometry, topology, transforms and parenting, all four floor-inspection View Layers, the aligned three floors and both stairs. The production lighting rig still reloads its relative canonical library without missing objects/libraries. The open artist document and unrelated work were untouched.
+
+Removal-only controls use fresh exports and genuine post-cleanup field/house captures to reproduce the previous runtime geometry, field, image pages and frame/depth/instance metadata byte-for-byte. Only the legitimately changed source receipts differ. This proves the bounded authored cleanup, not the lighting correctness of those earlier captures. The actor capture inputs are unchanged.
+
+| Artifact | SHA-256 after cleanup |
+| --- | --- |
+| Canonical `house.blend` | `62a1b58c7fea63f15fd8655dc9b841e0aa28297419d42aa4bf1bca96a374fd33` |
+| World JSON | `fe38296e13f643ba60dea2830d3ac904191e3d14cff319d134a4d628626bea51` |
+| Runtime geometry snapshot | `e936418a1a6a01275da1d63b54c111ff39ced497e204d35112cc313f818f5eaf` |
+| Baked actor field | `c717377ff6f91c3a101dfb2ec0911c4fe468dc5afe5a0cd5887c27241056c0ed` |
+
+## Verification
+
+The first cleaned candidate passed the full check with 382 Debug tests and five optimized Release startup/resource tests, with no failures/skips and unchanged checked inputs. Five rendered routes also passed. Visual inspection then found a capture defect: the cellar floor was darker than the assembled Blender proof. Those results remain attributable to the earlier candidate and are not final visual acceptance.
+
+The baker looked up replacement surfaces by runtime sprite identity in a map keyed by structural node identity. For floor owners whose IDs differ, a camera-hidden coplanar source surface remained, falsely shadowing the replacement. The correction uses the source's explicit sprite identity, validates all 131 capture owners, checks source/replacement world-corner parity and rejects remaining coincident shadow casters. No gameplay geometry, exposure or lighting-authority change is required.
+
+An actual three-render control reproduces the dark duplicate-owner failure, removes the duplicate and compares the corrected capture with the saved source. Mean opaque floor red is 4.629 before versus 46.994 corrected; corrected/reference mean RGB error is 0.000251 on a 0–255 scale. These images preserve the rendered RGBA pixels; metadata alone was stripped. The final genuine 131-part recapture changes only the cellar slab and four upper slabs; geometry, crops, packing and allocation are unchanged. The field is genuinely rebaked and byte-identical. Exact-source final check and route results are recorded on [#355](https://github.com/RonildoBraga/lauder/issues/355) and its implementation PR.
+
+| Duplicate physical owner | Correct replacement, same exposure |
+| --- | --- |
+| ![Incorrect duplicate floor shadow](sprite-only-migration/floor-before.png) | ![Corrected floor capture](sprite-only-migration/floor-corrected.png) |
+
+An independent code audit found that clearing a structural wall's sprite identity could retain a native model. Swift and Python now require every structural non-site box to have sprite identity and exactly one cutaway owner; the reviewer reran the mutation and verified rejection. Intentional simple terrain/cue geometry remains exempt. No other actionable runtime/lifecycle/clock/tint/tooling finding was reported by that audit.
+
+## Remaining evidence
+
+Dynamic actor shadows are not implemented. The isolated occlusion receiver failed the no-caster floor control; grounding shadows had no demonstrated positive control in the tested virtual Simulator fixture. These observations neither prove platform-wide unavailability nor establish phone support. A supported actor-shadow method and sustained sprite GPU/memory/thermal measurements remain separate gates.
+
+Simulator routes cannot establish physical controller/touch delivery or human enjoyment. Latest delivered TestFlight remains native build 60; build 61 was cancelled before archive/upload. Claude's implementation review, exact-head CI, merge and any new delivery retain their respective gates. [#343](https://github.com/RonildoBraga/lauder/issues/343) and [#330](https://github.com/RonildoBraga/lauder/issues/330) remain independent work.

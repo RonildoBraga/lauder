@@ -14,7 +14,7 @@ from png import alpha_bounds, read
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "blender"))
-from lighting.profile import PROFILE_TOOL, resolve_recipe, validate_capture_lights
+from lighting.profile import PROFILE_TOOL, resolve_recipe
 OUTPUT = 'sprites/atlas/environment/house'
 RECIPE = 'sprites/environment/house.json'
 TOOLS = [RECIPE, 'sprites/scripts/house-export.py', 'sprites/scripts/house-bake.py',
@@ -24,7 +24,7 @@ TOOLS = [RECIPE, 'sprites/scripts/house-export.py', 'sprites/scripts/house-bake.
          'blender/levels/house/house.blend', 'blender/levels/house/manifest.json',
          'blender/levels/house/export.py', 'blender/levels/house/level.py',
          'apple/sources/content/house-level.json']
-TOOLS += [PROFILE_TOOL]
+TOOLS += [PROFILE_TOOL, "blender/lighting/house/source.py", "blender/lighting/house/house-lighting.blend"]
 CODE = ['apple/sources/world/EnvironmentPresentation.swift', 'apple/sources/world/DuelStage.swift',
         'apple/sources/world/SealedSectionPresentation.swift', 'apple/sources/gameplay/DungeonLayout.swift',
         'apple/sources/content/WorldDefinition.swift', 'apple/sources/world/WorldPresentationDefinition.swift']
@@ -68,7 +68,7 @@ def geometry(value):
 
 
 def archetype(box):
-    values = {key: box[key] for key in ('size', 'rotation', 'colour', 'unlit')}
+    values = {key: box[key] for key in ('id', 'position', 'size', 'rotation', 'colour', 'unlit')}
     return 'house-' + hashlib.sha256(canonical(values)).hexdigest()[:24]
 
 
@@ -142,7 +142,8 @@ def validate(root=None, folder=None):
         box = expected[frame['id']]
         require(frame['box'] == {'name':frame['id'],'position':[0,0,0],
                 **{key:box[key] for key in ('size','rotation','colour')}}
-                and frame['unlit'] == box['unlit'], 'capture-matched geometry')
+                and frame['unlit'] == box['unlit'] and frame['placement'] == box['position'],
+                'capture-matched geometry and lighting placement')
         capture = canvas(box,recipe)
         require(frame['sourceSize'] == capture['size'], 'fixed source canvas')
         r=frame['rect']; c=frame['crop']; page=frame['page']
@@ -155,9 +156,11 @@ def validate(root=None, folder=None):
                 and c[0]+c[2]<=capture['size'][0] and c[1]+c[3]<=capture['size'][1], 'crop bounds')
         require(frame['pivot'] == [capture['pivot'][i]-c[i] for i in range(2)], 'crop preserves pivot')
         for other in occupied[page]:
-            require(r[0]+r[2]<=other[0] or other[0]+other[2]<=r[0]
+            require(r == other or r[0]+r[2]<=other[0] or other[0]+other[2]<=r[0]
                     or r[1]+r[3]<=other[1] or other[1]+other[3]<=r[1], 'overlapping frames')
         occupied[page].append(r)
+        payload = b''.join(pixels[((r[1]+row)*width+r[0])*4:((r[1]+row)*width+r[0]+r[2])*4] for row in range(r[3]))
+        require(frame.get('pixelsSHA256') == hashlib.sha256(payload).hexdigest(), 'captured pixel payload digest')
         bounds=alpha_bounds(width,height,pixels,r)
         require(bounds is not None and bounds==frame['alphaBounds'], 'actual visible alpha')
         require(any(pixels[((r[1]+y)*width+r[0]+x)*4+3] >= 128
@@ -167,10 +170,24 @@ def validate(root=None, folder=None):
     capture=data['capture']
     require(capture['exposure'] == struct.unpack('>f', struct.pack('>f', recipe['render']['exposure']))[0],
             'actual capture exposure mismatch')
-    validate_capture_lights(capture['lights'], recipe['render'])
-    require(capture['mode']=='isolated-fixed-camera-box-sprites' and capture['frames']==len(frames)
-            and capture['maximumProjectionErrorPixels']<=.02 and capture['shadows'] is False
-            and capture['ambientOcclusion'] is False, 'actual camera and isolation evidence')
+    require(capture['mode']=='placed-physical-house-sprites' and capture['frames']==len(frames)
+            and capture['maximumProjectionErrorPixels']<=.02 and capture['shadows'] is True
+            and capture['control']=='lit' and capture['cameraHiddenPhysicalOccluders'] is True
+            and capture['sourceUnchanged'] is True and capture['bakeSUNShadows'] is True
+            and capture['dynamicActorsDoorsAndHelpersExcluded'] is True
+            and capture['coplanarShadowOwnersRejected'] is True
+            and capture['engine']=='CYCLES' and capture['samples']==recipe['render']['samples'],
+            'actual physical lighting/camera evidence')
+    owners = capture['captureOwners']
+    require(set(owners) == {b['id'] for b in source['boxes']}, 'complete saved physical owner map')
+    for owner in owners.values():
+        require(set(owner) == {'sourceID','physicalID','kind'}
+                and isinstance(owner['sourceID'], str) and bool(owner['sourceID'])
+                and owner['kind'] in {'physical-environment','stage-presentation',
+                                      'presentation-helper','generated-section-cap'}
+                and ((isinstance(owner['physicalID'], str) and bool(owner['physicalID']))
+                     if owner['kind']=='physical-environment' else owner['physicalID'] is None),
+                'explicit physical source or excluded presentation owner')
     return {'pages':len(pages),'frames':len(frames),'instances':len(source['boxes']),
             'rgba8BaseBytes':logical,'targetBytes':recipe['targetRGBABytes'],
             'maximumBytes':recipe['maximumRGBABytes']}

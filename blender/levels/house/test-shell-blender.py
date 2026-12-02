@@ -18,9 +18,9 @@ from level import canonical
 
 C = Matrix(((-1, 0, 0, 0), (0, 0, 1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
 LEVEL_NAMES = {0: "ground", 1: "upper", -1: "cellar"}
-# The #343 pickup split intentionally changes mission fields and two medical roots;
-# structural shell geometry/IDs remain pinned by the independent coverage/rebuild tests.
-BASELINE_SHA256 = "9499f3fc584441d4c52bcaf25d1fd3a085674ed1b32bc125ff41873baf7ffc8a"
+# The #355 sprite migration removes the retired tracked-node list. Structural
+# geometry, sprite identities and cutaway ownership remain independently pinned below.
+BASELINE_SHA256 = "fe38296e13f643ba60dea2830d3ac904191e3d14cff319d134a4d628626bea51"
 SOURCE, BASELINE, OUTPUT = (Path(value) for value in sys.argv[sys.argv.index("--") + 1:])
 EPSILON = 0.00005
 
@@ -148,11 +148,11 @@ class HouseShellTests(unittest.TestCase):
         for domain in ("environment", "stage"):
             before = self.baseline["presentation"][domain]
             after = edited["presentation"][domain]
-            self.assertEqual([(node["id"], node["parent"]) for node in after["nodes"]],
-                             [(node["id"], node["parent"]) for node in before["nodes"]])
+            self.assertEqual([(node["id"], node["parent"], node.get("spriteID")) for node in after["nodes"]],
+                             [(node["id"], node["parent"], node.get("spriteID")) for node in before["nodes"]])
         before = self.baseline["presentation"]["environment"]
         after = edited["presentation"]["environment"]
-        for key in ("tracked", "walls", "roof", "stairs", "floors", "cellarContext", "openings"):
+        for key in ("walls", "roof", "stairs", "floors", "cellarContext", "openings"):
             self.assertEqual(after[key], before[key], key)
         self.assertEqual([(row["node"], row["building"], row["exterior"], row["cut"]["levels"])
                           for row in after["wallTops"]],

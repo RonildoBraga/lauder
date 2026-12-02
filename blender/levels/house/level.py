@@ -8,11 +8,10 @@ import sys
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "blender"))
 from lighting.profile import PROFILE_TOOL, validate_profile
-from lighting.candle import TOOL as CANDLE_TOOL
 SOURCE = "blender/levels/house/house.blend"
 OUTPUT = "apple/sources/content/house-level.json"
 TOOLS = ["blender/levels/house/" + name for name in ("build.py", "export.py", "level.py", "shell.py")]
-TOOLS += ["blender/scripts/privacy.py", PROFILE_TOOL, CANDLE_TOOL]
+TOOLS += ["blender/scripts/privacy.py", PROFILE_TOOL]
 LEVELS = {-1, 0, 1}
 
 
@@ -158,7 +157,7 @@ def validate(data):
         require(len({item[id_key] for item in env[key]}) == len(env[key]), "Duplicate visibility owner")
         for item in env[key]:
             require(item["node"] in env_ids, "Missing visibility owner")
-    require(set(env["site"]) <= env_ids and set(env["tracked"]) <= env_ids, "Missing site/tracked owner")
+    require(set(env["site"]) <= env_ids, "Missing site owner")
     for item in env["contexts"]:
         require(item["node"] in env_ids, "Missing indoor owner")
         bounds(item)
@@ -176,16 +175,19 @@ def validate(data):
         if piece["role"] in ("opening", "crossing"):
             require_unrotated_owner(env["nodes"], piece["node"])
     env_nodes = {node["id"]: node for node in env["nodes"]}
-    for identity in env["tracked"]:
-        require(env_nodes[identity]["box"] is not None, "Tracked environment node must be a box")
-        if identity in env["site"]:
-            continue
-        owners = 0
+    structural = {env["roof"]} | {i["node"] for key in ("floors", "walls", "stairs") for i in env[key]}
+    for identity in (n["id"] for n in env["nodes"] if n.get("box") is not None):
+        owners, groups, site = 0, False, False
         ancestor = identity
         while ancestor is not None:
             owners += ancestor in owner_ids
+            groups |= ancestor in structural
+            site |= ancestor in env["site"]
             ancestor = env_nodes[ancestor]["parent"]
-        require(owners == 1, "Tracked indoor box requires exactly one ancestor section owner: " + identity)
+        require(owners <= 1 and (not groups or site or
+                (owners == 1 and isinstance(env_nodes[identity].get('spriteID'),str)
+                 and bool(env_nodes[identity]['spriteID']))),
+                "Sprite structural box needs unique section ownership: " + identity)
     for opening in env["openings"]:
         require(set(opening.values()) <= env_ids, "Missing opening source")
     require(set(stage["bindings"].values()) <= stage_ids and set(stage["doorways"]) <= stage_ids

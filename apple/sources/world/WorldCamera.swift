@@ -5,23 +5,10 @@ import simd
 /// A fixed diagonal view keeps its orientation while following the hero or focused pair.
 @MainActor
 final class WorldCamera {
-  static let pitchDegrees: Float = {
-    #if DEBUG
-      let requested = UserDefaults.standard.float(forKey: "LauderCameraPitch")
-      if [Float(30.5), 35, 40].contains(requested) { return requested }
-    #endif
-    return 35
-  }()
+  static let pitchDegrees: Float = 35
   static let offset = offset(forPitch: pitchDegrees)
   static let fieldOfView: Float = 24
-  static let projectionKind: String = {
-    #if DEBUG
-      if UserDefaults.standard.string(forKey: "LauderCameraProjection") == "perspective" {
-        return "perspective"
-      }
-    #endif
-    return "orthographic"
-  }()
+  static let projectionKind = "orthographic"
   static let orthographicHeight: Float? =
     projectionKind == "orthographic" ? orthographicHeight(forPitch: pitchDegrees) : nil
 
@@ -69,10 +56,6 @@ final class WorldCamera {
 
   func attach(to root: Entity) { root.addChild(entity) }
   func projection(aspect: Float) -> CameraProjection { rig.projection(aspect: aspect) }
-
-  func setExposure(_ exposure: Float) {
-    entity.components.set(ToneMappingComponent(exposure: exposure))
-  }
 
   func update(
     hero: SIMD2<Float>, enemy: SIMD2<Float>, isFocused: Bool, heroElevation: Float = 0,

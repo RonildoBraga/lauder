@@ -6,14 +6,6 @@ import simd
 @MainActor
 final class EnvironmentPresentation {
   let root = Entity()
-  private(set) var lightingOwners: [String: Entity] = [:]
-  private(set) var houseLightingEnabled = false
-  func reserveHouseLighting() throws {
-    try EnvironmentSprites.require(
-      !spritesEnabled && spriteTask == nil && !houseTexturesEnabled && textureTask == nil,
-      "native house lighting is exclusive with baked sprites/textures")
-    houseLightingEnabled = true
-  }
   private let roof = Entity()
   private let cellarContext = Entity()
   private var contextStrips: [(entity: Entity, minimum: SIMD3<Float>, maximum: SIMD3<Float>)] = []
@@ -39,21 +31,17 @@ final class EnvironmentPresentation {
   var cutawayLevels: [String: Float] {
     section?.height.map { ["house": $0] } ?? [:]
   }
-  private var textureBoxes: [HouseTexturePilot.Tracked] = []
-  private var textureTask: Task<Void, Error>?
-  private(set) var houseTexturesEnabled = false
   private var spriteExtras: [EnvironmentSprites.Binding] = []
   private var spriteTask: Task<Void, Error>?
   private(set) var spriteRGBABytes = 0
   private(set) var spritePieceCount = 0
   private(set) var spritesEnabled = false
   private var authoredSprites: [EnvironmentSprites.Binding] = []
+  #if DEBUG
+    private var sectionModels: [ModelEntity] = []
+  #endif
   private var spriteBindings: [EnvironmentSprites.Binding] { authoredSprites + spriteExtras }
   #if DEBUG
-    var houseTextureSnapshot: HouseTexturePilot.Snapshot {
-      HouseTexturePilot.snapshot(textureBoxes)
-    }
-
     var spriteSnapshot: EnvironmentSprites.Snapshot { EnvironmentSprites.snapshot(spriteBindings) }
 
     func exportSpriteSnapshot(to url: URL) throws {
@@ -63,34 +51,11 @@ final class EnvironmentPresentation {
     }
 
   #endif
-  func enableHouseTextures() async throws {
-    try EnvironmentSprites.require(!houseLightingEnabled, "native house lighting already active")
-    try EnvironmentSprites.require(
-      !spritesEnabled && spriteTask == nil, "sprite and face-texture renderers are exclusive")
-    if let textureTask {
-      try await textureTask.value
-      return
-    }
-    let task = Task {
-      try await HouseTexturePilot.apply(textureBoxes)
-      houseTexturesEnabled = true
-    }
-    textureTask = task
-    do { try await task.value } catch {
-      textureTask = nil
-      throw error
-    }
-  }
-
   func enableSprites() async throws {
-    try EnvironmentSprites.require(!houseLightingEnabled, "native house lighting already active")
     if let spriteTask {
       try await spriteTask.value
       return
     }
-    try EnvironmentSprites.require(
-      !houseTexturesEnabled && textureTask == nil, "sprite and face-texture renderers are exclusive"
-    )
     let bindings = spriteBindings
     let task = Task {
       let resources = try await EnvironmentSprites.shared()
@@ -138,7 +103,6 @@ final class EnvironmentPresentation {
     let data = WorldPresentationDefinition.shared.environment
     let models = WorldModels(
       nodes: data.nodes, in: root, replacing: [data.roof: roof, data.cellarContext: cellarContext])
-    lightingOwners = models.entities
     for group in data.floors {
       floorGroups[DungeonLayout.Level(rawValue: group.level)!] = models.entity(group.node)
     }
@@ -163,13 +127,21 @@ final class EnvironmentPresentation {
     for node in data.nodes {
       guard let box = node.box else { continue }
       let model = models.model(node.id)
-      if data.tracked.contains(node.id) {
-        textureBoxes.append(
-          .init(
-            entity: model, size: WorldPresentationDefinition.Bounds.vector(box.size),
-            colour: WorldPresentationDefinition.Bounds.vector(box.colour)))
-      }
       if let id = node.spriteID {
+        #if DEBUG
+          let structural =
+            [roof] + Array(floorGroups.values) + Array(wallGroups.values)
+            + Array(stairGroups.values)
+          var parent: Entity? = model
+          var structuralOwner = false
+          var siteOwner = false
+          while let entity = parent {
+            structuralOwner = structuralOwner || structural.contains { $0 === entity }
+            siteOwner = siteOwner || sitePieces.contains { $0 === entity }
+            parent = entity.parent
+          }
+          if structuralOwner && !siteOwner { sectionModels.append(model) }
+        #endif
         authoredSprites.append(
           EnvironmentSprites.binding(
             model, size: WorldPresentationDefinition.Bounds.vector(box.size),
@@ -200,17 +172,6 @@ final class EnvironmentPresentation {
         controller.cap, size: controller.capSize, colour: controller.capRGB, relativeTo: root,
         unlit: true))
     openingFloors = data.openings.map { (models.entity($0.shroud), models.model($0.floor)) }
-    #if DEBUG
-      if UserDefaults.standard.bool(forKey: "LauderHouseExport") {
-        let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-          .appendingPathComponent("house-pilot-geometry.json")
-        do {
-          let encoder = JSONEncoder()
-          encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-          try encoder.encode(houseTextureSnapshot).write(to: url, options: .atomic)
-        } catch { assertionFailure("Cannot export house presentation: \(error)") }
-      }
-    #endif
   }
 
   func reset() {
@@ -235,11 +196,8 @@ final class EnvironmentPresentation {
   #if DEBUG
     var sectionValidationErrors: [String] {
       var errors = section?.validationErrors ?? ["Missing house section"]
-      let expected = textureBoxes.map(\.entity).filter { model in
-        !sitePieces.contains { $0 === model }
-      }
       errors += SealedSectionPresentation.ownershipErrors(
-        expected: expected, sections: section.map { [$0] } ?? [])
+        expected: sectionModels, sections: section.map { [$0] } ?? [])
       let registered = section?.registeredEntities ?? []
       for piece in sectionPieces where registered.filter({ $0 === piece.entity }).count != 1 {
         errors.append("Missing or duplicate section piece: \(piece.entity.name)")

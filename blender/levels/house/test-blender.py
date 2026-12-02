@@ -31,7 +31,6 @@ folder=Path(FOLDER_VALUE)
 sys.path.insert(0,str(root/'blender/levels/house'))
 sys.path.insert(0,str(root/'blender/scripts'))
 from export import read_scene
-from lighting.candle import read_blender as candle_profile
 from level import canonical
 from privacy import forget_local_paths
 source=folder/'control.blend'
@@ -43,8 +42,6 @@ scene=bpy.context.scene
 checks=[]
 world=scene.collection.children['World visual meshes']
 assert set(scene.collection.children.keys())=={'World visual meshes','Semantic markers - wire','Lighting','House controls'}
-assert set(scene.collection.children['Lighting'].children.keys())=={'Candle pilot'}
-assert candle_profile(scene) is not None
 assert set(world.children.keys())=={'Outdoors','Cellar','Ground floor','Upper floor','Roof','Stairs and connections','Presentation helpers'}
 assert set(world.children['Stairs and connections'].children.keys())=={'Cellar to ground stairs','Ground to upper stairs'}
 assert all(not world.children[name].children for name in ('Outdoors','Cellar','Ground floor','Upper floor','Roof','Presentation helpers'))
@@ -69,7 +66,7 @@ def editor_state():
 for name,visible in presets.items():
  bpy.context.window.view_layer=scene.view_layers[name]
  bpy.context.view_layer.update()
- assert all(find(identity).visible_get(view_layer=bpy.context.view_layer) for identity in ('lighting.key','lighting.fill','lighting.candle.0','lighting.candle.1'))
+ assert all(find(identity).visible_get(view_layer=bpy.context.view_layer) for identity in ('lighting.key','lighting.fill'))
  for collection in bpy.data.collections:
   if collection.name in set.union(*presets.values())|{'Presentation helpers','Semantic markers - wire'}:
    for obj in collection.objects:
@@ -91,11 +88,6 @@ lit=read_scene()
 assert lit['lighting']!=baseline['lighting']
 assert {k:v for k,v in lit.items() if k!='lighting'}=={k:v for k,v in baseline.items() if k!='lighting'}
 checks.append('actual lamp edits change only exported lighting')
-load()
-before=candle_profile(bpy.context.scene)
-find('lighting.candle.0').data.energy*=1.25
-assert candle_profile(bpy.context.scene)!=before and read_scene()==baseline
-checks.append('actual candle energy edits change the pilot export without changing geometry or the sunset profile')
 load()
 base=find('visual.environment.environment.wall-base.ground.6')
 shader=next(n for n in base.data.materials[0].node_tree.nodes if n.type=='BSDF_PRINCIPLED')
@@ -145,15 +137,6 @@ def extra_lamp():
  data=bpy.data.lights.new('extra','SUN');obj=bpy.data.objects.new('extra',data)
  obj['ld_id']='lighting.extra';obj['ld_kind']='light';bpy.context.scene.collection.objects.link(obj)
 refuse('extra source lamp rejected',extra_lamp)
-refuse('missing candle source links rejected',lambda:bpy.context.scene.__delitem__('ld_candle_pilot'))
-refuse('malformed candle source links rejected',lambda:bpy.context.scene.__setitem__('ld_candle_pilot','{'))
-refuse('missing candle room marker rejected',lambda:bpy.data.objects.remove(find('lighting.pilot.room'),do_unlink=True))
-refuse('rotated candle room marker rejected',lambda:setattr(find('lighting.pilot.room'),'rotation_euler',(0,0,.1)))
-refuse('candle outside room rejected',lambda:setattr(find('lighting.candle.0').location,'z',5))
-refuse('wrong candle lamp type rejected',lambda:setattr(find('lighting.candle.0').data,'type','SUN'))
-refuse('hidden candle source rejected',lambda:setattr(find('lighting.candle.0'),'hide_render',True))
-refuse('unbounded candle radius rejected',lambda:setattr(find('lighting.candle.0').data,'use_custom_distance',False))
-refuse('zero candle energy rejected',lambda:setattr(find('lighting.candle.0').data,'energy',0))
 refuse('nonunit scale rejected',lambda:setattr(find('visual.environment.environment.wall-base.ground.6'),'scale',(1.2,1,1)))
 refuse('nonrectangular mesh rejected',lambda:setattr(find('visual.environment.environment.wall-base.ground.6').data.vertices[0].co,'x',0.01))
 refuse('rotated collision box rejected',lambda:setattr(find('marker.collision.wall.ground.6'),'rotation_euler',(0,0,0.1)))

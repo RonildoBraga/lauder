@@ -13,7 +13,7 @@ struct GameView: View {
       Color(red: 0.08, green: 0.10, blue: 0.12).ignoresSafeArea()
       RealityView { [world] content in
         content.camera = .virtual
-        await world.prepareSpritePilot()
+        await world.prepareScene()
         content.add(world.root)
         world.attach(
           content.subscribe(to: SceneEvents.Update.self) { [weak world] event in
@@ -70,21 +70,13 @@ struct GameView: View {
       .opacity(spriteCapture || world.spriteFailure != nil ? 0 : 1)
       if let failure = world.spriteFailure {
         SceneAssetFailureView(message: failure)
-      } else if !world.spriteUnsupported.isEmpty {
-        Text("Preview pose: \(world.spriteUnsupported.joined(separator: ", "))")
-          .font(.caption2).foregroundStyle(.black).padding(6).background(.orange)
-          .frame(maxHeight: .infinity, alignment: .bottom).allowsHitTesting(false)
-          .opacity(spriteCapture ? 0 : 1)
       }
       #if DEBUG
-        if let label = world.lightingComparisonLabel {
-          Text(label)
-            .font(.caption.weight(.semibold))
-            .padding(10)
-            .frostedPanel()
-            .frame(maxHeight: .infinity, alignment: .bottom)
-            .padding(.bottom, 16)
-            .allowsHitTesting(false)
+        if world.spriteFailure == nil && !world.spriteUnsupported.isEmpty {
+          Text("Preview pose: \(world.spriteUnsupported.joined(separator: ", "))")
+            .font(.caption2).foregroundStyle(.black).padding(6).background(.orange)
+            .frame(maxHeight: .infinity, alignment: .bottom).allowsHitTesting(false)
+            .opacity(spriteCapture ? 0 : 1)
         }
       #endif
     }
@@ -106,15 +98,6 @@ struct GameView: View {
   private var topBar: some View {
     HStack(alignment: .top, spacing: 12) {
       VStack(alignment: .leading, spacing: 4) {
-        if world.spriteEnabled {
-          Text(
-            world.sceneSpritesEnabled
-              ? "Sprite characters · sprite house · 3D terrain"
-              : world.houseTexturesEnabled
-                ? "Hero sprites · baked workshop · 3D enemies"
-                : "Hero sprites · 3D enemies and world"
-          ).font(.caption2)
-        }
         HStack(spacing: 10) {
           meter(
             "Health", value: world.simulation.hero.health,

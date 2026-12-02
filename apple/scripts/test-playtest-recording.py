@@ -17,46 +17,95 @@ sys.dont_write_bytecode = True
 loader = importlib.machinery.SourceFileLoader("playtest", str(Path(__file__).with_name("playtest")))
 playtest = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
 loader.exec_module(playtest)
-probe_loader = importlib.machinery.SourceFileLoader("sprite_probe", str(Path(__file__).with_name("sprite-probe")))
-probe = importlib.util.module_from_spec(importlib.util.spec_from_loader(probe_loader.name, probe_loader))
-probe_loader.exec_module(probe)
+house_loader = importlib.machinery.SourceFileLoader("house_capture", str(Path(__file__).with_name("house-pilot")))
+house = importlib.util.module_from_spec(importlib.util.spec_from_loader(house_loader.name, house_loader))
+house_loader.exec_module(house)
 POPEN = subprocess.Popen
 
 
 class RecordingTests(unittest.TestCase):
-    def test_visual_comparison_has_a_matched_camera(self):
-        for style in playtest.VISUAL_STYLES:
-            self.assertEqual(playtest.presentation_arguments(style=style), [
-                "-LauderCameraPitch", "35", "-LauderCameraProjection", "orthographic",
-                "-LauderVisualStyle", style])
-        self.assertEqual(playtest.presentation_arguments("30.5", "perspective"),
-                         playtest.camera_arguments("30.5", "perspective"))
-        for pitch, projection in (("40", None), (None, "perspective")):
-            with self.assertRaisesRegex(SystemExit, "requires 35 degrees"):
-                playtest.presentation_arguments(pitch, projection, "stepped")
+    def test_retired_renderers_and_camera_modes_are_not_command_options(self):
+        for tool in ("play", "playtest"):
+            for flag in ("--sprite-pilot", "--house-textures", "--house-lighting",
+                         "--visual-style", "--camera-pitch", "--camera-projection"):
+                with self.subTest(tool=tool, flag=flag):
+                    result = subprocess.run([sys.executable, "-I", "-B", str(Path(__file__).with_name(tool)), flag],
+                                            capture_output=True, text=True)
+                    self.assertEqual(result.returncode, 2)
+                    self.assertIn("unrecognized arguments", result.stderr)
 
-    def test_sprite_candidate_is_explicit_and_camera_bound(self):
-        self.assertEqual(playtest.presentation_arguments(sprite_pilot=True), [
-            "-LauderCameraPitch", "35", "-LauderCameraProjection", "orthographic",
-            "-LauderSpritePilot", "YES"])
-        self.assertEqual(playtest.presentation_arguments(), [])
-        for pitch, projection, style in (("40", None, None), (None, "perspective", None),
-                                          (None, None, "continuous")):
-            with self.assertRaisesRegex(SystemExit, "sprite pilot requires"):
-                playtest.presentation_arguments(pitch, projection, style, sprite_pilot=True)
+    def test_production_capture_help_imports_without_site_paths_or_asset_loading(self):
+        result = subprocess.run([sys.executable, "-I", "-B", str(Path(__file__).with_name("house-pilot")), "--help"],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("--export-sprites", result.stdout)
+        for flag in ("--export-layout", "--scene-sprites"):
+            self.assertNotIn(flag, result.stdout)
 
-    def test_house_lighting_keeps_the_proven_fixed_camera_and_native_renderers(self):
-        self.assertEqual(playtest.presentation_arguments(house_lighting=True), [
-            "-LauderCameraPitch", "35", "-LauderCameraProjection", "orthographic",
-            "-LauderHouseLighting", "YES"])
-        for options in ({"pitch": "40"}, {"projection": "perspective"},
-                        {"style": "continuous"}, {"sprite_pilot": True}, {"house_textures": True}):
-            with self.assertRaisesRegex(SystemExit, "House lighting"):
-                playtest.presentation_arguments(house_lighting=True, **options)
+    def test_geometry_export_bootstraps_without_production_atlases_or_light_field(self):
+        with tempfile.TemporaryDirectory(prefix="lauder-export-bootstrap-") as temporary:
+            root = Path(temporary)
+            app = root / "Lauder.app"
+            app.mkdir()
+            for name in ("house-level.json", "mannequin.json"):
+                source = root / "apple/sources/content" / name
+                source.parent.mkdir(parents=True, exist_ok=True)
+                source.write_bytes(b"{}")
+                (app / name).write_bytes(b"{}")
+            with patch.object(house, "ROOT", root):
+                self.assertEqual(set(house.bundle_inputs(app, exporting=True)), {
+                    "apple/sources/content/house-level.json", "apple/sources/content/mannequin.json"})
+                with self.assertRaisesRegex(ValueError, "missing or stale"):
+                    house.bundle_inputs(app, exporting=False)
+                (app / "house-level.json").write_bytes(b'{"stale":true}')
+                with self.assertRaisesRegex(ValueError, "missing or stale"):
+                    house.bundle_inputs(app, exporting=True)
+
+    def test_static_capture_requires_fresh_view_token_fixed_camera_and_rule_clock(self):
+        ready = {"view": "entrance", "token": "current", "staticFixture": True,
+                 "ruleClock": 0, "initialRuleClock": 0, "cameraPitch": 35,
+                 "projection": "orthographic", "validationErrors": [],
+                 "fixtureKind": "house", "sceneSpritesEnabled": True, "houseSpritePieces": 131}
+        house.validate_ready(ready, "current", "entrance")
+        for key, value in [("token", "old"), ("view", "cellar"), ("staticFixture", False),
+                           ("ruleClock", 1), ("cameraPitch", 40), ("projection", "perspective"),
+                           ("validationErrors", ["bad section"]), ("sceneSpritesEnabled", False),
+                           ("houseSpritePieces", 0)]:
+            with self.subTest(field=key), self.assertRaises(ValueError):
+                house.validate_ready({**ready, key: value}, "current", "entrance")
+
+    def test_static_capture_binds_monolithic_or_split_debug_code_and_actual_installation(self):
+        with tempfile.TemporaryDirectory(prefix="lauder-house-capture-code-") as temporary:
+            root = Path(temporary)
+            monolithic = root / "monolithic.app"
+            monolithic.mkdir()
+            (monolithic / "Lauder").write_bytes(b"debug-code LauderHouseCaptureToken")
+            hashes, found = house.debug_code(monolithic, "Lauder")
+            self.assertEqual(found, ["Lauder"])
+            house.installed_code_matches(monolithic, hashes)
+            split = root / "split.app"
+            split.mkdir()
+            (split / "Lauder").write_bytes(b"launcher-stub")
+            (split / "Lauder.debug.dylib").write_bytes(b"debug-code LauderHouseCaptureToken")
+            hashes, found = house.debug_code(split, "Lauder")
+            self.assertEqual(found, ["Lauder.debug.dylib"])
+            house.installed_code_matches(split, hashes)
+            (split / "Lauder.debug.dylib").write_bytes(b"changed-debug-code LauderHouseCaptureToken")
+            with self.assertRaisesRegex(ValueError, "Installed app code differs"):
+                house.installed_code_matches(split, hashes)
+            release = root / "release.app"
+            release.mkdir()
+            (release / "Lauder").write_bytes(b"release-code-without-capture")
+            (release / "resource.json").write_bytes(b"LauderHouseCaptureToken")
+            (release / "unrelated.dylib").write_bytes(b"LauderHouseCaptureToken")
+            with self.assertRaisesRegex(ValueError, "does not contain the Debug"):
+                house.debug_code(release, "Lauder")
 
     def test_completed_play_collects_summary_and_both_traces(self):
         scenario = "outdoor-pressure"
-        expected_summary = {"scenario": scenario, "passed": True}
+        expected_summary = {"scenario": scenario, "passed": True, "frames": 1,
+                            "sceneSpriteFrames": 1, "houseSpritePieces": 131,
+                            "sentryResourceFamilies": 1, "sceneSpriteRGBABytes": 1024}
         payloads = {
             "summary.json": json.dumps(expected_summary).encode(),
             "trace.csv": b"seconds,heroX,heroZ\n1,2,3\n",
@@ -80,12 +129,15 @@ class RecordingTests(unittest.TestCase):
 
             with patch.object(playtest, "documents", return_value=documents), \
                     patch.object(playtest, "run", side_effect=native) as run, \
+                    patch.object(playtest, "collect_sprite_trace") as collect, \
                     patch.object(playtest, "start_recording", return_value=object()) as start, \
                     patch.object(playtest, "stop_recording") as stop, \
                     patch.object(playtest.time, "sleep"):
                 summary, images = playtest.play("offline", scenario, output, timeout=5)
 
             self.assertEqual(summary, expected_summary)
+            collect.assert_called_once_with(results / "sprite-trace.jsonl",
+                output / f"{scenario}-sprite-trace.jsonl", expected_summary)
             self.assertEqual(images, [])
             self.assertEqual({path.name for path in output.iterdir()},
                              {f"{scenario}-{name}" for name in payloads})
@@ -99,7 +151,7 @@ class RecordingTests(unittest.TestCase):
     def test_sprite_collection_rejects_missing_stale_and_control_evidence(self):
         with tempfile.TemporaryDirectory(prefix="lauder-sprite-collection-") as temporary:
             source, destination = (Path(temporary) / name for name in ("input.jsonl", "kept.jsonl"))
-            summary = {"renderer": "sprite-pilot", "gripMeasurement": "hidden-3D-reference-only", "frames": 1}
+            summary = {"renderer": "scene-sprites", "gripMeasurement": "hidden-3D-reference-only", "frames": 1}
             atlas, header = self.sprite_resources(Path(temporary))
             frame = {"record": "frame", "enabled": True, "calibration": False,
                      "frame": "idle.d0.s0", "boundFrame": "idle.d0.s0",
@@ -158,14 +210,14 @@ class RecordingTests(unittest.TestCase):
         atlas.write_text(json.dumps({"version": 2, "pages": pages,
             "rgba8BaseBytes": sum(t["logicalTexelBytes"] for t in textures),
             "frames": [{"id": "idle.d0.s0", "page": 2, "boxes": [{}] * 21}]}))
-        return atlas, {"record": "resources", "renderer": "sprite-pilot",
+        return atlas, {"record": "resources", "renderer": "scene-sprites",
                        "uniqueTextureResources": len(pages), "textures": textures}
 
     def test_sprite_resource_header_tracks_atlas_page_count_hashes_dimensions_and_bytes(self):
         with tempfile.TemporaryDirectory(prefix="lauder-sprite-resources-") as temporary:
             folder = Path(temporary)
             atlas, header = self.sprite_resources(folder)
-            summary = {"renderer": "sprite-pilot", "gripMeasurement": "hidden-3D-reference-only", "frames": 0}
+            summary = {"renderer": "scene-sprites", "gripMeasurement": "hidden-3D-reference-only", "frames": 0}
             source, destination = folder / "trace.jsonl", folder / "kept.jsonl"
             # No frames are intentionally supplied: the resource contract must pass before
             # the later route gate rejects the absent gameplay evidence.
@@ -185,13 +237,13 @@ class RecordingTests(unittest.TestCase):
                 with self.assertRaisesRegex(SystemExit, "resource header"):
                     playtest.collect_sprite_trace(source, destination, summary, atlas_path=atlas)
 
-    def test_probe_capture_journal_appends_without_rewriting_earlier_evidence(self):
+    def test_static_capture_journal_preserves_earlier_evidence(self):
         with tempfile.TemporaryDirectory(prefix="lauder-probe-journal-") as temporary:
             path = Path(temporary) / "capture-index.jsonl"
             first, second = {"epoch": 0, "mesh": [1, 2, 3]}, {"epoch": 1, "mesh": [4, 5, 6]}
-            probe.append_capture(path, first)
+            house.append_capture(path, first)
             prefix = path.read_bytes()
-            probe.append_capture(path, second)
+            house.append_capture(path, second)
             self.assertTrue(path.read_bytes().startswith(prefix))
             self.assertEqual([json.loads(line) for line in path.read_text().splitlines()], [first, second])
 

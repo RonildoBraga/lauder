@@ -168,7 +168,7 @@
       var record: [String: Any] = [
         "view": view,
         "token": UserDefaults.standard.string(forKey: "LauderHouseCaptureToken") ?? "",
-        "baked": UserDefaults.standard.bool(forKey: "LauderHouseTextures"),
+        "baked": true,
         "staticFixture": true, "ruleClock": ruleClock, "initialRuleClock": initialClock,
         "shortcutOpen": shortcutOpen,
         "roofVisible": fixture.map { $0.fullRoofCount > 0 } ?? stage.environmentRoofVisible,
@@ -176,8 +176,7 @@
         "interiorVisible": fixture?.interiorVisible ?? stage.interiorVisible,
         "fixtureKind": fixture?.kind.rawValue ?? "house",
         "fixtureControl": fixture?.control.rawValue ?? (forceFullExterior ? "closed" : "automatic"),
-        "fixtureMaterialScope": stage.sceneSpritesEnabled
-          ? "house-sprites" : fixture == nil ? "house-live-or-baked" : "live-lit-greybox",
+        "fixtureMaterialScope": fixture == nil ? "house-sprites" : "3d-cutaway-fixture",
         "sceneSpritesEnabled": stage.sceneSpritesEnabled,
         "houseSpritePieces": stage.houseSpritePieceCount,
         "houseSpriteRGBABytes": stage.houseSpriteRGBABytes,
@@ -219,11 +218,6 @@
             "policyMaximum": [policy.maximum.x, policy.maximum.y, policy.maximum.z],
           ]
         }
-      }
-      if let facts = HouseTexturePilot.textureFacts,
-        let value = try? JSONSerialization.jsonObject(with: JSONEncoder().encode(facts))
-      {
-        record["texture"] = value
       }
       let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("house-pilot-comparison.json")

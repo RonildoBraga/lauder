@@ -25,7 +25,7 @@ class HouseTests(unittest.TestCase):
 
     def fixture(self,folder):
         recipe=house.resolve_recipe(json.loads((house.ROOT/house.RECIPE).read_text()),house.ROOT)
-        source=self.source();frames=export.plan(source,recipe);self.assertEqual(len(frames),1)
+        source=self.source();frames=export.plan(source,recipe);self.assertEqual(len(frames),2)
         frame=frames[0];width,height=frame['canvas']['size']
         pixels=bytearray(width*height*4)
         for y in range(2,height-2):
@@ -34,26 +34,29 @@ class HouseTests(unittest.TestCase):
         data={'version':1,'recipe':recipe,'camera':recipe['camera'],'pixelsPerMetre':40,'mipmaps':False,
               'pages':[{'file':'house-sprites-0.png','size':[width,height],
                         'sha256':house.sha(folder/'house-sprites-0.png')}],
-              'frames':[{'id':frame['id'],'page':0,'rect':[0,0,width,height],'crop':[0,0,width,height],
-                         'sourceSize':[width,height],'pivot':frame['canvas']['pivot'],
-                         'alphaBounds':[2,2,width-2,height-2],'box':frame['box'],'unlit':False}],
+              'frames':[{'id':f['id'],'page':0,'rect':[0,0,width,height],'crop':[0,0,width,height],
+                         'sourceSize':[width,height],'pivot':f['canvas']['pivot'],
+                         'alphaBounds':[2,2,width-2,height-2],'box':f['box'],'unlit':False,
+                         'placement':f['placement']['position'],
+                         'pixelsSHA256':hashlib.sha256(pixels).hexdigest()} for f in frames],
               'instances':[{**b,'archetype':house.archetype(b)} for b in source['boxes']],
               'rgba8BaseBytes':width*height*4,'inputs':{n:house.sha(house.ROOT/n) for n in house.TOOLS},
               'sourceSnapshotSHA256':hashlib.sha256(house.canonical(source)).hexdigest(),
               'codeProvenance':{n:house.sha(house.ROOT/n) for n in house.CODE},
-              'capture':{'mode':'isolated-fixed-camera-box-sprites','frames':1,
-                         'maximumProjectionErrorPixels':0,'shadows':False,'ambientOcclusion':False,
-                         'exposure':struct.unpack('>f',struct.pack('>f',recipe['render']['exposure']))[0],
-                         'lights':{name:{'direction':[-v for v in recipe['render'][name]['position']],
-                                         'energy':recipe['render'][name]['energy'],
-                                         'colour':recipe['render'][name]['colour']}
-                                   for name in ('key','fill')}}}
+              'capture':{'mode':'placed-physical-house-sprites','frames':2,
+                         'maximumProjectionErrorPixels':0,'shadows':True,'control':'lit',
+                         'cameraHiddenPhysicalOccluders':True,'sourceUnchanged':True,
+                         'bakeSUNShadows':True,'dynamicActorsDoorsAndHelpersExcluded':True,
+                         'engine':'CYCLES','samples':64,'coplanarShadowOwnersRejected':True,
+                         'captureOwners':{b['id']:{'sourceID':'visual.'+b['id'],
+                           'physicalID':b['id'],'kind':'physical-environment'} for b in source['boxes']},
+                         'exposure':struct.unpack('>f',struct.pack('>f',recipe['render']['exposure']))[0]}}
         (folder/'house-sprites.json').write_bytes(house.canonical(data))
         return data
 
-    def test_translation_reuses_capture_but_rotation_colour_and_lighting_do_not(self):
+    def test_distinct_world_placements_keep_independent_capture_identity(self):
         source=self.source();a,b=source['boxes']
-        self.assertEqual(house.archetype(a),house.archetype(b))
+        self.assertNotEqual(house.archetype(a),house.archetype(b))
         for field,value in [('size',[2,2,.3]),('rotation',[0,.70710678,0,.70710678]),
                             ('colour',[.4,.5,.7]),('unlit',True)]:
             self.assertNotEqual(house.archetype(a),house.archetype({**a,field:value}))
@@ -76,10 +79,13 @@ class HouseTests(unittest.TestCase):
                        lambda d:d['frames'][0]['box']['size'].__setitem__(0,9),
                        lambda d:d['pages'][0].update(sha256='0'*64),
                        lambda d:d.update(rgba8BaseBytes=d['rgba8BaseBytes']+4),
-                       lambda d:d['capture'].update(shadows=True),
+                       lambda d:d['capture'].update(shadows=False),
+                       lambda d:d['capture'].update(coplanarShadowOwnersRejected=False),
+                       lambda d:d['capture']['captureOwners'].pop(next(iter(d['capture']['captureOwners']))),
+                       lambda d:d['capture']['captureOwners'][next(iter(d['capture']['captureOwners']))].update(physicalID=None),
                        lambda d:d['capture'].update(exposure=0),
-                       lambda d:d['capture']['lights']['key'].update(colour=[1,1,1]),
-                       lambda d:d['capture']['lights']['fill'].update(direction=[0,-1,0]),
+                       lambda d:d['capture'].update(bakeSUNShadows=False),
+                       lambda d:d['capture'].update(cameraHiddenPhysicalOccluders=False),
                        lambda d:d['capture'].update(mode='whole-scene-backdrop'),
                        lambda d:d['inputs'].update({house.RECIPE:'0'*64}),
                        lambda d:d['frames'][0].update(alphaBounds=[0,0,1,1])]
@@ -99,6 +105,7 @@ class HouseTests(unittest.TestCase):
                 if pixels[index]:pixels[index]=1
             export.write(path,width,height,pixels)
             data['pages'][0]['sha256']=house.sha(path)
+            for f in data['frames']:f['pixelsSHA256']=hashlib.sha256(pixels).hexdigest()
             (folder/'house-sprites.json').write_bytes(house.canonical(data))
             with self.assertRaisesRegex(ValueError,'runtime alpha-test'):
                 house.validate(folder=folder)

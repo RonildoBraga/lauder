@@ -40,7 +40,7 @@
     @Test func authoredGeometryAndBakedChildrenRetainExactlyOneSectionOwner() async throws {
       let stage = DuelStage()
       #expect(stage.sectionValidationErrors.isEmpty)
-      try await stage.enableHouseTextures()
+      try await stage.enableHouseSprites()
       #expect(stage.sectionValidationErrors.isEmpty)
       #expect(stage.root.findEntity(named: "environment.section.house.cap") != nil)
     }

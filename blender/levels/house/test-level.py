@@ -19,6 +19,12 @@ class LevelTests(unittest.TestCase):
         verify()
         cls.baseline = json.loads((ROOT / OUTPUT).read_text())
 
+    def test_structural_box_cannot_lose_sprite_identity_and_fall_back_to_native(self):
+        data=json.loads((ROOT/OUTPUT).read_text())
+        node=next(n for n in data['presentation']['environment']['nodes'] if n['id']=='environment.wall-top.ground.6')
+        node['spriteID']=None
+        with self.assertRaises(ValueError):validate(data)
+
     def test_current_saved_source_and_checked_output_match(self):
         proof = verify()
         self.assertEqual(proof["levels"], 3)
@@ -124,7 +130,7 @@ class LevelTests(unittest.TestCase):
         mutations = [lambda d: d["layout"]["stairs"][0]["end"].__setitem__(0,99),
                      lambda d: d["layout"]["stairs"][0].update(to=40),
                      lambda d: d["layout"]["doorways"][0]["spaces"].__setitem__(0,"missing-room"),
-                     lambda d: d["presentation"]["environment"]["tracked"].append("missing-owner"),
+                     lambda d: d["presentation"]["environment"]["site"].append("missing-owner"),
                      lambda d: d["presentation"]["stage"]["bindings"].update(exitReady="missing-node")]
         for mutate in mutations:
             data = copy.deepcopy(self.baseline)
@@ -145,8 +151,8 @@ class LevelTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Z-aligned"):
             validate(data)
 
-    def test_tracked_boxes_have_exactly_one_ancestor_section_owner(self):
-        for mode in ("missing-wall-top", "duplicate-owner", "overlapping-stair-owners", "tracked-group"):
+    def test_structural_boxes_have_exactly_one_ancestor_section_owner(self):
+        for mode in ("missing-wall-top", "duplicate-owner", "overlapping-stair-owners"):
             data = copy.deepcopy(self.baseline)
             env = data["presentation"]["environment"]
             pieces = env["section"]["pieces"]
@@ -156,14 +162,10 @@ class LevelTests(unittest.TestCase):
                 pieces.append(copy.deepcopy(pieces[0]))
             else:
                 group = env["stairs"][0]["node"]
-                if mode == "tracked-group":
-                    env["tracked"].append(group)
-                else:
-                    child = next(n["id"] for n in env["nodes"]
-                                 if n["parent"] == group and n["id"] in env["tracked"])
-                    owner = copy.deepcopy(next(p for p in pieces if p["node"] == group))
-                    owner["node"] = child
-                    pieces.append(owner)
+                child = next(n["id"] for n in env["nodes"] if n["parent"] == group and n.get("box") is not None)
+                owner = copy.deepcopy(next(p for p in pieces if p["node"] == group))
+                owner["node"] = child
+                pieces.append(owner)
             with self.subTest(mode=mode), self.assertRaisesRegex(ValueError, "section owner|must be a box"):
                 validate(data)
 

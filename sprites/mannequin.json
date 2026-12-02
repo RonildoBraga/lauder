@@ -112,7 +112,7 @@
     ],
     "weaponHeight": 1.08
   },
-  "lightingSource": "apple/sources/content/house-level.json",
+  "lightingSource": "soft-neutral",
   "maximumPageDimension": 2048,
   "maximumRuntimeRGBABytes": 33554432,
   "packingGutterPixels": 1,

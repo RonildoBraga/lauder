@@ -30,7 +30,6 @@ def module(name, path):
 
 
 oracle = module("sprite_oracle_test", HERE / "verify-card.py")
-host = module("sprite_host_test", ROOT / "apple/scripts/sprite-probe")
 
 
 def mesh_ready(frame, atlas, fault="none", ground=None):
@@ -214,42 +213,6 @@ class RasterTests(unittest.TestCase):
     def test_float_serialization_tolerance_does_not_accept_changed_metadata(self):
         self.assertTrue(oracle.metadata_equal({"p": [27.0000059]}, {"p": [27.000006]}))
         self.assertFalse(oracle.metadata_equal({"p": [27.1]}, {"p": [27.0]}))
-
-    def test_ready_epoch_pass_and_fixture_must_be_fresh(self):
-        ready = {"version": 2, "state": "ready", "epoch": 6, "pass": "alpha",
-                 "fixture": {"ordinal": 1}, "ruleClock": 0, "initialRuleClock": 0}
-        host.validate_ready(ready, 6)
-        for key, value in [("epoch", 5), ("pass", "context"), ("ruleClock", 1), ("version", 1)]:
-            with self.assertRaises(ValueError):
-                host.validate_ready({**ready, key: value}, 6)
-
-    def test_monolithic_and_split_debug_code_are_bound_and_release_resources_do_not_count(self):
-        with tempfile.TemporaryDirectory(prefix="lauder-probe-code-") as temporary:
-            root = Path(temporary)
-            monolithic = root / "monolithic.app"
-            monolithic.mkdir()
-            (monolithic / "Lauder").write_bytes(b"debug-code LauderSpriteProbe")
-            hashes, found = host.debug_code(monolithic, "Lauder")
-            self.assertEqual(found, ["Lauder"])
-            self.assertEqual(set(hashes), {"Lauder"})
-            split = root / "split.app"
-            split.mkdir()
-            (split / "Lauder").write_bytes(b"launcher-stub")
-            (split / "Lauder.debug.dylib").write_bytes(b"debug-code LauderSpriteProbe")
-            hashes, found = host.debug_code(split, "Lauder")
-            self.assertEqual(found, ["Lauder.debug.dylib"])
-            self.assertEqual(set(hashes), {"Lauder", "Lauder.debug.dylib"})
-            host.installed_code_matches(split, hashes)
-            (split / "Lauder.debug.dylib").write_bytes(b"different-debug-code LauderSpriteProbe")
-            with self.assertRaisesRegex(ValueError, "Installed app code differs"):
-                host.installed_code_matches(split, hashes)
-            release = root / "release.app"
-            release.mkdir()
-            (release / "Lauder").write_bytes(b"release-code-without-probe")
-            (release / "resource.json").write_bytes(b"LauderSpriteProbe")
-            (release / "unrelated.dylib").write_bytes(b"LauderSpriteProbe")
-            with self.assertRaisesRegex(ValueError, "does not contain the Debug"):
-                host.debug_code(release, "Lauder")
 
     def test_actual_viewport_must_fit_screenshot_and_keep_fixed_camera(self):
         ready = {"camera": {"viewportRectPoints": [4, 6, 100, 50], "displayScale": 2,
