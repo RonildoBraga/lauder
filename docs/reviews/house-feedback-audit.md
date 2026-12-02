@@ -1,6 +1,6 @@
 # House sound and effects: runtime audit
 
-**Status: investigation, not an adopted feature.** This is the source-audit preparation for [#330](https://github.com/RonildoBraga/lauder/issues/330), dated 2 December 2026, against quality candidate `3195892f71be0017c7cda245a54eb2d52a6dc6e3`. Claude's [Part A](https://github.com/RonildoBraga/lauder/issues/330#issuecomment-7325590689) records sources, licences and reference-game measurements. The runtime comparisons below wait for the #327 integration, as the issue requires. No new sound, effect, dependency, phone install or release is introduced here.
+**Status: investigation, not an adopted feature.** The source audit for [#330](https://github.com/RonildoBraga/lauder/issues/330) is dated 2 December 2026 against `3195892`, whose tree merged unchanged as `fe92800` through #351. Claude's [Part A](https://github.com/RonildoBraga/lauder/issues/330#issuecomment-7325590689) records sources, licences and reference-game measurements. After that #327 prerequisite, unmerged Debug/Simulator experiments at `519698b` exercise the three comparisons below. Live audio capture, phone audio checks and maintainer decisions remain open. No new Release sound/effect or dependency is adopted.
 
 ## What happens today
 
@@ -75,7 +75,7 @@ All ten peak at −1.00 dBFS, but their integrated sample RMS ranges from −30.
 
 ## Bounded comparison plan
 
-After the #327 integration, use one unmerged comparison branch. Keep rules, timings, camera, lighting, collision and input mappings unchanged. First record the current renderer and the same controlled event sequence. Compare prepared players against a small bounded player pool using identical files/events; test an engine/node pool only if overlap, scheduling or measurements demonstrate a need. Apple's [`AVAudioPlayer`](https://developer.apple.com/documentation/avfaudio/avaudioplayer) supports simultaneous players and per-player gain/pan; its documentation recommends `AVAudioEngine` for advanced playback. Neither statement establishes the cheapest option for this app.
+The unmerged comparison keeps rules, timings, camera, lighting, collision and input mappings unchanged. It compares prepared players against a small bounded player pool using identical generated files/events; an engine/node pool remains unassigned unless measurements demonstrate a need. Apple's [`AVAudioPlayer`](https://developer.apple.com/documentation/avfaudio/avaudioplayer) supports simultaneous players and per-player gain/pan; its documentation recommends `AVAudioEngine` for advanced playback. Neither statement establishes the cheapest option for this app.
 
 | Comparison | Change to audition | Keep fixed | Acceptance evidence |
 | --- | --- | --- | --- |
@@ -105,4 +105,38 @@ The proposed first slice, in order:
 
 Keep camera shake/jolt, red versus white flash, vibration, music and particle/flipbook effects as independent choices. Start visual comparisons with existing materials or pooled plain shapes; a new sprite capture path or emitter is not required for this audio investigation. No choice here is recorded as maintainer approval.
 
-**Remaining for #330:** actual comparisons, audio-bearing recordings, measured runtime costs, review and a decision pack. The source audit is not completion of the issue. [#346](https://github.com/RonildoBraga/lauder/issues/346) independently retains the current house's optimized Release phone-performance gate.
+## Unmerged Simulator results
+
+`AudioComparison` consumes the existing drained events outside scene assembly. Two Debug-only accepted-action hooks supply preparation/Dodge events once, without changing legality or timing. Five explicit modes leave normal Release unchanged:
+
+```sh
+./apple/scripts/play --house-lighting --audio-comparison contacts
+./apple/scripts/playtest outdoor-defence --house-lighting --audio-comparison actions
+./apple/scripts/playtest outdoor-recovery-detour --house-lighting --audio-comparison exploration
+```
+
+`baseline` delegates to the original three players without changing the session; `pool` uses the identical generated clips/gain with nine prepared players. The other modes use the selected contact, action or exploration subset. Each clip has three voices; at most eight may be active, with explicit drops. No player is constructed by the submission path. Stops release readiness, so later `play()` may prepare resources again; submission measurements include that work. Downloaded cues use gain 0.25 versus generated clips' 0.35, which is not loudness matching or a limiter.
+
+The nonbaseline experiment follows iOS 27's typed inactive/resumption notifications: system interruption stops and drops requests; only a positive recommendation permits future events. It resumes no old clip. Negative/unknown recommendations keep it gated. This conservative policy needs a user-resumption decision before production adoption; actual phone interruptions remain untested. [Apple's current interruption guidance](https://developer.apple.com/documentation/avfaudio/handling-audio-interruptions) explains the lifecycle API.
+
+The full standard check passes: Debug hosted tests complete in 218.382 s, and three actual optimized Release startup tests pass with zero failures/skips in 14.792 s. A separate focused run passes 38 audio/rules tests. Real neutral16 capture, scratch reconstruction of 21 room reference boxes and a fresh 512-sample room bake refresh strict provenance; all six asset validators pass. All 12 PNG/HDR payloads and room runtime JSON remain byte-identical, with geometry/UVs/lights/controls and allocation unchanged. The live Blender document is untouched.
+
+Seven rendered routes pass **34/34 steps / 14,170 frames**. The [sanitized evidence](house-feedback-results.json) records exact counters and units:
+
+| Mode / route | Steps | Requests | API returned true | Observed same-clip overlaps |
+| --- | ---: | ---: | ---: | ---: |
+| Baseline / pressure | 4 | 7 | Unobserved | Unobserved |
+| Pool / pressure | 4 | 7 | 7 | 0 |
+| Contacts / journey | 8 | 57 | 57 | 1 |
+| Contacts / pressure | 4 | 7 | 7 | 0 |
+| Actions / defence | 3 | 6 | 6 | 0 |
+| Exploration / recovery detour | 7 | 32 | 32 | 0 |
+| Pool / Pause recovery | 4 | 0 | 0 | 0 |
+
+No experimental playback API failure or voice-limit/interruption drop occurs in these routes. Exploration submits healing, package and latch exactly once each; actions submits two preparations and one accepted Dodge. Guard-break mapping is tested deterministically but is not reached by these rendered runs. The quiet Pause route validates ignored inputs/no replay; deterministic voice tests separately cover stopping active voices, overlap/caps and interruption policy. These are not real OS-interruption or multi-touch checks.
+
+The matched pressure controls request the same four swings, one block and two body hits. Baseline dispatch averages **0.063 ms per invocation** (maximum 19.16 ms); pool averages **0.073 ms** (maximum 20.84 ms). There are 1,315/1,307 invocations, including empty frames. Baseline's three-player preparation is 125.6 ms; pool/session setup is 162.4 ms. These are single-run main-thread diagnostics including tracing, session-policy differences and post-stop preparation, not audio-thread CPU, audible latency or causal evidence of superiority. The matched route exercises no same-clip overlap. It does not justify a larger playback engine or unconditional pool adoption.
+
+**Capture gate:** the window-specific ScreenCaptureKit attempt records four static video frames and entirely zero decoded PCM during an otherwise successful moving Simulator route. Desktop automation also reports `noWindowsAvailable`. The capture therefore establishes neither gameplay motion nor audible cues. Other applications' audio is not used, and no reconstructed mix is presented as actual output. Live window access, correct Simulator audio ownership, non-silent positive output and an exclusion control remain required before audition/synchronisation claims.
+
+**Remaining for #330:** valid live audio-bearing comparisons, fuller runtime/audio-thread or phone cost evidence where needed, Claude review and maintainer choices. Keep the current simple playback until the audition supports a small change; investigate cancellation/preparation spikes before replacing the backend. [#346](https://github.com/RonildoBraga/lauder/issues/346) independently retains the house's optimized Release phone recording: the approved candidate is installed with preserved data but currently awaits unlock. These experiments are not installed on the phone or uploaded to TestFlight.
