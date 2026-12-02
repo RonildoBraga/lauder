@@ -17,6 +17,7 @@
       let stage = DuelStage()
       let snapshot = stage.houseSpriteSnapshot
       let capture = try atlas()
+      #expect(snapshot.boxes.first { $0.id == "environment.section.house.cap" }?.unlit == true)
       try capture.validate(snapshot: snapshot)
       #expect(snapshot.boxes.allSatisfy { !$0.id.isEmpty })
       #expect(Set(snapshot.boxes.map(\.id)).count == snapshot.boxes.count)

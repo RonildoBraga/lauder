@@ -197,7 +197,8 @@ final class EnvironmentPresentation {
     section = controller
     spriteExtras.append(
       EnvironmentSprites.binding(
-        controller.cap, size: controller.capSize, colour: controller.capRGB, relativeTo: root))
+        controller.cap, size: controller.capSize, colour: controller.capRGB, relativeTo: root,
+        unlit: true))
     openingFloors = data.openings.map { (models.entity($0.shroud), models.model($0.floor)) }
     #if DEBUG
       if UserDefaults.standard.bool(forKey: "LauderHouseExport") {
