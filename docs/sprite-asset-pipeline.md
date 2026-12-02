@@ -42,6 +42,8 @@ Capture each visual owner at its actual world placement in the full physical hou
 
 Share house pixels only after proving equality. Keep every instance's transform, depth and visibility metadata independent. Do not bake a particular camera-cut state or movable door into the floor. Verify the outside/inside doorway boundary, both stairs, all floors and restored cutaways with actual rendered controls. An outside cutaway must not reveal interior props or actors.
 
+Capture unlit caps, context strips and cues with pure Emission surfaces. Verify actual lights-on/off pixel equality so an exterior sealing image cannot reflect interior candle patterns. Preserve the physical lit surface path independently.
+
 ## Packing budgets and provenance
 
 Pages remain straight RGBA8 PNG with no mipmaps and maximum dimension 2048. Preserve fixed capture scale, padding, transparent RGB bleed, packing borders and runtime-surviving alpha bounds. Deterministic packing/exact deduplication may reduce allocation; it must not rescale or drop animation states.

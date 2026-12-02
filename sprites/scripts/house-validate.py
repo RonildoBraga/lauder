@@ -176,6 +176,7 @@ def validate(root=None, folder=None):
             and capture['sourceUnchanged'] is True and capture['bakeSUNShadows'] is True
             and capture['dynamicActorsDoorsAndHelpersExcluded'] is True
             and capture['coplanarShadowOwnersRejected'] is True
+            and capture['unlitSurface']=='emission-only'
             and capture['engine']=='CYCLES' and capture['samples']==recipe['render']['samples'],
             'actual physical lighting/camera evidence')
     owners = capture['captureOwners']

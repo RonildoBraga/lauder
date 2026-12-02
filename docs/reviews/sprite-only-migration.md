@@ -38,7 +38,7 @@ Removal-only controls use fresh exports and genuine post-cleanup field/house cap
 
 ## Verification
 
-The corrected source at `54af864cb9b88bee7cba449f16cef286686cde91` passes the full `./scripts/check`: 382 actual Debug tests and five optimized Release startup/resource tests, no failures/skips, in 311.3 seconds. All 205 checked producer, source, resource and configuration inputs stayed unchanged. This is a local Simulator result; final-head CI and rendered-route outcomes are tracked on [#356](https://github.com/RonildoBraga/lauder/pull/356).
+The shared runtime at `54af864cb9b88bee7cba449f16cef286686cde91` passes the full `./scripts/check`: 382 actual Debug tests and five optimized Release startup/resource tests, no failures/skips, with unchanged checked inputs. All 13 rendered gameplay routes pass: 76 steps and 23,466 frames with actual sprite/depth/resource bindings. The subsequent unlit-capture correction below preserves all runtime/actor inputs and geometry; final asset-source checks, affected visual regressions and CI outcomes are tracked on [#356](https://github.com/RonildoBraga/lauder/pull/356).
 
 Earlier visual inspection found a capture defect even though that candidate's metadata/rule tests and five rendered routes passed: the cellar floor was darker than the assembled Blender proof. Those earlier results are not final visual acceptance.
 
@@ -49,6 +49,8 @@ An actual three-render control reproduces the dark duplicate-owner failure, remo
 | Duplicate physical owner | Correct replacement, same exposure |
 | --- | --- |
 | ![Incorrect duplicate floor shadow](sprite-only-migration/floor-before.png) | ![Corrected floor capture](sprite-only-migration/floor-corrected.png) |
+
+Fixed-view inspection also found that the nominally unlit exterior cap retained candle/stair reflections from a Principled surface. Unlit captures now use a pure Emission surface. An actual cap capture has identical RGBA pixels with all eight lights on or off, and a uniform interior excluding its antialiased edge. Genuine recapture changes only the 24 unlit RGB payloads; all 107 lit RGBA payloads and all 131 geometry/crop/pivot/alpha records remain unchanged. Nine unlit rectangles now share exact pixels; no sampling coverage or allocation changes. The actor field's producer inputs and output remain unchanged.
 
 An independent code audit found that clearing a structural wall's sprite identity could retain a native model. Swift and Python now require every structural non-site box to have sprite identity and exactly one cutaway owner; the reviewer reran the mutation and verified rejection. Intentional simple terrain/cue geometry remains exempt. No other actionable runtime/lifecycle/clock/tint/tooling finding was reported by that audit.
 

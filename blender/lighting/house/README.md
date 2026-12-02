@@ -6,7 +6,7 @@ Production uses baked house images, neutral actor images and a small RGB tint fi
 
 ## Static physical lighting
 
-`source.py` reads the saved rig and creates disposable geometry in a separate Blender process. The complete physical house remains available to shadow and diffuse rays, including roofs and walls hidden by the gameplay camera. Only the part being captured is camera-visible. Its saved `ld_sprite_id` links the runtime capture to the structural source owner even when their identifiers differ. The matching physical owner is replaced, with world-corner parity checked before hiding it; a remaining coplanar shadow caster fails the capture. Stage objects, presentation helpers and the section-derived sealing cap have explicit nonphysical capture ownership. Actors, movable gates and presentation helpers never contribute permanently painted shadows.
+`source.py` reads the saved rig and creates disposable geometry in a separate Blender process. The complete physical house remains available to shadow and diffuse rays, including roofs and walls hidden by the gameplay camera. Only the part being captured is camera-visible. Its saved `ld_sprite_id` links the runtime capture to the structural source owner even when their identifiers differ. The matching physical owner is replaced, with world-corner parity checked before hiding it; a remaining coplanar shadow caster fails the capture. Stage objects, presentation helpers and the section-derived sealing cap have explicit nonphysical capture ownership. Unlit captures use a pure emission surface, so candle highlights and shadow patterns cannot appear in the exterior sealing cap. Actors, movable gates and presentation helpers never contribute permanently painted shadows.
 
 The authored sunset SUNs have shadows off for the retained source preview. The **derived Cycles bake enables their physical shadows**, without changing the saved source, to prevent sunlight passing through a closed roof or wall. The receipt records both settings. Candle shadows and bounce use the same saved light positions and colours. Fresh images are captured in their actual world placement, not as independently lit cubes at the origin. Identical pixel payloads may share atlas rectangles; visibility and depth ownership remain per instance.
 
@@ -27,7 +27,7 @@ The actual saved-owner/coplanar-shadow regression is also available in headless 
 blender --background --factory-startup --python-exit-code 1 --python blender/lighting/house/test-capture-blender.py -- --output .local/house-owner-proof-fresh
 ```
 
-It checks every current capture owner and compares the cellar slab with its saved source, including a deliberately incorrect duplicate-shadow control.
+It checks every current capture owner and compares the cellar slab with its saved source, including a deliberately incorrect duplicate-shadow control. It also verifies exact rendered RGBA equality for the unlit sealing cap with physical lights on and off, and a uniform opaque cap colour.
 
 Use a fresh ignored output directory for each bake. `--publish` replaces only generated `apple/sources/content/sprite-lighting.json` and the source receipt. Ordinary validation never bakes, repairs or saves source files.
 

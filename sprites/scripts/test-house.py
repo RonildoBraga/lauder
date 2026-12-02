@@ -47,7 +47,7 @@ class HouseTests(unittest.TestCase):
                          'maximumProjectionErrorPixels':0,'shadows':True,'control':'lit',
                          'cameraHiddenPhysicalOccluders':True,'sourceUnchanged':True,
                          'bakeSUNShadows':True,'dynamicActorsDoorsAndHelpersExcluded':True,
-                         'engine':'CYCLES','samples':64,'coplanarShadowOwnersRejected':True,
+                         'engine':'CYCLES','samples':64,'coplanarShadowOwnersRejected':True,'unlitSurface':'emission-only',
                          'captureOwners':{b['id']:{'sourceID':'visual.'+b['id'],
                            'physicalID':b['id'],'kind':'physical-environment'} for b in source['boxes']},
                          'exposure':struct.unpack('>f',struct.pack('>f',recipe['render']['exposure']))[0]}}
@@ -81,6 +81,7 @@ class HouseTests(unittest.TestCase):
                        lambda d:d.update(rgba8BaseBytes=d['rgba8BaseBytes']+4),
                        lambda d:d['capture'].update(shadows=False),
                        lambda d:d['capture'].update(coplanarShadowOwnersRejected=False),
+                       lambda d:d['capture'].update(unlitSurface='black-principled-with-emission'),
                        lambda d:d['capture']['captureOwners'].pop(next(iter(d['capture']['captureOwners']))),
                        lambda d:d['capture']['captureOwners'][next(iter(d['capture']['captureOwners']))].update(physicalID=None),
                        lambda d:d['capture'].update(exposure=0),
