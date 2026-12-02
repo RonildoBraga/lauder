@@ -37,6 +37,22 @@ def run(command, log):
         raise SystemExit(result.returncode)
 
 
+def require_release_startup_tests(result_bundle):
+    result = subprocess.run(
+        ["xcrun", "xcresulttool", "get", "test-results", "summary", "--path", str(result_bundle), "--compact"],
+        capture_output=True, text=True,
+    )
+    (result_bundle.parent / "release-summary.json").write_text(result.stdout)
+    if result.returncode:
+        display(result.stderr)
+        raise SystemExit("Cannot verify Release startup test execution.")
+    summary = json.loads(result.stdout)
+    total = summary.get("totalTestCount", 0)
+    if total < 3 or summary.get("passedTests") != total or summary.get("failedTests") != 0 or summary.get("skippedTests") != 0:
+        raise SystemExit("Release startup requires at least three passing tests and no failures or skips.")
+    print(f"Release startup: {total} passed, no failures or skips.", flush=True)
+
+
 def simulator_destination():
     device = preflight.iphone_simulator()
     display(f"Testing on {device['name']} using an available iOS simulator.\n")
@@ -151,6 +167,7 @@ def main():
         release[release.index(str(output / "Tests.xcresult"))] = str(output / "ReleaseTests.xcresult")
         release += ["ENABLE_TESTABILITY=YES", "-only-testing:LauderTests/SpriteStartupTests"]
         run(release, output / "release-startup.log")
+        require_release_startup_tests(output / "ReleaseTests.xcresult")
     except BaseException:
         print(
             f"Check failed. Logs and any build/test results are retained locally at {output}.",

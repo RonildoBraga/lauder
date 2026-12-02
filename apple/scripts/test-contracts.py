@@ -2,6 +2,9 @@
 """Mutation checks for declarations that several project tools consume."""
 
 from pathlib import Path
+import importlib.machinery
+import importlib.util
+import subprocess
 import json
 import re
 import shutil
@@ -67,6 +70,25 @@ class ContractTests(unittest.TestCase):
 
     def register(self, name):
         self.change("apple/scripts/preflight.py", "ASSETS = (", f'ASSETS = (\n    "{name}",')
+
+    def test_release_gate_refuses_successful_commands_with_missing_or_skipped_tests(self):
+        loader = importlib.machinery.SourceFileLoader("lauder_check_contract", str(contracts.ROOT / "scripts/check"))
+        spec = importlib.util.spec_from_loader(loader.name, loader)
+        check = importlib.util.module_from_spec(spec)
+        loader.exec_module(check)
+        passed = {"totalTestCount": 3, "passedTests": 3, "failedTests": 0, "skippedTests": 0}
+        results = [passed, {**passed, "totalTestCount": 0, "passedTests": 0},
+                   {**passed, "passedTests": 2, "skippedTests": 1},
+                   {**passed, "passedTests": 2, "failedTests": 1}]
+        for index, summary in enumerate(results):
+            with self.subTest(summary=summary), patch("builtins.print"), patch.object(
+                    check.subprocess, "run", return_value=subprocess.CompletedProcess(
+                        [], 0, json.dumps(summary), "")):
+                if index == 0:
+                    check.require_release_startup_tests(self.root / "ReleaseTests.xcresult")
+                else:
+                    with self.assertRaises(SystemExit):
+                        check.require_release_startup_tests(self.root / "ReleaseTests.xcresult")
 
     def test_current_project_contracts_agree(self):
         self.assertEqual(contracts.problems(contracts.ROOT), [])
