@@ -31,12 +31,17 @@ def sha(path):
 
 def vector(value, count):
     require(isinstance(value, list) and len(value) == count
-            and all(type(n) in (float, int) and math.isfinite(n) for n in value), "Invalid finite vector")
+            and all(type(n) in (float, int) and math.isfinite(n) and abs(n) <= 4096 for n in value),
+            "Invalid bounded finite vector")
 
 
 def rect(value):
     vector(value, 4)
     require(value[0] < value[2] and value[1] < value[3], "Empty or inverted rectangle")
+
+
+def contains_rect(outer, inner):
+    return outer[0] <= inner[0] and outer[1] <= inner[1] and outer[2] >= inner[2] and outer[3] >= inner[3]
 
 
 def bounds(value):
@@ -63,25 +68,33 @@ def validate(data):
     require(set(layout) == expected, "Unexpected layout fields")
     for key in ("siteBounds", "buildingBounds"):
         rect(layout[key])
+    site=layout["siteBounds"]
+    require(contains_rect(site,layout["buildingBounds"]), "Building outside site")
     require(set(layout["anchors"]) == {"heroSpawn", "firstEntry", "secondEntry", "healingPosition", "suppliesPosition",
                                       "exitPosition", "upperDiscovery"}, "Missing mission anchor")
     require(set(layout["areas"]) == {"healingArea", "suppliesArea", "shortcutOpening", "exitArea"}, "Missing mission area")
     for value in layout["anchors"].values():
         vector(value, 2)
+        require(site[0] <= value[0] <= site[2] and site[1] <= value[1] <= site[3], "Anchor outside site")
     for value in layout["areas"].values():
         rect(value)
+        require(contains_rect(site,value), "Interaction area outside site")
     require(set(layout["anchorLevels"]) == {"healing", "supplies", "exit"}
             and set(layout["anchorLevels"].values()) <= LEVELS, "Invalid mission anchor level")
     require({item["id"] for item in layout["levels"]} == LEVELS
             and len(layout["levels"]) == 3, "Expected ground, upper and cellar")
     for level in layout["levels"]:
-        require(type(level["elevation"]) in (int, float) and math.isfinite(level["elevation"]), "Invalid elevation")
+        require(type(level["elevation"]) in (int, float) and math.isfinite(level["elevation"])
+                and abs(level["elevation"]) <= 128, "Invalid elevation")
         require(level["floors"] and level["walls"], "Empty floor/wall collection")
         for floor in level["floors"]:
             rect(floor)
+            require(contains_rect(site,floor), "Floor patch outside site")
         for wall in level["walls"]:
             validate_wall(wall)
     levels = {item["id"]:item for item in layout["levels"]}
+    require(levels[-1]["elevation"] < levels[0]["elevation"] < levels[1]["elevation"],
+            "Floor elevations must be ordered and distinct")
     for pickup in ("healing", "supplies"):
         point, area = layout["anchors"][pickup+"Position"], layout["areas"][pickup+"Area"]
         require(area[0] <= point[0] <= area[2] and area[1] <= point[1] <= area[3],
@@ -91,9 +104,13 @@ def validate(data):
                     for floor in levels[layout["anchorLevels"][pickup]]["floors"]),
                 "Pickup area must be supported by its declared floor")
     validate_wall(layout["gate"])
+    require(0 < len(layout["interiorVolumes"]) <= 64
+            and {v["level"] for v in layout["interiorVolumes"]} == LEVELS,
+            "Each house floor needs an interior volume")
     for volume in layout["interiorVolumes"]:
         require(volume["level"] in LEVELS, "Invalid interior level")
         rect(volume["bounds"])
+        require(contains_rect(site,volume["bounds"]), "Interior volume outside site")
     stairs = layout["stairs"]
     require([s["id"] for s in stairs] == list(range(len(stairs))) and stairs, "Invalid stair identities")
     for stair in stairs:
@@ -182,7 +199,7 @@ def validate(data):
 
 def validate_wall(wall):
     rect(wall["bounds"])
-    require(type(wall["height"]) in (int, float) and math.isfinite(wall["height"]) and wall["height"] > 0
+    require(type(wall["height"]) in (int, float) and math.isfinite(wall["height"]) and 0 < wall["height"] <= 128
             and wall["role"] in ("shell", "partition", "perimeter"), "Invalid wall")
 
 

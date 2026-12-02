@@ -199,6 +199,21 @@ class LevelTests(unittest.TestCase):
             mutate(data)
             with self.assertRaises(ValueError): validate(data)
 
+    def test_runtime_structural_bounds_are_also_refused_before_export(self):
+        mutations = [
+            ("anchor outside site", lambda d: d["layout"]["anchors"].update(heroSpawn=[100, 100])),
+            ("missing interior floor", lambda d: d["layout"].update(interiorVolumes=[
+                v for v in d["layout"]["interiorVolumes"] if v["level"] != 1])),
+            ("unbounded wall", lambda d: d["layout"]["levels"][0]["walls"][0].update(height=1e30)),
+            ("floor outside site", lambda d: d["layout"]["levels"][0]["floors"][0].__setitem__(0, -100)),
+            ("unbounded elevation", lambda d: d["layout"]["levels"][0].update(elevation=129)),
+        ]
+        for label, mutation in mutations:
+            data = copy.deepcopy(self.baseline)
+            mutation(data)
+            with self.subTest(label=label), self.assertRaises(ValueError):
+                validate(data)
+
     def test_changed_source_export_and_tool_cannot_reuse_old_receipt(self):
         for mutation in (SOURCE, OUTPUT, TOOLS[1]):
             with tempfile.TemporaryDirectory(prefix="lauder-world-proof-") as folder:

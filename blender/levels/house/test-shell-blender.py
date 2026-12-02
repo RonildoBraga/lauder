@@ -369,6 +369,47 @@ class HouseShellTests(unittest.TestCase):
                 control["reference"] = json.dumps(value)
                 self.rejected_update_preserves_generated_and_editor_state()
 
+    def test_fixed_door_gate_and_opening_edits_are_refused_without_repairing_other_outputs(self):
+        cases = [
+            ("marker.door.0", "shrink"), ("marker.door.0", "move"),
+            ("marker.door.2", "shrink"), ("marker.door.3", "move"),
+            ("marker.collision.gate", "move"), ("owner.gate", "move"),
+            ("visual.environment.environment.section.house.opening.house-entrance.parent", "move"),
+            ("visual.environment.environment.section.house.opening.service-shortcut", "move"),
+            ("visual.environment.environment.doorstep.house-entrance", "move"),
+            ("visual.environment.environment.doorstep.service-shortcut", "move"),
+            ("visual.stage.dungeon.doorway.house-entrance.part0", "move"),
+            ("visual.stage.dungeon.doorway.living-room", "move"),
+            ("visual.stage.dungeon.shortcut.closed", "move"),
+        ]
+        for identity, action in cases:
+            with self.subTest(identity=identity, action=action):
+                self.load()
+                target = self.control(identity)
+                if action == "shrink":
+                    for vertex in target.data.vertices:
+                        vertex.co.y *= .4
+                else:
+                    target.location.y += .4
+                mutated = self.snapshot()
+                with self.assertRaisesRegex(ValueError, "fixed|reference"):
+                    read_scene()
+                self.assertEqual(self.snapshot(), mutated, "Export cannot repair authored edits")
+                self.control("house.control.opening.hall")["width"] = 2.7
+                self.rejected_update_preserves_generated_and_editor_state()
+
+    def test_managed_floor_collection_changes_are_refused_atomically(self):
+        target = self.control("visual.environment.environment.wall-top.upper.0")
+        for collection in list(target.users_collection):
+            collection.objects.unlink(target)
+        bpy.data.collections["Ground floor"].objects.link(target)
+        before = self.snapshot()
+        with self.assertRaisesRegex(ValueError, "collection"):
+            read_scene()
+        self.assertEqual(self.snapshot(), before)
+        self.control("house.control.opening.hall")["width"] = 2.7
+        self.rejected_update_preserves_generated_and_editor_state()
+
     def test_required_or_stale_receipt_cannot_silently_enable_legacy_export(self):
         before = self.snapshot()
         del self.scene[shell.RECEIPT]

@@ -164,6 +164,30 @@ def geometry(scene, bindings):
     return digest({key:state(current[key]) if key in current else None for key in bindings})
 
 
+def fixed_references(scene, current, bindings):
+    """Keep every non-generated opening feature tied to its authored wall gap."""
+    fixed={key for key in current if key in ("marker.siteBounds","marker.buildingBounds")
+           or key.startswith(("marker.level.","marker.stair.","marker.door.",
+                              "visual.environment.environment.stairs.","visual.environment.environment.tread.",
+                              "owner.stair.","marker.interior."))}
+    structure=json.loads(scene["ld_structure"])
+    environment,stage=structure["presentation"]["environment"],structure["presentation"]["stage"]
+    roots=["visual.stage."+identity for identity in stage["doorways"]]
+    roots.append("visual.stage."+stage["bindings"]["shortcutDoor"])
+    roots.append(structure["layout"]["gate"]["bounds"]["$object"])
+    for opening in environment["openings"]:
+        roots.extend("visual.environment."+identity for identity in opening.values())
+    for key in roots:
+        require(key in current, "missing fixed opening reference: "+key)
+        obj=current[key]
+        fixed.add(key)
+        fixed.update(child["ld_id"] for child in obj.children_recursive)
+        while obj.parent is not None:
+            obj=obj.parent
+            fixed.add(obj["ld_id"])
+    return fixed-set(bindings)
+
+
 def read_receipt(scene):
     require(RECEIPT in scene, "source has no shell controls; migrate it explicitly")
     receipt=json.loads(scene[RECEIPT])
@@ -177,6 +201,8 @@ def checked(scene, receipt):
         require(values[name] == receipt["references"][name], name+" is a locked reference; this topology edit is unsupported")
     current=objects(scene)
     require(digest(scene["ld_structure"]) == receipt["structure"], "semantic ownership changed; migration is required")
+    require(set(receipt["fixed"]) == fixed_references(scene,current,receipt["bindings"]),
+            "fixed reference coverage changed; explicit migration is required")
     for key,expected in receipt["fixed"].items():
         require(key in current and state(current[key]) == expected, "fixed footprint/stair/reference changed: "+key)
     for name in ("footprint","levels","stairs","partition-profile","opening.hall"):
@@ -191,6 +217,8 @@ def checked(scene, receipt):
         require(binding["material"] is None or binding["material"] in bpy.data.materials, "missing source material: "+key)
         require(not binding["parent"] or binding["parent"] in current or binding["parent"] in missing, "missing output parent: "+key)
         if obj is not None:
+            require(sorted(c.name for c in obj.users_collection) == sorted(binding["collections"]),
+                    "generated floor collection changed: "+key)
             require(obj.type == "MESH" and obj.data.users == 1 and not obj.modifiers and not obj.constraints,
                     "generated mesh must have one unconstrained owner: "+key)
             mesh_box(obj)
@@ -374,7 +402,7 @@ def migrate_controls(scene):
     frames={name:state(bpy.data.objects.get("House | "+name)) for name in values}
     receipt={"version":1,"producer":producer(),"references":{key:values[key] for key in ("footprint","levels","stairs")},
              "structure":digest(scene["ld_structure"]),
-             "fixed":{key:state(obj) for key,obj in current.items() if key in ("marker.siteBounds","marker.buildingBounds") or key.startswith(("marker.level.","marker.stair.","visual.environment.environment.stairs.","visual.environment.environment.tread.","owner.stair.","marker.interior.")) if key not in bindings},
+             "fixed":{key:state(current[key]) for key in sorted(fixed_references(scene,current,bindings))},
              "control_frames":frames,"bindings":bindings,"points":points,"dependents":dependents,"controls":digest(values)}
     for key in bindings:current[key].hide_select=True
     receipt["geometry"]=geometry(scene,list(bindings)+list(points));scene[RECEIPT]=packed(receipt)
