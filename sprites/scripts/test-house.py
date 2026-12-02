@@ -1,22 +1,50 @@
 #!/usr/bin/env python3
 """Offline capture/packing/geometry regressions; no Blender, Apple tools or canonical writes."""
 import copy
+import contextlib
 import hashlib
+import importlib.machinery
 import importlib.util
+import io
 import json
 import struct
+import subprocess
+import sys
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 HERE=Path(__file__).resolve().parent
 spec=importlib.util.spec_from_file_location('house_validate',HERE/'house-validate.py')
 house=importlib.util.module_from_spec(spec);spec.loader.exec_module(house)
 spec=importlib.util.spec_from_file_location('house_export',HERE/'house-export.py')
 export=importlib.util.module_from_spec(spec);spec.loader.exec_module(export)
+loader=importlib.machinery.SourceFileLoader('house_bridge_test',str(house.ROOT/'apple/scripts/house-pilot'))
+bridge=importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name,loader));loader.exec_module(bridge)
 
 
 class HouseTests(unittest.TestCase):
+    def geometry_fixture(self,root):
+        names=set(house.CODE)|{'apple/Lauder.xcodeproj/project.pbxproj',
+            'apple/Lauder.xcodeproj/xcshareddata/xcschemes/Lauder.xcscheme','apple/sources/app/Info.plist',
+            'apple/scripts/house-pilot','apple/scripts/play','apple/scripts/playtest'}
+        for name in names:
+            path=root/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_text('fixture '+name)
+        for name in (house.RECIPE,'apple/sources/content/house-level.json'):
+            path=root/name;path.parent.mkdir(parents=True,exist_ok=True)
+            path.write_bytes((house.ROOT/name).read_bytes())
+        path=root/'capture/geometry.json';path.parent.mkdir()
+        path.write_bytes(house.canonical(self.source()))
+        sources=house.build_sources(root)
+        record={'geometryProducer':'current-source-debug-build','buildSourceSHA256':sources,
+            'geometrySHA256':house.sha(path),'codeProvenance':{name:sources[name] for name in house.CODE},
+            'suppliedCodeSHA256':{'Lauder':'a'*64},'installedCodeSHA256':{'Lauder':'a'*64},
+            'capturePayloads':['Lauder']}
+        (path.parent/'input-binding.json').write_bytes(house.canonical(record))
+        return path,record
+
     def source(self):
         first={'id':'wall.a','size':[1,2,.3],'position':[2,1,-3],'rotation':[0,0,0,1],
                'colour':[.4,.5,.6],'unlit':False}
@@ -118,6 +146,62 @@ class HouseTests(unittest.TestCase):
                        lambda s:s['boxes'][0].update(position=[float('nan'),0,0])]:
             source=self.source();mutate(source)
             with self.assertRaises(ValueError):house.geometry(source)
+
+    def test_geometry_capture_receipt_binds_current_sources_executable_and_layout(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);path,baseline=self.geometry_fixture(root)
+            receipt=path.parent/'input-binding.json'
+            self.assertEqual(house.geometry_binding(path,root),baseline['codeProvenance'])
+            mutations=[lambda r:r.update(geometryProducer='prebuilt-app'),
+                lambda r:r.update(geometrySHA256='0'*64),
+                lambda r:r['buildSourceSHA256'].pop('apple/sources/world/GameWorld.swift'),
+                lambda r:r['buildSourceSHA256'].update({'apple/sources/world/EnvironmentSprites.swift':'0'*64}),
+                lambda r:r['codeProvenance'].update({'apple/sources/world/GameWorld.swift':'0'*64}),
+                lambda r:r['installedCodeSHA256'].update(Lauder='0'*64),
+                lambda r:r.update(capturePayloads=[])]
+            for mutate in mutations:
+                record=copy.deepcopy(baseline);mutate(record);receipt.write_bytes(house.canonical(record))
+                with self.assertRaises(ValueError):house.geometry_binding(path,root)
+            receipt.write_bytes(house.canonical(baseline))
+            payload=path.read_bytes();path.write_bytes(payload+b' ')
+            with self.assertRaisesRegex(ValueError,'geometry differs'):house.geometry_binding(path,root)
+            path.write_bytes(payload)
+            source=root/'apple/sources/world/EnvironmentSprites.swift';source.write_text('changed source')
+            with self.assertRaisesRegex(ValueError,'build sources changed'):house.geometry_binding(path,root)
+            source.write_text('fixture apple/sources/world/EnvironmentSprites.swift')
+            (root/'apple/sources/world/NewGeometry.swift').write_text('new compiled source')
+            with self.assertRaisesRegex(ValueError,'build sources changed'):house.geometry_binding(path,root)
+            receipt.unlink()
+            with self.assertRaisesRegex(ValueError,'input-binding.json'):house.geometry_binding(path,root)
+
+    def test_geometry_export_rejects_prebuilt_app_before_any_simulator_work(self):
+        result=subprocess.run([sys.executable,'-I','-B',str(house.ROOT/'apple/scripts/house-pilot'),
+            '--export-sprites','--app','unused.app'],capture_output=True,text=True)
+        self.assertEqual(result.returncode,2)
+        self.assertIn('must build from current sources',result.stderr)
+
+    def test_geometry_export_rejects_source_change_during_build(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);self.geometry_fixture(root)
+            def changed_build(device,derived):
+                (root/'apple/sources/world/GameWorld.swift').write_text('changed while building')
+                return root/'unused.app'
+            tools=SimpleNamespace(simulator=lambda:'unused-simulator',build=changed_build)
+            with patch.object(bridge,'ROOT',root),patch.object(bridge.play,'playtest',return_value=tools),\
+                 patch.object(sys,'argv',['house-pilot','--export-sprites','--output',str(root/'.local/export')]):
+                with self.assertRaisesRegex(ValueError,'source changed during the app build'):bridge.main()
+
+    def test_plan_only_reports_packing_estimate_without_claiming_upper_bound_or_writing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);path,_=self.geometry_fixture(root);output=root/'unused-output'
+            text=io.StringIO()
+            with patch.object(export.house,'ROOT',root),patch.object(sys,'argv',[
+                'house-export','--layout',str(path),'--output',str(output),'--plan-only']),contextlib.redirect_stdout(text):
+                export.main()
+            record=json.loads(text.getvalue())
+            self.assertIn('fullCanvasPackingEstimateRGBABytes',record)
+            self.assertNotIn('fullCanvasRGBAUpperBound',record)
+            self.assertFalse(output.exists())
 
 
 if __name__=='__main__':unittest.main()

@@ -26,6 +26,9 @@ loader = importlib.machinery.SourceFileLoader("house_play", str(ROOT / "apple/sc
 spec = importlib.util.spec_from_loader(loader.name, loader)
 play = importlib.util.module_from_spec(spec)
 loader.exec_module(play)
+sprite_spec = importlib.util.spec_from_file_location("house_sprite_contract", ROOT / "sprites/scripts/house-validate.py")
+sprite_contract = importlib.util.module_from_spec(sprite_spec)
+sprite_spec.loader.exec_module(sprite_contract)
 VIEWS = ("workshop", "entrance", "stairs", "ramp", "upper", "cellar")
 DOOR_VIEWS = ("door-clear", "door-body", "door-threshold", "door-entered", "door-jamb",
               "door-contact-east", "door-contact-west", "door-retained-east")
@@ -105,10 +108,12 @@ def main():
     parser.add_argument("--export-sprites", action="store_true",
                         help="export resolved production geometry without loading sprite atlases")
     parser.add_argument("--output", type=Path)
-    parser.add_argument("--app", type=Path, help="existing Debug app; otherwise build")
+    parser.add_argument("--app", type=Path, help="existing Debug app for static views only; otherwise build")
     parser.add_argument("--views", nargs="+", choices=COMPARISON_VIEWS, default=VIEWS,
                         help="production static views; defaults to the six house views")
     args = parser.parse_args()
+    if args.export_sprites and args.app:
+        parser.error("Geometry export must build from current sources; --app is for static views only")
     folder = (args.output or ROOT / ".local/house-pilot" / datetime.datetime.now().strftime("%Y%m%d-%H%M%S")).resolve()
     if not folder.is_relative_to((ROOT / ".local").resolve()) or folder.exists():
         parser.error("Use a fresh output directory under .local to preserve evidence")
@@ -117,8 +122,11 @@ def main():
     # The geometry bridge is a bake input: it must bootstrap without the atlases it produces.
     if not args.export_sprites:
         tools.check_assets()
+    source_hashes = sprite_contract.build_sources(ROOT) if args.export_sprites else None
     device = tools.simulator()
     app = args.app or tools.build(device, ROOT / ".local/play/DerivedData")
+    if source_hashes is not None and source_hashes != sprite_contract.build_sources(ROOT):
+        raise ValueError("Geometry source changed during the app build")
     info = plistlib.loads((app / "Info.plist").read_bytes())
     if info.get("CFBundleIdentifier") != tools.BUNDLE or info.get("CFBundleSupportedPlatforms") != ["iPhoneSimulator"]:
         parser.error("Expected the Lauder Simulator app")
@@ -129,9 +137,10 @@ def main():
     installed = subprocess.run(["xcrun", "simctl", "get_app_container", device, tools.BUNDLE, "app"],
                                check=True, capture_output=True, text=True)
     installed_code = installed_code_matches(Path(installed.stdout.strip()), code)
-    (folder / "input-binding.json").write_text(json.dumps({"suppliedCodeSHA256": code,
+    binding = {"suppliedCodeSHA256": code,
         "installedCodeSHA256": installed_code, "capturePayloads": payloads,
-        "contentSHA256": inputs}, indent=2) + "\n")
+        "contentSHA256": inputs}
+    (folder / "input-binding.json").write_text(json.dumps(binding, indent=2) + "\n")
     docs = tools.documents(device).parent
     play.show_simulator()
     if args.export_sprites:
@@ -142,7 +151,15 @@ def main():
                         "-LauderSceneSpriteExport", "YES"], check=True, capture_output=True)
         for _ in range(100):
             if source.exists() and source.stat().st_mtime_ns != before:
-                shutil.copy2(source, folder / "geometry.json")
+                if source_hashes != sprite_contract.build_sources(ROOT):
+                    raise ValueError("Geometry source changed during export")
+                destination = folder / "geometry.json"
+                shutil.copy2(source, destination)
+                binding.update(geometryProducer="current-source-debug-build", buildSourceSHA256=source_hashes,
+                    geometrySHA256=hashlib.sha256(destination.read_bytes()).hexdigest(),
+                    codeProvenance={name:source_hashes[name] for name in sprite_contract.CODE})
+                (folder / "input-binding.json").write_text(json.dumps(binding, indent=2) + "\n")
+                sprite_contract.geometry_binding(destination, ROOT)
                 print("Exported actual production sprite geometry.")
                 return
             time.sleep(.2)

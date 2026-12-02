@@ -31,22 +31,22 @@ def main():
     parser.add_argument('--output',type=Path,required=True,help='fresh ignored local capture directory')
     parser.add_argument('--blender',type=Path,default=Path('/Applications/Blender.app/Contents/MacOS/Blender'))
     parser.add_argument('--publish',action='store_true')
-    parser.add_argument('--plan-only',action='store_true',help='report full-canvas upper bound without rendering or writing')
+    parser.add_argument('--plan-only',action='store_true',help='estimate full-canvas packing without rendering or writing; cropping can change packing')
     args=parser.parse_args()
     root=house.ROOT;recipe=house.resolve_recipe(json.loads((root/house.RECIPE).read_text()),root)
+    code=house.geometry_binding(args.layout,root)
     source=house.geometry(json.loads(args.layout.read_text()))
     frames=plan(source,recipe)
     dimensions,_=layout(frames,{f['id']:f['canvas']['size'] for f in frames},recipe['maximumPageDimension'])
     if args.plan_only:
         print(json.dumps({'instances':len(source['boxes']),'archetypes':len(frames),
-                          'fullCanvasRGBAUpperBound':sum(w*h*4 for w,h in dimensions),'pages':dimensions}))
+                          'fullCanvasPackingEstimateRGBABytes':sum(w*h*4 for w,h in dimensions),'pages':dimensions}))
         return
     folder=args.output.resolve()
     if not folder.is_relative_to((root/'.local').resolve()) or folder.exists():
         parser.error('Capture into a fresh ignored .local directory')
     folder.mkdir(parents=True)
     before={name:house.sha(root/name) for name in house.TOOLS}
-    code={name:house.sha(root/name) for name in house.CODE}
     job={'recipe':recipe,'frames':frames}
     (folder/'job.json').write_bytes(house.canonical(job))
     with (folder/'blender.log').open('w') as stream:

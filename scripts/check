@@ -84,7 +84,7 @@ def main():
         print("Checking bounded sprite capture payloads and provenance.", flush=True)
         run([sys.executable, "-I", "-B", "sprites/scripts/validate.py"], output / "sprites.log")
         run([sys.executable, "-I", "-B", "sprites/scripts/test-validate.py"], output / "sprite-tests.log")
-        run([sys.executable, "-I", "-B", "sprites/scripts/test-verify-card.py"], output / "sprite-depth-tests.log")
+        run([sys.executable, "-I", "-B", "sprites/scripts/test-house.py"], output / "house-sprite-tests.log")
         # The app build compiles every source, but the sprite export compiles only the recipe's list.
         print("Checking the sprite export's pose sampler builds from its recipe.", flush=True)
         recipe = json.loads((ROOT / "sprites/mannequin.json").read_text())
@@ -130,7 +130,7 @@ def main():
         run(
             [
                 "xcrun", "swift", "format", "lint", "--configuration", "apple/.swift-format", "--strict", "--recursive",
-                "apple/sources", "apple/tests", "sprites/scripts/Sample.swift", "sprites/scripts/ProbePixels.swift",
+                "apple/sources", "apple/tests", "sprites/scripts/Sample.swift",
             ],
             output / "format.log",
         )

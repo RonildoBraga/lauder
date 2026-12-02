@@ -27,7 +27,8 @@ TOOLS = [RECIPE, 'sprites/scripts/house-export.py', 'sprites/scripts/house-bake.
 TOOLS += [PROFILE_TOOL, "blender/lighting/house/source.py", "blender/lighting/house/house-lighting.blend"]
 CODE = ['apple/sources/world/EnvironmentPresentation.swift', 'apple/sources/world/DuelStage.swift',
         'apple/sources/world/SealedSectionPresentation.swift', 'apple/sources/gameplay/DungeonLayout.swift',
-        'apple/sources/content/WorldDefinition.swift', 'apple/sources/world/WorldPresentationDefinition.swift']
+        'apple/sources/content/WorldDefinition.swift', 'apple/sources/world/WorldPresentationDefinition.swift',
+        'apple/sources/world/GameWorld.swift', 'apple/sources/world/EnvironmentSprites.swift']
 
 
 def require(value, reason):
@@ -41,6 +42,41 @@ def canonical(value):
 
 def sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def build_sources(root=ROOT):
+    """Freeze this geometry producer's actual build, not a reusable prebuilt app."""
+    root = Path(root)
+    files = [root/name for name in ('apple/Lauder.xcodeproj/project.pbxproj',
+             'apple/Lauder.xcodeproj/xcshareddata/xcschemes/Lauder.xcscheme',
+             'apple/sources/app/Info.plist', 'apple/scripts/house-pilot',
+             'apple/scripts/play', 'apple/scripts/playtest')]
+    files += sorted((root/'apple/sources').rglob('*.swift'))
+    result = {str(path.relative_to(root)):sha(path) for path in files}
+    require(set(CODE) <= set(result), 'missing geometry producer source')
+    return result
+
+
+def geometry_binding(path, root=ROOT):
+    """Consume the current-build receipt beside the exported layout; never relabel old code."""
+    path = Path(path)
+    receipt = path.parent/'input-binding.json'
+    require(receipt.is_file(), 'geometry requires its current-build input-binding.json')
+    record = json.loads(receipt.read_text())
+    require(isinstance(record,dict), 'geometry receipt format')
+    require(record.get('geometryProducer') == 'current-source-debug-build'
+            and record.get('buildSourceSHA256') == build_sources(root), 'geometry build sources changed')
+    require(record.get('geometrySHA256') == sha(path), 'geometry differs from its build receipt')
+    code = record.get('suppliedCodeSHA256')
+    require(isinstance(code,dict) and code and record.get('installedCodeSHA256') == code
+            and all(isinstance(name,str) and isinstance(value,str) and re.fullmatch('[0-9a-f]{64}',value)
+                    for name,value in code.items()), 'geometry executable binding')
+    require(isinstance(record.get('capturePayloads'),list) and record['capturePayloads']
+            and all(isinstance(name,str) for name in record['capturePayloads'])
+            and set(record['capturePayloads']) <= set(code), 'geometry Debug capture payload')
+    expected = {name:record['buildSourceSHA256'][name] for name in CODE}
+    require(record.get('codeProvenance') == expected, 'geometry source provenance')
+    return expected
 
 
 def vector(value, count):
