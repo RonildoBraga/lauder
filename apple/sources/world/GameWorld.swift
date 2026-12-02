@@ -18,6 +18,11 @@ final class GameWorld {
 
   @ObservationIgnored private let camera: WorldCamera
   @ObservationIgnored private let stage: DuelStage
+  #if DEBUG && targetEnvironment(simulator)
+    @ObservationIgnored private var audioComparison: AudioComparison?
+    @ObservationIgnored private var audioReportFolder: URL?
+    @ObservationIgnored private var audioReportWritten = false
+  #endif
   @ObservationIgnored private var subscription: EventSubscription?
   @ObservationIgnored private var applicationActive = false
   @ObservationIgnored private var presented = false
@@ -236,7 +241,31 @@ final class GameWorld {
         camera = WorldCamera()
       #endif
     }
-    stage = DuelStage(style: style)
+    #if DEBUG && targetEnvironment(simulator)
+      let requestedAudio = UserDefaults.standard.string(forKey: "LauderAudioComparison")
+      let audioMode = requestedAudio.flatMap(AudioComparison.Mode.init(rawValue:))
+      precondition(requestedAudio == nil || audioMode != nil, "Unknown audio comparison")
+      let preparedStage = DuelStage(
+        style: style, prepareSounds: audioMode == nil || audioMode == .baseline)
+      stage = preparedStage
+      if let audioMode {
+        let library = UserDefaults.standard.string(forKey: "LauderAudioLibrary")
+          .map { URL(fileURLWithPath: $0, isDirectory: true) }
+        do {
+          audioComparison = try AudioComparison(
+            mode: audioMode, library: library,
+            baselinePlayback: { preparedStage.play($0) })
+          audioReportFolder = FileManager.default.urls(
+            for: .documentDirectory, in: .userDomainMask)[0]
+            .appending(path: "audio-comparison")
+            .appending(path: String(Int64(Date().timeIntervalSince1970 * 1_000_000)))
+        } catch {
+          preconditionFailure("Audio comparison setup failed: \(error)")
+        }
+      }
+    #else
+      stage = DuelStage(style: style)
+    #endif
 
     root.name = "dungeon"
     root.addChild(stage.root)
@@ -321,7 +350,44 @@ final class GameWorld {
     run.interrupt()
     _ = run.takeEvents()
     stage.stopFeedback()
+    #if DEBUG && targetEnvironment(simulator)
+      audioComparison?.stop()
+      writeAudioComparisonReport()
+    #endif
   }
+
+  private func playFeedback(_ events: [DungeonEvent]) {
+    #if DEBUG && targetEnvironment(simulator)
+      if let audioComparison {
+        audioComparison.play(events)
+        return
+      }
+    #endif
+    stage.play(
+      events.compactMap { event in
+        if case .combat(let combat) = event { combat } else { nil }
+      })
+  }
+
+  #if DEBUG && targetEnvironment(simulator)
+    private func writeAudioComparisonReport() {
+      guard let audioComparison, let folder = audioReportFolder else { return }
+      do {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try audioComparison.writeReport(to: folder.appending(path: "audio.json"))
+        let context: [String: Any] = [
+          "baselineSoundPreparationNanoseconds": stage.soundPreparationNanoseconds,
+          "nativeHouseLighting": houseLightingEnabled,
+          "ruleClock": simulation.elapsed,
+          "playtestFinished": playtest?.isFinished == true,
+        ]
+        try JSONSerialization.data(withJSONObject: context, options: [.sortedKeys])
+          .write(to: folder.appending(path: "context.json"), options: .atomic)
+      } catch {
+        observation = "Audio comparison report failed."
+      }
+    }
+  #endif
 
   func step(deltaTime: TimeInterval) {
     guard isActive else { return }
@@ -469,10 +535,7 @@ final class GameWorld {
         displayScale: spriteDisplayScale, ruleClock: simulation.elapsed)
     #endif
     if isActive {
-      stage.play(
-        events.compactMap { event in
-          if case .combat(let combat) = event { combat } else { nil }
-        })
+      playFeedback(events)
     }
     for event in events {
       switch event {
@@ -522,12 +585,21 @@ final class GameWorld {
         return
       }
       playtest = runner
+      #if targetEnvironment(simulator)
+        audioReportWritten = false
+      #endif
       controls.scriptedRaw = .init()
     }
 
     private func recordPlaytest(deltaTime: Float, milliseconds: Double) {
       guard playtest != nil else { return }
       playtest?.record(world: self, deltaTime: deltaTime, milliseconds: milliseconds)
+      #if targetEnvironment(simulator)
+        if playtest?.isFinished == true, !audioReportWritten {
+          writeAudioComparisonReport()
+          audioReportWritten = true
+        }
+      #endif
       if let status = playtest?.status {
         observation = "\(status) · \(heroPresentation.style.rawValue)"
       }

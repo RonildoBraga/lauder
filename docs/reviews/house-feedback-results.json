@@ -1,0 +1,284 @@
+{
+  "app_sha256": "e23658763d61fbc1c77b311f9502545d92d2dded20d153fdd79587aef5d97ce3",
+  "limits": [
+    "Baseline requests are not observed playback successes or failures.",
+    "AVAudioPlayer play() returning true and isPlaying do not establish that output was heard.",
+    "No valid live game audio capture; the desktop capture was static and its decoded PCM entirely zero.",
+    "Single-run submission diagnostics are not audio-thread CPU, audible latency, causal performance comparisons or iPhone performance."
+  ],
+  "method": "Rendered Simulator routes; simctl video is silent; submission times include Debug tracing, not audio-thread CPU or phone performance.",
+  "results": [
+    {
+      "audio": {
+        "baselineUnverified": 7,
+        "droppedClipLimit": 0,
+        "droppedGlobalLimit": 0,
+        "droppedInterrupted": 0,
+        "maximumActive": 0,
+        "maximumSubmissionNs": 19160583,
+        "mode": "baseline",
+        "omittedTraces": 0,
+        "playCalls": 1315,
+        "playFailed": 0,
+        "playSucceeded": 0,
+        "prepareNs": 26708,
+        "preparedPlayers": 0,
+        "requests": 7,
+        "sameClipOverlap": 0,
+        "stopNs": 45706,
+        "stops": 5,
+        "submissionNs": 82890504
+      },
+      "frameMilliseconds": {
+        "max": 151.16770565509796,
+        "mean": 17.22008559017127,
+        "p99": 33.32383185625076
+      },
+      "frames": 1315,
+      "legacySoundPreparationNs": 125593625,
+      "mode": "baseline",
+      "passed": true,
+      "scenario": "outdoor-pressure",
+      "steps": 4,
+      "submittedCues": {}
+    },
+    {
+      "audio": {
+        "baselineUnverified": 0,
+        "droppedClipLimit": 0,
+        "droppedGlobalLimit": 0,
+        "droppedInterrupted": 0,
+        "maximumActive": 2,
+        "maximumSubmissionNs": 20836917,
+        "mode": "pool",
+        "omittedTraces": 0,
+        "playCalls": 1307,
+        "playFailed": 0,
+        "playSucceeded": 7,
+        "prepareNs": 162447500,
+        "preparedPlayers": 9,
+        "requests": 7,
+        "sameClipOverlap": 0,
+        "stopNs": 22680084,
+        "stops": 5,
+        "submissionNs": 94934985
+      },
+      "frameMilliseconds": {
+        "max": 189.86333906650543,
+        "mean": 17.37590310574946,
+        "p99": 33.326584845781326
+      },
+      "frames": 1307,
+      "legacySoundPreparationNs": 0,
+      "mode": "pool",
+      "passed": true,
+      "scenario": "outdoor-pressure",
+      "steps": 4,
+      "submittedCues": {
+        "strike-block": 1,
+        "strike-body": 2,
+        "sword-swing": 4
+      }
+    },
+    {
+      "audio": {
+        "baselineUnverified": 0,
+        "droppedClipLimit": 0,
+        "droppedGlobalLimit": 0,
+        "droppedInterrupted": 0,
+        "maximumActive": 4,
+        "maximumSubmissionNs": 27790875,
+        "mode": "contacts",
+        "omittedTraces": 0,
+        "playCalls": 5251,
+        "playFailed": 0,
+        "playSucceeded": 57,
+        "prepareNs": 200431875,
+        "preparedPlayers": 15,
+        "requests": 57,
+        "sameClipOverlap": 1,
+        "stopNs": 1976959,
+        "stops": 5,
+        "submissionNs": 699530391
+      },
+      "frameMilliseconds": {
+        "max": 300.18866062164307,
+        "mean": 17.19571956880483,
+        "p99": 32.773457467556
+      },
+      "frames": 5251,
+      "legacySoundPreparationNs": 0,
+      "mode": "contacts",
+      "passed": true,
+      "scenario": "outdoor-journey",
+      "steps": 8,
+      "submittedCues": {
+        "block-sword-clash-01": 13,
+        "hit-knife-slice": 15,
+        "sentry-swing-sword-7": 15,
+        "slash-swing": 14
+      }
+    },
+    {
+      "audio": {
+        "baselineUnverified": 0,
+        "droppedClipLimit": 0,
+        "droppedGlobalLimit": 0,
+        "droppedInterrupted": 0,
+        "maximumActive": 2,
+        "maximumSubmissionNs": 20057583,
+        "mode": "contacts",
+        "omittedTraces": 0,
+        "playCalls": 1323,
+        "playFailed": 0,
+        "playSucceeded": 7,
+        "prepareNs": 203936292,
+        "preparedPlayers": 15,
+        "requests": 7,
+        "sameClipOverlap": 0,
+        "stopNs": 18245584,
+        "stops": 5,
+        "submissionNs": 92121078
+      },
+      "frameMilliseconds": {
+        "max": 171.18467390537262,
+        "mean": 17.138869281666732,
+        "p99": 31.98370710015297
+      },
+      "frames": 1323,
+      "legacySoundPreparationNs": 0,
+      "mode": "contacts",
+      "passed": true,
+      "scenario": "outdoor-pressure",
+      "steps": 4,
+      "submittedCues": {
+        "block-sword-clash-01": 1,
+        "hit-knife-slice": 2,
+        "sentry-swing-sword-7": 4
+      }
+    },
+    {
+      "audio": {
+        "baselineUnverified": 0,
+        "droppedClipLimit": 0,
+        "droppedGlobalLimit": 0,
+        "droppedInterrupted": 0,
+        "maximumActive": 3,
+        "maximumSubmissionNs": 17990333,
+        "mode": "actions",
+        "omittedTraces": 0,
+        "playCalls": 625,
+        "playFailed": 0,
+        "playSucceeded": 6,
+        "prepareNs": 215098041,
+        "preparedPlayers": 15,
+        "requests": 6,
+        "sameClipOverlap": 0,
+        "stopNs": 1840000,
+        "stops": 4,
+        "submissionNs": 81289347
+      },
+      "frameMilliseconds": {
+        "max": 266.68494939804077,
+        "mean": 17.86258338072982,
+        "p99": 33.33337604999542
+      },
+      "frames": 624,
+      "legacySoundPreparationNs": 0,
+      "mode": "actions",
+      "passed": true,
+      "scenario": "outdoor-defence",
+      "steps": 3,
+      "submittedCues": {
+        "dodge-cloth": 1,
+        "strike-block": 1,
+        "sword-swing": 2,
+        "windup-metal-knife-scrape-01": 2
+      }
+    },
+    {
+      "audio": {
+        "baselineUnverified": 0,
+        "droppedClipLimit": 0,
+        "droppedGlobalLimit": 0,
+        "droppedInterrupted": 0,
+        "maximumActive": 2,
+        "maximumSubmissionNs": 24837083,
+        "mode": "exploration",
+        "omittedTraces": 0,
+        "playCalls": 4211,
+        "playFailed": 0,
+        "playSucceeded": 32,
+        "prepareNs": 232596917,
+        "preparedPlayers": 18,
+        "requests": 32,
+        "sameClipOverlap": 0,
+        "stopNs": 2200585,
+        "stops": 5,
+        "submissionNs": 423450918
+      },
+      "frameMilliseconds": {
+        "max": 316.6710138320923,
+        "mean": 17.14630871274708,
+        "p99": 28.1357504427433
+      },
+      "frames": 4211,
+      "legacySoundPreparationNs": 0,
+      "mode": "exploration",
+      "passed": true,
+      "scenario": "outdoor-recovery-detour",
+      "steps": 7,
+      "submittedCues": {
+        "heal-bottle": 1,
+        "latch-metal-latch": 1,
+        "pickup-handle-small-leather": 1,
+        "strike-block": 6,
+        "strike-body": 8,
+        "sword-swing": 15
+      }
+    },
+    {
+      "audio": {
+        "baselineUnverified": 0,
+        "droppedClipLimit": 0,
+        "droppedGlobalLimit": 0,
+        "droppedInterrupted": 0,
+        "maximumActive": 0,
+        "maximumSubmissionNs": 11833,
+        "mode": "pool",
+        "omittedTraces": 0,
+        "playCalls": 73,
+        "playFailed": 0,
+        "playSucceeded": 0,
+        "prepareNs": 162459792,
+        "preparedPlayers": 9,
+        "requests": 0,
+        "sameClipOverlap": 0,
+        "stopNs": 1495125,
+        "stops": 8,
+        "submissionNs": 65250
+      },
+      "frameMilliseconds": {
+        "max": 174.58263039588928,
+        "mean": 18.658253357564803,
+        "p99": 69.34179365634918
+      },
+      "frames": 139,
+      "legacySoundPreparationNs": 0,
+      "mode": "pool",
+      "passed": true,
+      "scenario": "outdoor-recovery",
+      "steps": 4,
+      "submittedCues": {}
+    }
+  ],
+  "schema": 1,
+  "source_commit": "519698baf53107e4ff39dd69460c425e6c3db128",
+  "source_tree": "de46d7f35c891425220c95c0ead824f860d39846",
+  "units": {
+    "frameMilliseconds": "instrumented Debug Simulator frame intervals",
+    "maximumSubmissionNs": "nanoseconds for one play invocation",
+    "prepareNs": "nanoseconds",
+    "submissionNs": "nanoseconds summed across playCalls, including empty frames"
+  }
+}

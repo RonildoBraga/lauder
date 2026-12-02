@@ -37,6 +37,7 @@ SCENARIOS = ["outdoor-journey", "outdoor-defence", "outdoor-recovery", "outdoor-
 CAMERA_PITCHES = ["30.5", "35", "40"]
 CAMERA_PROJECTIONS = ["perspective", "orthographic"]
 VISUAL_STYLES = ["continuous", "stepped", "held"]
+AUDIO_COMPARISONS = ["baseline", "pool", "contacts", "actions", "exploration"]
 
 
 def say(message):
@@ -70,6 +71,14 @@ def presentation_arguments(pitch=None, projection=None, style=None, sprite_pilot
             raise SystemExit("The P0 visual comparison requires 35 degrees and orthographic projection.")
         return camera_arguments("35", "orthographic") + ["-LauderVisualStyle", style]
     return camera_arguments(pitch, projection)
+
+
+def audio_arguments(mode):
+    if mode is None:
+        return []
+    if mode not in AUDIO_COMPARISONS:
+        raise SystemExit("Unknown audio comparison.")
+    return ["-LauderAudioComparison", mode, "-LauderAudioLibrary", str(ROOT / "sounds/library")]
 
 
 def simulator():
@@ -227,12 +236,15 @@ def collect_sprite_trace(source, destination, summary, *, atlas_path=None):
 
 
 def play(device, scenario, folder, timeout, camera_pitch=None, camera_projection=None, visual_style=None,
-         sprite_pilot=False, house_textures=False, house_lighting=False):
+         sprite_pilot=False, house_textures=False, house_lighting=False, audio_comparison=None):
     arguments = presentation_arguments(camera_pitch, camera_projection, visual_style, sprite_pilot, house_textures, house_lighting)
+    arguments += audio_arguments(audio_comparison)
     lighting_token = str(uuid.uuid4()) if house_lighting else None
     if lighting_token:
         arguments += ["-LauderHouseLightingToken", lighting_token]
     run(["xcrun", "simctl", "terminate", device, BUNDLE])
+    audio_root = documents(device).parent / "audio-comparison"
+    previous_audio = set(audio_root.glob("*")) if audio_comparison else set()
     results = documents(device) / scenario
     shutil.rmtree(results, ignore_errors=True)
     video = folder / f"{scenario}.mp4"
@@ -284,6 +296,16 @@ def play(device, scenario, folder, timeout, camera_pitch=None, camera_projection
     shutil.copy(summary_file, folder / f"{scenario}-summary.json")
     shutil.copy(results / "trace.csv", folder / f"{scenario}-trace.csv")
     shutil.copy(results / "opponents.csv", folder / f"{scenario}-opponents.csv")
+    if audio_comparison:
+        candidates = set(audio_root.glob("*")) - previous_audio
+        if len(candidates) != 1:
+            raise SystemExit("Audio comparison must produce exactly one fresh report folder.")
+        source = candidates.pop()
+        audio = json.loads((source / "audio.json").read_text())
+        context = json.loads((source / "context.json").read_text())
+        if audio.get("summary", {}).get("mode") != audio_comparison or not context.get("playtestFinished"):
+            raise SystemExit("Audio comparison report is stale, incomplete or for another mode.")
+        shutil.copytree(source, folder / f"{scenario}-audio")
     if sprite_pilot:
         if not house_textures and (summary.get("sceneSpriteFrames") != summary.get("frames")
                 or summary.get("houseSpritePieces", 0) <= 0
@@ -336,6 +358,8 @@ def main():
                         help="P2 Debug-only sprite candidate; keep the fixed camera and collect its actual trace")
     parser.add_argument("--house-textures", action="store_true", help="Debug-only baked workshop comparison; requires --sprite-pilot")
     parser.add_argument("--house-lighting", action="store_true", help="Playable native sunset/candle lighting preview")
+    parser.add_argument("--audio-comparison", choices=AUDIO_COMPARISONS,
+                        help="Unadopted Debug Simulator sound study; no Release change")
     options = parser.parse_args()
     if options.list:
         print("\n".join(SCENARIOS))
@@ -348,6 +372,8 @@ def main():
                            options.sprite_pilot, options.house_textures, options.house_lighting)
 
     check_assets()
+    if options.audio_comparison:
+        subprocess.run([sys.executable, "-I", "-B", "sounds/scripts/validate.py"], cwd=ROOT, check=True)
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     folder = (options.output or ROOT / ".local/playtest" / stamp).resolve()
     folder.mkdir(parents=True, exist_ok=True)
@@ -361,7 +387,7 @@ def main():
     for scenario in options.scenarios:
         summary, images = play(device, scenario, folder, options.timeout, options.camera_pitch,
                                options.camera_projection, options.visual_style, options.sprite_pilot, options.house_textures,
-                               options.house_lighting)
+                               options.house_lighting, options.audio_comparison)
         report(summary, images)
         passed = passed and summary["passed"]
     shown = folder.relative_to(ROOT) if folder.is_relative_to(ROOT) else folder

@@ -463,8 +463,11 @@ final class DuelStage {
     }
   }
   private var players: [CombatSound: AVAudioPlayer] = [:]
+  #if DEBUG
+    private(set) var soundPreparationNanoseconds: UInt64 = 0
+  #endif
 
-  init(style: MannequinStyle = .current) {
+  init(style: MannequinStyle = .current, prepareSounds: Bool = true) {
     hero = Self.figure(
       name: "hero", color: UIColor(red: 0.22, green: 0.58, blue: 0.61, alpha: 1),
       shield: true, style: style)
@@ -491,6 +494,10 @@ final class DuelStage {
     let lighting = WorldDefinition.shared.lighting
     addLight(lighting.key, role: "key")
     addLight(lighting.fill, role: "fill")
+    guard prepareSounds else { return }
+    #if DEBUG
+      let soundPreparationStarted = DispatchTime.now().uptimeNanoseconds
+    #endif
     for sound in CombatSound.allCases {
       guard let url = Bundle.main.url(forResource: sound.rawValue, withExtension: "wav"),
         let player = try? AVAudioPlayer(contentsOf: url)
@@ -501,6 +508,10 @@ final class DuelStage {
       player.prepareToPlay()
       players[sound] = player
     }
+    #if DEBUG
+      soundPreparationNanoseconds =
+        DispatchTime.now().uptimeNanoseconds - soundPreparationStarted
+    #endif
   }
 
   private func addLight(_ specification: WorldDefinition.Lighting.Light, role: String) {

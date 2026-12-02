@@ -16,6 +16,9 @@ struct DuelCommand: Equatable, Sendable {
 
 enum DuelEvent: Equatable, Sendable {
   case swung(DuelSide)
+  #if DEBUG
+    case actionStarted(DuelSide, DuelAction.Kind)
+  #endif
   case hit(DuelSide)
   case blocked, evaded, guardBroken
   case finished(DuelOutcome)
@@ -589,6 +592,9 @@ struct DuelSimulation: Sendable {
     actionTargetID = primaryOpponentID
     heroHitTargets.removeAll(keepingCapacity: true)
     hero.action = action
+    #if DEBUG
+      emit(.actionStarted(.hero, action.kind))
+    #endif
     if wanted.kind == .slash { hero.yaw = Movement.yaw(towards: acceptedDirection) }
   }
 
@@ -652,6 +658,9 @@ struct DuelSimulation: Sendable {
       simd_dot(Movement.facing(yaw: opponent.fighter.yaw), offset / distance) > 0.94
     {
       opponent.fighter.action = DuelAction(kind: opponent.nextAttack, direction: offset / distance)
+      #if DEBUG
+        emit(.actionStarted(.enemy, opponent.nextAttack))
+      #endif
       opponent.fighter.yaw = Movement.yaw(towards: offset)
       opponent.approachSide = 0
       opponent.approachTime = 0
