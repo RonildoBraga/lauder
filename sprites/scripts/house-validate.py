@@ -128,6 +128,42 @@ def project(point, recipe):
     return [sum(a*b for a,b in zip(point,axis)) * recipe['pixelsPerMetre'] for axis in axes]
 
 
+def section_appearance(world, boxes):
+    """Use exported cutaway/doorway ownership, not asset-name exceptions or a second layout."""
+    environment,stage = (world['presentation'][name] for name in ('environment','stage'))
+    nodes = {n['id']:n for n in environment['nodes']}
+    by_sprite = {n['spriteID']:n for n in environment['nodes'] if n['spriteID'] is not None}
+    pieces = {p['node'] for p in environment['section']['pieces']}
+    placed = {box['id']:box for box in boxes}
+    bases = []
+    for top in environment['wallTops']:
+        parent = nodes[top['node']]
+        if not top['building'] or parent['spriteID'] not in placed: continue
+        matches = []
+        for identity,node in by_sprite.items():
+            if identity not in placed or node['id'] not in pieces or node['parent'] != parent['parent']: continue
+            box = placed[identity]
+            points = [[a+b for a,b in zip(point,box['position'])] for point in corners(box)]
+            low,high = ([f(p[i] for p in points) for i in range(3)] for f in (min,max))
+            if all(abs(low[i]-top['minimum'][i])<.00005 and abs(high[i]-top['maximum'][i])<.00005 for i in (0,2)) \
+                    and abs(high[1]-top['minimum'][1])<.00005 and low[1]<high[1]:
+                matches.append(identity)
+        require(len(matches)==1, 'each captured building wall top requires one section base')
+        bases += matches
+    jambs = []
+    for doorway in stage['doorways']:
+        children = [n for n in stage['nodes'] if n['parent']==doorway and n['box'] is not None
+                    and not n['box']['unlit'] and n['spriteID'] in placed]
+        if not children: continue
+        low,high = (f(n['position'][0] for n in children) for f in (min,max))
+        edges = [n['spriteID'] for n in children if abs(n['position'][0]-low)<.00005
+                 or abs(n['position'][0]-high)<.00005]
+        require(high-low>.0001 and len(edges)==2, 'doorway requires two distinct stone edge owners')
+        jambs += edges
+    return {'wallBaseUpFaces':sorted(bases),'doorwayJambs':sorted(jambs),
+            'cameraOnly':True,'nonCameraSurface':'principled','physicalOccludersPreserved':True}
+
+
 def canvas(box, recipe):
     points = [project(p,recipe) for p in corners(box)]
     pad = recipe['canvasPaddingPixels']
@@ -204,6 +240,17 @@ def validate(root=None, folder=None):
         require(bounds[0]>=1 and bounds[1]>=1 and bounds[2]<=r[2]-1 and bounds[3]<=r[3]-1,
                 'transparent alpha-test packing border')
     capture=data['capture']
+    expected_lit={key:recipe['render'][key] for key in ('viewTransform','look','gamma','displayDevice')}
+    expected_lit.update(exposure=struct.unpack('>f',struct.pack('>f',recipe['render']['exposure']))[0],denoising=True)
+    expected_unlit={'viewTransform':'Standard','look':'None','exposure':0,'gamma':1,'displayDevice':'sRGB','denoising':False}
+    require(capture.get('colourPipelines')=={'lit':expected_lit,'unlit':expected_unlit}
+            and all(type(p[key]) in (int,float) for p in capture['colourPipelines'].values()
+                    for key in ('exposure','gamma')), 'actual lit/unlit colour pipelines')
+    require(capture.get('frameColourPipelines')=={b['id']:'unlit' if b['unlit'] else 'lit' for b in source['boxes']},
+            'each frame uses its declared colour pipeline')
+    require(capture.get('sectionAppearance')==section_appearance(
+                json.loads((root/'apple/sources/content/house-level.json').read_text()),source['boxes']),
+            'camera-only authored section appearance ownership')
     require(capture['exposure'] == struct.unpack('>f', struct.pack('>f', recipe['render']['exposure']))[0],
             'actual capture exposure mismatch')
     require(capture['mode']=='placed-physical-house-sprites' and capture['frames']==len(frames)

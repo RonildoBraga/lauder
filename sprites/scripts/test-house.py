@@ -79,6 +79,13 @@ class HouseTests(unittest.TestCase):
                          'captureOwners':{b['id']:{'sourceID':'visual.'+b['id'],
                            'physicalID':b['id'],'kind':'physical-environment'} for b in source['boxes']},
                          'exposure':struct.unpack('>f',struct.pack('>f',recipe['render']['exposure']))[0]}}
+        data['capture'].update(colourPipelines={
+            'lit':{**{k:recipe['render'][k] for k in ('viewTransform','look','gamma','displayDevice')},
+                   'exposure':data['capture']['exposure'],'denoising':True},
+            'unlit':{'viewTransform':'Standard','look':'None','exposure':0,'gamma':1,'displayDevice':'sRGB','denoising':False}},
+            frameColourPipelines={b['id']:'lit' for b in source['boxes']},
+            sectionAppearance=house.section_appearance(
+                json.loads((house.ROOT/'apple/sources/content/house-level.json').read_text()),source['boxes']))
         (folder/'house-sprites.json').write_bytes(house.canonical(data))
         return data
 
@@ -110,6 +117,14 @@ class HouseTests(unittest.TestCase):
                        lambda d:d['capture'].update(shadows=False),
                        lambda d:d['capture'].update(coplanarShadowOwnersRejected=False),
                        lambda d:d['capture'].update(unlitSurface='black-principled-with-emission'),
+                       lambda d:d['capture']['colourPipelines']['unlit'].update(exposure=.63),
+                       lambda d:d['capture']['colourPipelines']['unlit'].update(viewTransform='AgX'),
+                       lambda d:d['capture']['colourPipelines']['unlit'].update(denoising=True),
+                       lambda d:d['capture']['colourPipelines']['lit'].update(look='None'),
+                       lambda d:d['capture']['frameColourPipelines'].update({'wall.a':'unlit'}),
+                       lambda d:d['capture']['sectionAppearance'].update(wallBaseUpFaces=['unowned']),
+                       lambda d:d['capture']['sectionAppearance'].update(physicalOccludersPreserved=False),
+                       lambda d:d['capture']['sectionAppearance'].update(nonCameraSurface='emission'),
                        lambda d:d['capture']['captureOwners'].pop(next(iter(d['capture']['captureOwners']))),
                        lambda d:d['capture']['captureOwners'][next(iter(d['capture']['captureOwners']))].update(physicalID=None),
                        lambda d:d['capture'].update(exposure=0),
@@ -202,6 +217,42 @@ class HouseTests(unittest.TestCase):
             self.assertIn('fullCanvasPackingEstimateRGBABytes',record)
             self.assertNotIn('fullCanvasRGBAUpperBound',record)
             self.assertFalse(output.exists())
+
+    def section_fixture(self):
+        def box(identity,size,position):
+            return {'id':identity,'size':size,'position':position,'rotation':[0,0,0,1],
+                    'colour':[.34,.32,.28],'unlit':False}
+        boxes=[box('low-owner',[2,.28,.3],[0,.14,0]),box('high-owner',[2,2.52,.3],[0,1.54,0])]
+        boxes += [box(name,[.18,.22,.3],[x,.11,0]) for name,x in [('edge-L',-1),('edge-R',1)]]
+        boxes += [box('middle-threshold',[2,.025,.15],[0,.0125,0]),
+                  {**box('bright-cue',[.09,.08,.07],[-1,.21,.18]),'unlit':True}]
+        nodes=[{'id':'lower-node','spriteID':'low-owner','parent':'wall-group'},
+               {'id':'higher-node','spriteID':'high-owner','parent':'wall-group'}]
+        children=[{'id':b['id'],'spriteID':b['id'],'parent':'door-group',
+                   'position':b['position'],'box':{'unlit':b['unlit']}} for b in boxes[2:]]
+        world={'presentation':{'environment':{'nodes':nodes,'section':{'pieces':[{'node':n['id']} for n in nodes]},
+            'wallTops':[{'node':'higher-node','building':True,'minimum':[-1,.28,-.15],'maximum':[1,2.8,.15]}]},
+            'stage':{'doorways':['door-group'],'nodes':children}}}
+        return world,boxes
+
+    def test_section_colour_uses_exported_owners_and_only_doorway_edges(self):
+        world,boxes=self.section_fixture();value=house.section_appearance(world,boxes)
+        self.assertEqual(value,{'wallBaseUpFaces':['low-owner'],'doorwayJambs':['edge-L','edge-R'],
+            'cameraOnly':True,'nonCameraSurface':'principled','physicalOccludersPreserved':True})
+        self.assertNotIn('middle-threshold',value['doorwayJambs'])
+        self.assertNotIn('bright-cue',value['doorwayJambs'])
+
+    def test_ambiguous_or_missing_section_base_is_rejected(self):
+        for duplicate in (False,True):
+            world,boxes=self.section_fixture()
+            if duplicate:
+                boxes.append({**boxes[0],'id':'extra-low-owner'})
+                world['presentation']['environment']['nodes'].append({
+                    'id':'extra-low-node','spriteID':'extra-low-owner','parent':'wall-group'})
+                world['presentation']['environment']['section']['pieces'].append({'node':'extra-low-node'})
+            else:boxes.pop(0)
+            with self.assertRaisesRegex(ValueError,'requires one section base'):
+                house.section_appearance(world,boxes)
 
 
 if __name__=='__main__':unittest.main()
