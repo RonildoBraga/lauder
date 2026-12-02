@@ -34,6 +34,8 @@ Preserve sunset outside and candlelit interiors using the saved lighting source.
 
 Actors use a neutral/softly shaded family and a small baked per-floor RGB field for approximate colour modulation. The field uses the same checked lighting source. Its current white-probe samples are AgX display-RGB tint multipliers, not physical irradiance or a linear-light relighting solution. Validate bounds, sampling units, finite colours and valid cells; respect current room/exterior membership, wall boundaries and stair transitions. Clamp to a readable minimum and prevent interpolation from leaking candle warmth through a wall or into the street. This is not physical relighting, dynamic GI or duplicated per-room actor atlases.
 
+Field rows increase in runtime Z and columns in X, starting at the first cell centre. Convert PNG's top/high-V row order to that logical order by reversing its rows; the probe UV and world coordinates remain unchanged. Verify orientation with asymmetric data and actual corner-light probe controls.
+
 Ordinary terrain/cues may retain simple 3D materials and shadowless outdoor lights. Production sprites use unlit materials. Runtime light changes cannot update their baked appearance; a lighting edit requires the affected source export and genuine captures.
 
 ## House images

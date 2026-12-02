@@ -13,6 +13,14 @@ def colour(value):
     return isinstance(value,list) and len(value)==3 and all(type(v) in (float,int) and math.isfinite(v) and 0<=v<=1 for v in value)
 
 
+def floor_colours_from_png(width,height,pixels):
+    """PNG rows run top-to-bottom; probe V0 is low runtime Z, so world rows run in reverse."""
+    require(type(width) is int and type(height) is int and width>0 and height>0
+            and isinstance(pixels,(bytes,bytearray)) and len(pixels)==width*height*4,'probe PNG payload')
+    return [[round(pixels[((height-1-row)*width+col)*4+channel]/255,6) for channel in range(3)]
+            for row in range(height) for col in range(width)]
+
+
 def validate(data,world):
     require(set(data)=={'version','outsideColour','minimum','floors'}
             and type(data['version']) is int and data['version']==1,'schema')

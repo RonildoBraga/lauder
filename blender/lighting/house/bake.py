@@ -15,6 +15,7 @@ from source import ROOT, WORLD, FIELD, RECEIPT, prepare, fingerprints, digest
 sys.path.insert(0,str(ROOT/'sprites/scripts'))
 sys.path.insert(0,str(ROOT/'blender'))
 from png import read
+from contract import floor_colours_from_png
 from lighting.profile import resolve_recipe
 
 C = Matrix(((-1,0,0,0),(0,0,1,0),(0,1,0,0),(0,0,0,1)))
@@ -51,8 +52,7 @@ def probe(scene, collection, folder, name, origin, cell, width, height, elevatio
     path=folder/(name+'.png');image.save_render(str(path),scene=scene)
     w,h,pixels=read(path)
     if [w,h] != [width,height]:raise ValueError('Probe bake dimensions changed')
-    colours=[[round(pixels[(row*width+col)*4+i]/255,6) for i in range(3)]
-             for row in range(height) for col in range(width)]
+    colours=floor_colours_from_png(width,height,pixels)
     bpy.data.objects.remove(obj,do_unlink=True)
     return colours
 

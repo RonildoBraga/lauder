@@ -25,13 +25,14 @@ The actual saved-owner/coplanar-shadow regression is also available in headless 
 
 ```sh
 blender --background --factory-startup --python-exit-code 1 --python blender/lighting/house/test-capture-blender.py -- --output .local/house-owner-proof-fresh
+blender --background --factory-startup --python-exit-code 1 --python blender/lighting/house/test-probe-blender.py -- --output .local/house-probe-proof-fresh
 ```
 
-It checks every current capture owner and compares the cellar slab with its saved source, including a deliberately incorrect duplicate-shadow control. It also verifies exact rendered RGBA equality for the unlit sealing cap with physical lights on and off, and a uniform opaque cap colour.
+It checks every current capture owner and compares the cellar slab with its saved source, including a deliberately incorrect duplicate-shadow control. The probe control uses the production sampler with a point light at each opposite grid corner to verify both world axes independently of the portable asymmetric-row fixture. The capture control also verifies exact rendered RGBA equality for the unlit sealing cap with physical lights on and off, and a uniform opaque cap colour.
 
 Use a fresh ignored output directory for each bake. `--publish` replaces only generated `apple/sources/content/sprite-lighting.json` and the source receipt. Ordinary validation never bakes, repairs or saves source files.
 
-Each floor has a 0.5 m grid sampled at 1.05 m above its elevation. Grid origin is the first cell centre; values are row-major, increasing runtime Z then X. A white diffuse probe receives direct and indirect lighting, then AgX converts its linear image to display RGB. These bounded RGB values are **approximate colour multipliers**, not lux, directional lighting or physical relighting. The source receipt records the convention and actual render settings. A separate outdoor probe supplies the exterior multiplier.
+Each floor has a 0.5 m grid sampled at 1.05 m above its elevation. Grid origin is the first cell centre; values are row-major, increasing runtime Z then X. Probe UV V0 is low runtime Z, so the PNG decoder's top-first rows are reversed before storing these world rows; X order is unchanged. A white diffuse probe receives direct and indirect lighting, then AgX converts its linear image to display RGB. These bounded RGB values are **approximate colour multipliers**, not lux, directional lighting or physical relighting. The source receipt records the convention and actual render settings. A separate outdoor probe supplies the exterior multiplier.
 
 Only one temporary probe plane exists at a time. It casts no shadow and is invisible to diffuse, glossy, transmission and volume-scatter rays, so it cannot change transport through the house. It is removed before the next floor is sampled. Invalid cells cover missing floors and walls. Runtime uses existing collision/room/floor rules to reject cross-wall interpolation, blend stair endpoints and preserve a minimum readable actor tint.
 
