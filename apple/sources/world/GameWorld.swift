@@ -33,18 +33,16 @@ final class GameWorld {
   var spriteUnsupported: [String] { stage.spriteUnsupported }
   private(set) var houseTexturesEnabled = false
   private(set) var sceneSpritesEnabled = false
-  #if DEBUG || LAUDER_HOUSE_LIGHTING_PREVIEW
-    private(set) var houseLightingEnabled = false
+  private(set) var houseLightingEnabled = false
+  #if DEBUG
     var houseLightingSnapshot: [String: Any] { stage.houseLightingSnapshot }
     var houseLightingValidationErrors: [String] { stage.houseLightingValidationErrors }
   #endif
   private static func wantsHouseLighting(_ defaults: UserDefaults) -> Bool {
-    #if LAUDER_HOUSE_LIGHTING_PREVIEW
-      return true
-    #elseif DEBUG
+    #if DEBUG
       return defaults.bool(forKey: "LauderHouseLighting")
     #else
-      return false
+      return true
     #endif
   }
   #if DEBUG
@@ -156,11 +154,9 @@ final class GameWorld {
           } else {
             try await stage.enableSceneSprites()
           }
-        #elseif LAUDER_HOUSE_LIGHTING_PREVIEW
+        #else
           try await stage.enableHouseLighting()
           camera.setExposure(stage.houseLightingExposure)
-        #else
-          try await stage.enableSceneSprites()
         #endif
       }
       sceneSpritesEnabled = stage.sceneSpritesEnabled
@@ -201,9 +197,7 @@ final class GameWorld {
         }
       #else
         stage.present(run, deltaTime: 0, projection: camera.projection(aspect: 1))
-        #if LAUDER_HOUSE_LIGHTING_PREVIEW
-          houseLightingEnabled = stage.houseLightingEnabled
-        #endif
+        houseLightingEnabled = stage.houseLightingEnabled
       #endif
     } catch {
       spriteFailure = Game.assetFailureMessage

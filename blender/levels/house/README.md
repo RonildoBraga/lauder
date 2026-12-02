@@ -42,7 +42,7 @@ and [report](../../../docs/reviews/house-shell-authoring.md) define the migratio
 and its validation limits. Run all tests against scratch copies; preserve the
 open artist document.
 
-The subsequent review found a [fixed-reference validation gap #347](https://github.com/RonildoBraga/lauder/issues/347): exterior portal/gate markers, opening owners and doorsteps can currently be edited without the intended shell refusal. They remain unsupported edits. Preserve them unchanged until that validation follow-up lands; the current migration/recovery tasks do not change their geometry.
+The [#347 validation follow-up](https://github.com/RonildoBraga/lauder/issues/347) includes exterior portal/gate markers, opening/frame owners and doorsteps in the immutable reference receipt. Export and Update refuse edits to these references and generated floor Collections before mutation. The migration preserves all saved geometry; new exterior layouts still require a separately supported generator change.
 
 ## Inspect by floor
 

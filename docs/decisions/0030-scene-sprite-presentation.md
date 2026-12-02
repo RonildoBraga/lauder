@@ -6,6 +6,8 @@
 
 **Later authoring amendment:** [ADR 0031](0031-blender-level-authoring.md) assigns saved Blender level data as the source of house geometry, replacing the editable Swift/snapshot-only direction below. Image/depth ownership and resource ceilings remain applicable. The allocation below is the original `ad03605` checkpoint; the [canonical pipeline](../sprite-asset-pipeline.md#packing-budgets-and-provenance) records the current #329 capture allocation. The [current plan](../prototype-plan.md) owns live review/migration status; this record preserves the #327 capture checkpoint.
 
+**Later decision:** [ADR 0037](0037-native-house-rendering.md) adopts the native sunset/candle renderer for normal Release; sprite/room/candle comparisons remain Debug-only. Original checkpoint results below retain their original source and scope.
+
 ## Context
 
 The hero already uses Blender-rendered images on capture-matched depth geometry. Guards remain live mannequins, and the workshop is a face-texture pilot. Extending that appearance must preserve the shared combat clock, open traversal, floor ownership, concealed interiors and independently hidden building sections.

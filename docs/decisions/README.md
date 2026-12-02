@@ -15,13 +15,14 @@ Records retain their original assignments, alternatives and evidence. An old sta
 | [0026 — Capture-matched depth](0026-capture-matched-sprite-depth.md) | Frame-matched geometry and six-state sprite payload; wider pose/terrain/performance limits remain |
 | [0027 — Workshop textures](0027-workshop-texture-pilot.md) | Retained bounded Debug control; its build-59 Release use is historical and the scene candidate uses ADR 0030 |
 | [0029 — Sealed sections](0029-sealed-section-cutaway-pilot.md) | Adopted opaque cutaways and concealed interior ownership; house/tall/passage evidence remains source-bound |
-| [0030 — Scene sprites](0030-scene-sprite-presentation.md) | Unmerged hero/sentry/modular-house candidate, shared resources and fixed image budgets; current review gates are in the plan |
+| [0030 — Scene sprites](0030-scene-sprite-presentation.md) | Retained Debug hero/sentry/modular-house comparison, shared resources and fixed image budgets; ADR 0037 supersedes its default-candidate status |
 | [0031 — Blender level authoring](0031-blender-level-authoring.md) | Implemented single editable house source and generated layout/visual/section data; source/native/rendered checks pass, independent review pending |
 | [0032 — Shared sunset lighting](0032-shared-sunset-lighting.md) | Blender SUN profile shared by capture/native consumers and a checked session preview; source/capture checks pass, app/rendered gates pending |
 | [0033 — Candle-lighting pilot](0033-candle-lighting-pilot.md) | Aligned three-floor footprints and historical neutral-light diagnostic; phone appearance rejected, broader isolation inconclusive |
 | [0034 — Room lighting comparison](0034-room-lighting-comparison.md) | Assigned Cycles/native lighting and sprite/3D study, simpler generated shell authoring and bounded camera-cutaway assessment; production adoption pending |
-| [0035 — Playable house lighting](0035-playable-house-lighting.md) | Assigned sunset/candle phone preview with linked house geometry, independent floor receivers and physical shadow shell; permanent rendering adoption pending |
+| [0035 — Playable house lighting](0035-playable-house-lighting.md) | Sunset/candle native house with linked geometry, floor receivers and physical shadow shell; ADR 0037 adopts it for normal releases |
 | [0036 — Full-house shell authoring](0036-house-shell-authoring.md) | Assigned explicit shell construction with shared footprint/stair references, coherent opening edits and preserved runtime sections; parity and review gates in the plan |
+| [0037 — Native house rendering](0037-native-house-rendering.md) | Maintainer-selected native Release renderer, retained Debug comparisons and optimized startup/resource-isolation checks |
 
 These records have different degrees of retained scope. Their inclusion does not approve additional content, new rendering systems or every proposed follow-up.
 

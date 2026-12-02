@@ -1,6 +1,6 @@
 # Asset pipeline
 
-This is the canonical contract for level, pose and image production. [CONTRIBUTING](../CONTRIBUTING.md#world-and-animation-authoring) owns contributor commands; the [prototype plan](prototype-plan.md) owns implementation/review/delivery status. The filename is retained for stable links. [ADR 0031](decisions/0031-blender-level-authoring.md) defines the implemented Blender level migration. Historical captures and release reports remain in [history](history/README.md).
+This is the canonical contract for level, pose and image production. [CONTRIBUTING](../CONTRIBUTING.md#world-and-animation-authoring) owns contributor commands; the [prototype plan](prototype-plan.md) owns implementation/review/delivery status. The filename is retained for stable links. [ADR 0031](decisions/0031-blender-level-authoring.md) defines the implemented Blender level migration. Historical captures and release reports remain in [history](history/README.md). [ADR 0037](decisions/0037-native-house-rendering.md) selects native sunset/candle rendering for normal Release; image families remain validated Debug comparisons and are excluded from the Release Bundle.
 
 ## Sources and generated outputs
 
@@ -10,9 +10,9 @@ This is the canonical contract for level, pose and image production. [CONTRIBUTI
 | Exterior lighting control | Saved SUN objects in the house **Lighting** Collection and scene exposure | Lighting profile in schema-2 `house-level.json` | Baked actor/house/workshop controls and native directional lights |
 | Candle diagnostic | Saved room marker, POINT helpers and doorway link | `apple/sources/content/candle-pilot.json` and a separate source receipt | Debug room-lighting comparison |
 | Body rig and Actions | [Saved mannequin source](../blender/animations/mannequin/README.md) | `apple/sources/content/mannequin.json` | Mannequin reference and offline actor sampler |
-| Hero/sentry images | Saved rig/poses plus [hero](../sprites/mannequin.json) / [sentry](../sprites/sentry.json) recipes | `sprites/atlas/mannequin-atlas.*`, `sprites/atlas/enemies/sentry/sentry-atlas.*` | Shared SpriteAtlas/SpritePilot resources |
+| Hero/sentry images | Saved rig/poses plus [hero](../sprites/mannequin.json) / [sentry](../sprites/sentry.json) recipes | `sprites/atlas/mannequin-atlas.*`, `sprites/atlas/enemies/sentry/sentry-atlas.*` | Debug SpriteAtlas/SpritePilot resources |
 | Neutral idle diagnostic images | Same saved rig/poses and recipes, explicit albedo capture | `sprites/atlas/pilots/candle/candle-pilot-atlas.*` | Separate bounded Debug diagnostic only |
-| Modular house images | Checked level visual geometry plus [house capture recipe](../sprites/environment/house.json) | `sprites/atlas/environment/house/house-sprites.*` | EnvironmentSprites beneath existing visual owners |
+| Modular house images | Checked level visual geometry plus [house capture recipe](../sprites/environment/house.json) | `sprites/atlas/environment/house/house-sprites.*` | Debug EnvironmentSprites beneath existing visual owners |
 | Old workshop comparison | Derived runtime-box snapshot and retained [pilot tools](../blender/environments/house-pilot) | `apple/sources/content/environment/` | Separate Debug control only |
 
 Generated JSON/PNG files are delivery artifacts, not another editable model. Authoring files, scripts, notes, intermediate frames and measurements stay outside packaged directories. Scratch work uses fresh directories under `.local/`; preserve failed captures rather than relabelling or overwriting them.
@@ -39,7 +39,7 @@ The level's visual definition feeds runtime construction and house-image product
 
 Use a low warm key and a cool fill that preserves readable faces. Hero, sentry, modular house and retained workshop capture tools resolve this generated profile, including exposure, rather than independent recipe light settings. Native directional strength uses the empirically calibrated `energy × 1000` mapping. It is not a universal lux conversion or proof of matching renderer output; assess native terrain and baked objects together. Supported primitive materials and image scale remain unchanged.
 
-Ordinary sprite materials remain Unlit: native light changes cannot relight their pixels. Edit saved SUNs/exposure, export deliberately and make fresh affected captures with source/producer receipts. Cross-part baked shadows/AO stay disabled so a removed roof leaves no painted shadow. The fixed orthographic capture camera and depth/room ownership remain unchanged. No dynamic day/night system or normal-play relighting is adopted.
+Ordinary sprite materials remain Unlit: native light changes cannot relight their pixels. Edit saved SUNs/exposure, export deliberately and make fresh affected captures with source/producer receipts. Cross-part baked shadows/AO stay disabled so a removed roof leaves no painted shadow. The fixed orthographic capture camera and depth/room ownership remain unchanged. Sprite comparisons do not gain dynamic relighting or a day/night system; the native house path below owns normal Release lighting.
 
 The [house guide](../blender/levels/house/README.md#lighting-preview) owns session preview instructions. Preserving four floor presets and shared profile data does not establish visual parity, indoor readability, mobile performance or a successful capture; the plan records those separate gates.
 
@@ -118,10 +118,10 @@ The original [P1 capture record](reviews/p1-sprite-bake.md), [flat-card failure]
 
 The map contains actual Cycles indirect diffuse reflected colour, added once through PBR emission beside live direct lighting. It is not a beauty bake, native directional lightmap or moving-object probe. Camera cutaways and physical shadow/bounce ownership require separate validation. The [report](reviews/room-lighting-comparison.md) distinguishes Simulator, native GPU and outstanding phone evidence.
 
-## Playable house lighting preview
+## Native house lighting
 
 [#339](https://github.com/RonildoBraga/lauder/issues/339) adds a separate linked [house lighting rig](../blender/lighting/house/README.md). Canonical house geometry remains linked, never copied into another editable map. The rig owns six candles and generates face-separated receiver data plus one 512² RGBA16F candle-indirect map. Source, linked house, exported level, tools and output hashes are checked independently. Native meshes attach beneath the existing visibility owners; collision and authored gameplay metadata are unchanged.
 
 The map adds 2 MiB; retained images, the room map and house map total **117,414,144 bytes (111.975 MiB)** against the unchanged 117,440,512-byte limit. This logical sum includes retained comparisons, not measured simultaneous GPU residency. No additional floor atlases fit within that bound.
 
-The Debug preview uses existing animated 3D mannequins because production images retain baked sunset shading. Each actual render model explicitly disables default IBL; indoor/floor layers select live candles, exterior layers select SUNs. An independent fixed-camera shadow mesh keeps physical occlusion when presentation pieces are cut away. [ADR 0035](decisions/0035-playable-house-lighting.md) records approximations; the [report](reviews/playable-house-lighting.md) records actual testing. Existing sprite production and comparison commands remain valid.
+Normal Release and the explicit Debug house-lighting view use the existing animated 3D mannequins; retained sprite images contain baked sunset shading. Each actual render model explicitly disables default IBL; indoor/floor layers select live candles, exterior layers select SUNs. An independent fixed-camera shadow mesh keeps physical occlusion when presentation pieces are cut away. [ADR 0035](decisions/0035-playable-house-lighting.md) records approximations; the [report](reviews/playable-house-lighting.md) records actual testing. Existing sprite production and comparison commands remain valid.

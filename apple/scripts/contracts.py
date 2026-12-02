@@ -12,7 +12,7 @@ import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-#: The shared sprite atlas folder. Xcode copies every file in it into the app.
+#: The shared sprite atlas folder. Debug copies every registered file; Release excludes comparisons.
 SPRITE_ATLAS = "sprites/atlas"
 #: The app target's folder-synchronised groups, relative to the project's apple/ folder.
 APP_FOLDERS = ["sources", "../" + SPRITE_ATLAS]
@@ -125,7 +125,7 @@ def problems(root=ROOT):
     packaged = [str(path.relative_to(root)) for path in (root / "apple/sources").rglob("*")
                 if path.is_file() and (path.suffix in (".usdz", ".wav", ".png", ".rgba16f")
                     or (path.suffix == ".json" and path.is_relative_to(content)))]
-    # Every file in the shared atlas folder is packaged, so it may hold registered payloads only.
+    # The Debug atlas folder holds registered payloads only; Release absence is checked by startup tests.
     packaged += [str(path.relative_to(root)) for path in (root / SPRITE_ATLAS).rglob("*") if path.is_file()]
     same("Preflight assets versus packaged resources",
          literal(root, "apple/scripts/preflight.py", "ASSETS"), packaged)

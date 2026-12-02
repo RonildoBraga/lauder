@@ -145,6 +145,12 @@ def main():
             command.append("DEVELOPMENT_TEAM=" + os.environ["LAUDER_DEVELOPMENT_TEAM"])
         print("Building and running Swift Testing tests.", flush=True)
         run(command, output / "xcodebuild.log")
+        print("Checking optimized Release startup and resource isolation.", flush=True)
+        release = list(command)
+        release[release.index("Debug")] = "Release"
+        release[release.index(str(output / "Tests.xcresult"))] = str(output / "ReleaseTests.xcresult")
+        release += ["ENABLE_TESTABILITY=YES", "-only-testing:LauderTests/SpriteStartupTests"]
+        run(release, output / "release-startup.log")
     except BaseException:
         print(
             f"Check failed. Logs and any build/test results are retained locally at {output}.",

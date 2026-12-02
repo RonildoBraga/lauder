@@ -70,11 +70,9 @@ final class WorldCamera {
   func attach(to root: Entity) { root.addChild(entity) }
   func projection(aspect: Float) -> CameraProjection { rig.projection(aspect: aspect) }
 
-  #if DEBUG || LAUDER_HOUSE_LIGHTING_PREVIEW
-    func setExposure(_ exposure: Float) {
-      entity.components.set(ToneMappingComponent(exposure: exposure))
-    }
-  #endif
+  func setExposure(_ exposure: Float) {
+    entity.components.set(ToneMappingComponent(exposure: exposure))
+  }
 
   func update(
     hero: SIMD2<Float>, enemy: SIMD2<Float>, isFocused: Bool, heroElevation: Float = 0,

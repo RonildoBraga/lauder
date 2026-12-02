@@ -32,7 +32,7 @@ Use Xcode 27.2 and an iOS 27 or later iPhone Simulator. Follow [CONTRIBUTING.md]
 ./apple/scripts/playtest --sprite-pilot
 ```
 
-Debug retains a 3D control; `--sprite-pilot` selects the scene-sprite candidate. The assigned TestFlight delivery branch uses `LAUDER_HOUSE_LIGHTING_PREVIEW` in Release to open the native sunset/candle house; Debug comparison and capture controls remain excluded from Release. This configuration alone does not update a delivered TestFlight build. Use WASD, F Attack, Q Guard, Space Dodge, Tab Focus, Shift Sprint and Escape Pause in Simulator; the complete controller/touch mapping is in the [input contract](docs/prototype-plan.md#input-and-interaction-contract). Simulator controller enumeration does not prove live input forwarding.
+Debug retains a 3D control; `--sprite-pilot` selects the scene-sprite candidate. The maintainer selected the native sunset/candle house for normal Release builds ([ADR 0037](docs/decisions/0037-native-house-rendering.md)). Debug comparisons remain available, while their textures/maps and capture controls stay out of Release. This source decision alone does not update the delivered TestFlight build. Use WASD, F Attack, Q Guard, Space Dodge, Tab Focus, Shift Sprint and Escape Pause in Simulator; the complete controller/touch mapping is in the [input contract](docs/prototype-plan.md#input-and-interaction-contract). Simulator controller enumeration does not prove live input forwarding.
 
 ## Project structure
 

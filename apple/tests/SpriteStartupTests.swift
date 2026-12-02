@@ -67,8 +67,8 @@ struct SpriteStartupTests {
     }
   #endif
 
-  #if !DEBUG && LAUDER_HOUSE_LIGHTING_PREVIEW
-    @Test func releaseHousePreviewIgnoresDiagnosticAndSpriteOverrides() async throws {
+  #if !DEBUG
+    @Test func releaseHouseIgnoresDiagnosticAndSpriteOverrides() async throws {
       let name = "lauder-release-house-startup-" + UUID().uuidString
       let config = try #require(UserDefaults(suiteName: name))
       defer { config.removePersistentDomain(forName: name) }
@@ -85,34 +85,45 @@ struct SpriteStartupTests {
       defer { world.stop() }
       let start = world.run.hero.position
       await world.prepareSpritePilot(defaults: config)
-      #expect(world.spriteFailure == nil)
-      #expect(world.houseLightingEnabled)
+      #expect(world.spriteFailure == nil && world.houseLightingEnabled)
       #expect(!world.spriteEnabled && !world.sceneSpritesEnabled && !world.houseTexturesEnabled)
-      #expect(world.root.findEntity(named: "house-lighting") != nil)
-      #expect(world.root.findEntity(named: "house-lighting.shadow-blockers") != nil)
-      #expect(world.houseLightingValidationErrors.isEmpty)
+      let lighting = try #require(world.root.findEntity(named: "house-lighting"))
+      let blockers = try #require(world.root.findEntity(named: "house-lighting.shadow-blockers"))
+      #expect(lighting.isEnabledInHierarchy && blockers.isEnabledInHierarchy)
+      #expect(blockers.parent === lighting)
       #expect(
         world.root.findEntity(named: "duel.camera")?.components[ToneMappingComponent.self]?.exposure
           == 2)
-      let lighting = world.houseLightingSnapshot
-      #expect(lighting["sunEnabled"] as? Bool == true)
-      #expect(lighting["candlesEnabled"] as? Bool == true)
-      #expect(lighting["imageBasedLight"] as? String == "none")
-      let actors = try #require(lighting["actors"] as? [[String: Any]])
-      #expect(
-        actors.contains { $0["id"] as? String == "hero" && $0["zones"] as? [String] == ["outside"] }
-      )
-      #expect(actors.allSatisfy { $0["layersValid"] as? Bool == true })
-      let candles = try #require(lighting["candles"] as? [[String: Any]])
-      #expect(candles.count == 6)
-      for floor in ["cellar", "ground", "upper"] {
-        #expect(candles.filter { $0["zone"] as? String == floor }.count == 2)
-      }
-      #expect(candles.allSatisfy { $0["enabled"] as? Bool == false })
-      #expect(world.run.hero.position == start)
-      #expect(!world.isPaused)
+      let key = try #require(
+        lighting.findEntity(named: "house-lighting.sun.key") as? DirectionalLight)
+      let fill = try #require(
+        lighting.findEntity(named: "house-lighting.sun.fill") as? DirectionalLight)
+      #expect(key.isEnabledInHierarchy && fill.isEnabledInHierarchy)
+      #expect(key.components[DirectionalLightComponent.Shadow.self] != nil)
+      #expect(fill.components[DirectionalLightComponent.Shadow.self] == nil)
+      #expect(world.run.hero.position == start && !world.isPaused)
       #expect(world.projection(aspect: 1).orthographicHeight != nil)
     }
+
+    @Test func releaseContainsOnlyRuntimeLightingAssets() throws {
+      for (name, ext) in [
+        ("house-level", "json"), ("mannequin", "json"), ("house-lighting", "json"),
+        ("house-indirect", "rgba16f"), ("sword-swing", "wav"), ("strike-body", "wav"),
+        ("strike-block", "wav"),
+      ] {
+        let url = try #require(Bundle.main.url(forResource: name, withExtension: ext))
+        #expect(try Data(contentsOf: url).count > 0)
+      }
+      let enumerator = try #require(
+        FileManager.default.enumerator(at: Bundle.main.bundleURL, includingPropertiesForKeys: nil))
+      let files = enumerator.compactMap { ($0 as? URL)?.lastPathComponent }
+      let excluded = [
+        "mannequin-atlas", "sentry-atlas", "house-sprites", "candle-pilot",
+        "room-comparison", "house-pilot",
+      ]
+      #expect(!files.contains { file in excluded.contains { file.hasPrefix($0) } })
+    }
+
   #endif
 
 }

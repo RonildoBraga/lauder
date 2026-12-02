@@ -2,7 +2,7 @@
 
 ## Current prototype
 
-The current experiment seeks the nostalgic readability of classic isometric games using pre-rendered characters and house parts over a 3D world. The camera is orthographic at 35° downward pitch and 45° yaw. Movement and combat facing remain continuous while actor pictures select eight directions. Collision, elevation, navigation and cutaway policy remain runtime systems.
+The current house seeks nostalgic isometric readability with a fixed orthographic camera at 35° downward pitch and 45° yaw. The maintainer selected the native sunset/candle view from build 60 for normal Release ([ADR 0037](decisions/0037-native-house-rendering.md)): simple 3D surfaces and animated basic rigs, with continuous movement/facing and clear room cutaways. Pre-rendered eight-direction actor and modular-house images remain a Debug comparison. Collision, elevation, navigation and cutaway policy remain runtime systems.
 
 The [Blender-authored house migration](decisions/0031-blender-level-authoring.md) changes content authoring, not the chosen gameplay or artwork: one saved level exports the layout, visual hierarchy, simple collision volumes and room/section markers. The [asset pipeline](sprite-asset-pipeline.md) is the current production contract; the [plan](prototype-plan.md) distinguishes this candidate from the delivered TestFlight control. The older workshop texture preview is a separate Debug comparison, not a second authored world.
 

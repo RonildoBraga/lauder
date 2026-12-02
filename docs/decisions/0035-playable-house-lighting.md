@@ -2,6 +2,8 @@
 
 **Date:** 1 December 2026. **Status:** assigned preview; permanent renderer adoption remains a review gate. **Tracking:** [#339](https://github.com/RonildoBraga/lauder/issues/339). The [plan](../prototype-plan.md) owns validation and delivery status.
 
+**Later decision:** [ADR 0037](0037-native-house-rendering.md) adopts the native sunset/candle renderer for normal Release; sprite/room/candle comparisons remain Debug-only. Original checkpoint results below retain their original source and scope.
+
 ## Context and scope
 
 After accepting the corrected dark room appearance, the maintainer requested the full house with sunset outside, candlelight inside and a walkable phone preview. Preserve the current gameplay, architecture, aligned levels, stairs and cutaway/interior-concealment policies. This assignment authorises a signed cable preview, not merge, TestFlight or retirement of sprites.
