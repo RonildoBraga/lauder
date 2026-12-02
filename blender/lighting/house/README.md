@@ -10,6 +10,8 @@ Production uses baked house images, neutral actor images and a small RGB tint fi
 
 The authored sunset SUNs have shadows off for the retained source preview. The **derived Cycles bake enables their physical shadows**, without changing the saved source, to prevent sunlight passing through a closed roof or wall. The receipt records both settings. Candle shadows and bounce use the same saved light positions and colours. Fresh images are captured in their actual world placement, not as independently lit cubes at the origin. Identical pixel payloads may share atlas rectangles; visibility and depth ownership remain per instance.
 
+Lit captures keep AgX and the resolved exposure. Unlit caps/context/cues use Standard, zero exposure and no denoising to preserve declared sRGB colours. Cutaway base tops and doorway jambs use camera-only authored section colour; their non-camera surface and every physical blocker remain. Both colour pipelines and derived section owners are checked in the capture receipt.
+
 ## Actor tint field
 
 After the checked level export, run from the repository root using the installed Blender executable:
@@ -27,6 +29,14 @@ The actual saved-owner/coplanar-shadow regression is also available in headless 
 blender --background --factory-startup --python-exit-code 1 --python blender/lighting/house/test-capture-blender.py -- --output .local/house-owner-proof-fresh
 blender --background --factory-startup --python-exit-code 1 --python blender/lighting/house/test-probe-blender.py -- --output .local/house-probe-proof-fresh
 ```
+
+After a fresh current-source geometry export, check section readability, unchanged lit-floor transport, alpha/geometry and literal unlit colours:
+
+```sh
+blender --background --factory-startup --python-exit-code 1 --python sprites/scripts/test-house-appearance-blender.py -- --layout .local/house-layout/geometry.json --output .local/house-appearance-proof-fresh
+```
+
+These Blender-rendered regressions run manually; `./scripts/check` runs portable contracts and Xcode tests without Blender. Record actual headless results separately rather than treating a passing schema/CI check as rendered bake verification.
 
 It checks every current capture owner and compares the cellar slab with its saved source, including a deliberately incorrect duplicate-shadow control. The probe control uses the production sampler with a point light at each opposite grid corner to verify both world axes independently of the portable asymmetric-row fixture. The capture control also verifies exact rendered RGBA equality for the unlit sealing cap with physical lights on and off, and a uniform opaque cap colour.
 

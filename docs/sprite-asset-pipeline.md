@@ -18,7 +18,7 @@ Edit the saved house through its [authoring guide](../blender/levels/house/READM
 
 The world basis is Blender `(x,y,z)` to runtime `(-x,z,y)` in metres. Spatial exports use the existing six-decimal metre grid and checked transforms. The bounded schema supports the existing box geometry, primitive materials and −1/0/1 floors; this migration does not introduce arbitrary mesh collision, navigation baking, streaming or a second spatial framework.
 
-The production bridge is saved Blender source → checked level JSON → actual Swift-resolved geometry snapshot → Blender part capture. `house-pilot --export-sprites` records the runtime Float32 transforms, cap geometry and stable identities before atlas loading. The snapshot is a derived capture artifact, not an editable map. Do not duplicate its geometry/matrix resolver in a new importer.
+The production bridge is saved Blender source → checked level JSON → actual Swift-resolved geometry snapshot → Blender part capture. `house-pilot --export-sprites` builds the current sources and records the runtime Float32 transforms, cap geometry and stable identities before atlas loading. It rejects `--app` reuse for this producer. Keep its `input-binding.json` beside the geometry: capture checks frozen build sources, executable/resource binding and geometry hash, then consumes that capture-time provenance instead of stamping current code onto an old export. The snapshot is a derived capture artifact, not an editable map.
 
 ## Actor images and depth
 
@@ -36,6 +36,8 @@ Actors use a neutral/softly shaded family and a small baked per-floor RGB field 
 
 Field rows increase in runtime Z and columns in X, starting at the first cell centre. Convert PNG's top/high-V row order to that logical order by reversing its rows; the probe UV and world coordinates remain unchanged. Verify orientation with asymmetric data and actual corner-light probe controls.
 
+Portable field bounds match the runtime: 2–128 samples per axis, at most 10,000 cells and finite origin coordinates within ±100 metres. The receipt records actual exposure, view transform, look, display and gamma after applying the resolved recipe; validation checks those settings and the recipe fingerprint.
+
 Ordinary terrain/cues may retain simple 3D materials and shadowless outdoor lights. Production sprites use unlit materials. Runtime light changes cannot update their baked appearance; a lighting edit requires the affected source export and genuine captures.
 
 ## House images
@@ -44,7 +46,9 @@ Capture each visual owner at its actual world placement in the full physical hou
 
 Share house pixels only after proving equality. Keep every instance's transform, depth and visibility metadata independent. Do not bake a particular camera-cut state or movable door into the floor. Verify the outside/inside doorway boundary, both stairs, all floors and restored cutaways with actual rendered controls. An outside cutaway must not reveal interior props or actors.
 
-Capture unlit caps, context strips and cues with pure Emission surfaces. Verify actual lights-on/off pixel equality so an exterior sealing image cannot reflect interior candle patterns. Preserve the physical lit surface path independently.
+Capture unlit caps, context strips and cues with pure Emission, Standard view transform, no exposure offset and no denoising. This retains declared sRGB colours; a denoiser can corrupt tiny constant-colour cues. Verify lights-on/off pixel equality so a sealing image cannot reflect interior candle patterns. Lit surfaces retain AgX, the resolved exposure and denoising; record both actual pipelines.
+
+Cutaway wall-base tops and doorway jambs use authored architectural colour for camera rays, keeping their original physical surface for other rays. Derive those owners from the exported wall/doorway relationships; do not maintain building-specific ID exceptions. Physical neighbours continue to block light. This deliberate section treatment makes exposed cut faces readable without baking a particular runtime cut state or revealing an interior.
 
 ## Packing budgets and provenance
 
@@ -69,4 +73,4 @@ Xcode packages canonical hero, shared sentry and house pages/manifests from `spr
 
 Preflight, source contracts and native Bundle tests reject missing/LFS-pointer/stale/orphan resources, conflicting names and mismatched hashes/dimensions. The offline sampler must compile from its recipe's source list separately from the app. Validate actual loaded textures, depth buffers, independent instances and clipping in addition to metadata. Missing production assets block play rather than falling back to a native renderer.
 
-Run `./scripts/check`, including actual optimized Release startup/asset tests, and ordinary rendered routes. Static captures do not establish traversal, lifecycle, physical controls or sustained efficiency. Phone acceptance and frame/GPU/memory/thermal measurements retain their actual workload and device conditions. No dynamic actor-shadow implementation or battery saving is established merely by selecting sprites; the [plan](prototype-plan.md) records those remaining gates.
+Run `./scripts/check`, including actual optimized Release startup/asset tests, and ordinary rendered routes. That portable/Xcode check does not launch Blender: the saved-owner, duplicate-shadow, light-isolation, probe-axis and section/Emission pixel regressions are separate manual headless checks in the [lighting guide](../blender/lighting/house/README.md). Static captures do not establish traversal, lifecycle, physical controls or sustained efficiency. Phone acceptance and frame/GPU/memory/thermal measurements retain their actual workload and device conditions; selecting sprites alone establishes no shadow method or battery saving.
