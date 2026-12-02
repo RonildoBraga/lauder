@@ -58,6 +58,7 @@ sprites/
     environment/house/   Independently visible house parts
     pilots/candle/      Bounded neutral idle-lighting diagnostic
   environment/           House capture recipe
+sounds/                  Downloaded CC0/CC BY sound library, manifest and validator, not yet packaged
 docs/                    Architecture, current plan, decisions and evidence
 scripts/check            Standard verification command
 ```

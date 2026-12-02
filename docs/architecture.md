@@ -59,7 +59,7 @@ Each actor carries its own floor/ramp context. Swept collision and the authored 
 
 Each guard carries doorway exposure history; rendering, Focus and combat consume the same resolved value. Reveal uses the portal band, while concealment waits for deeper clearance. This prevents visual cutaways from authorising concealed attacks. Retry and Restart preserve their documented progression distinctions. The [walkthrough](gameplay-script.md) owns the player-facing route; the [return-path regression report](reviews/sentry-return-recovery.md) preserves the retained flat-control fixture's earlier fix.
 
-Warnings preview the committed attack envelope, conservatively clipped to valid floors/scenery. They are cached by accepted action/origin/direction/topology, hidden on interruption or after wind-up, and never award damage. Sound consumes drained events once. Held hidden mannequin references still fit grips; their measurements do not certify visible sprite contact or CPU savings.
+Warnings preview the committed attack envelope, conservatively clipped to valid floors/scenery. They are cached by accepted action/origin/direction/topology, hidden on interruption or after wind-up, and never award damage. Sound consumes drained events once. Downloaded CC0 sounds chosen for later use sit unpackaged in the [sound library](../sounds/README.md), checked against its manifest. Held hidden mannequin references still fit grips; their measurements do not certify visible sprite contact or CPU savings.
 
 ## Rendering and asset ownership
 

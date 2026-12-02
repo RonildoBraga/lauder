@@ -110,6 +110,9 @@ def main():
             [sys.executable, "-I", "-B", "apple/scripts/make-sounds.py", "--check"],
             output / "sounds.log",
         )
+        print("Checking the imported sound library and its provenance.", flush=True)
+        run([sys.executable, "-I", "-B", "sounds/scripts/validate.py"], output / "sound-library.log")
+        run([sys.executable, "-I", "-B", "sounds/scripts/test-validate.py"], output / "sound-library-tests.log")
         print("Checking the generated app icon.", flush=True)
         run(
             [sys.executable, "-I", "-B", "apple/scripts/make-app-icon.py", "--check"],
