@@ -22,7 +22,7 @@
       #expect(snapshot.boxes.allSatisfy { !$0.id.isEmpty })
       #expect(Set(snapshot.boxes.map(\.id)).count == snapshot.boxes.count)
       #expect(
-        capture.frames.count < snapshot.boxes.count, "Repeated primitives must share pictures")
+        capture.frames.count <= snapshot.boxes.count, "Every capture must have a live owner")
       for required in [
         "environment.section.house.cap", "environment.workshop-mark",
         "environment.service-mark", "environment.stairs.0", "environment.stairs.1",
@@ -60,14 +60,13 @@
       #expect(stage.sectionValidationErrors.isEmpty)
     }
 
-    @Test func spriteOwnersRetainTheirBoundsAndCannotLoadTheOldWorkshopConcurrently() async throws {
+    @Test func spriteOwnersRetainTheirBoundsAndRepeatedPreparationIsIdempotent() async throws {
       let stage = DuelStage()
       let snapshot = stage.houseSpriteSnapshot
       try await stage.enableHouseSprites()
       #expect(stage.houseSpritePieceCount == snapshot.boxes.count)
       #expect(stage.houseSpriteRGBABytes == (try atlas()).rgba8BaseBytes)
       #expect(stage.sectionValidationErrors.isEmpty)
-      await #expect(throws: SpriteAtlas.Failure.self) { try await stage.enableHouseTextures() }
       for box in snapshot.boxes {
         let image = try #require(stage.root.findEntity(named: box.id + ".sprite") as? ModelEntity)
         #expect(image.components[CollisionComponent.self] == nil)
@@ -109,22 +108,12 @@
       #expect(!stage.interiorVisible && !room.isEnabledInHierarchy)
     }
 
-    @Test func concurrentRendererRequestsCannotPrepareBothAppearances() async {
+    @Test func concurrentSpriteRequestsShareOnePreparedAppearance() async throws {
       let stage = DuelStage()
-      let sprites = Task { @MainActor in
-        do {
-          try await stage.enableHouseSprites()
-          return true
-        } catch { return false }
-      }
-      let textures = Task { @MainActor in
-        do {
-          try await stage.enableHouseTextures()
-          return true
-        } catch { return false }
-      }
-      let results = await [sprites.value, textures.value]
-      #expect(results.filter { $0 }.count == 1)
+      async let first: Void = stage.enableHouseSprites()
+      async let second: Void = stage.enableHouseSprites()
+      _ = try await (first, second)
+      #expect(stage.houseSpritePieceCount == stage.houseSpriteSnapshot.boxes.count)
       #expect(stage.sectionValidationErrors.isEmpty)
     }
   }

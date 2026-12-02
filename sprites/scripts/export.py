@@ -2,6 +2,7 @@
 """Bake the bounded mannequin pilot headlessly; validate the complete set before publishing."""
 import argparse
 import datetime
+import hashlib
 import itertools
 import json
 import math
@@ -50,7 +51,7 @@ def canvases(frames, recipe, ppm):
     return result
 
 
-def layout(frames, canvas, maximum):
+def shelves(frames, canvas, maximum):
     pages, positions = [], {}
     # First-fit shelves reuse transparent-margin space left in earlier rows and pages.
     # Heights descend, so an existing shelf never grows or shifts a placed frame.
@@ -81,6 +82,69 @@ def layout(frames, canvas, maximum):
         positions[frame["id"]] = index, [x, y, width, height]
     sizes = [[math.ceil(page[key] / 4) * 4 for key in ("width", "height")] for page in pages]
     return sizes, positions
+
+
+def rectangles(frames, canvas, maximum):
+    """Deterministic, non-rotating best-short-side placement into free rectangles."""
+    pages, positions = [], {}
+    ordered = sorted(frames, key=lambda f: (-max(canvas[f['id']]),
+                     -math.prod(canvas[f['id']]), f['id']))
+    for frame in ordered:
+        width, height = canvas[frame['id']]
+        if not (0 < width <= maximum and 0 < height <= maximum):
+            raise ValueError("A fixed-scale packed frame exceeds the bounded page")
+        choices = [(min(w-width, h-height), max(w-width, h-height), i, y, x)
+                   for i, page in enumerate(pages) for x, y, w, h in page['free']
+                   if width <= w and height <= h]
+        if choices:
+            _, _, index, y, x = min(choices)
+        else:
+            index, x, y = len(pages), 0, 0
+            pages.append({'width': 0, 'height': 0, 'free': [(0, 0, maximum, maximum)]})
+        page = pages[index]
+        remaining = []
+        for a, b, w, h in page['free']:
+            if x >= a+w or x+width <= a or y >= b+h or y+height <= b:
+                remaining.append((a, b, w, h))
+                continue
+            if x > a: remaining.append((a, b, x-a, h))
+            if x+width < a+w: remaining.append((x+width, b, a+w-x-width, h))
+            if y > b: remaining.append((a, b, w, y-b))
+            if y+height < b+h: remaining.append((a, y+height, w, b+h-y-height))
+        remaining = sorted(set(remaining))
+        page['free'] = [r for r in remaining if not any(
+            q != r and q[0] <= r[0] and q[1] <= r[1]
+            and q[0]+q[2] >= r[0]+r[2] and q[1]+q[3] >= r[1]+r[3]
+            for q in remaining)]
+        page['width'], page['height'] = max(page['width'], x+width), max(page['height'], y+height)
+        positions[frame['id']] = index, [x, y, width, height]
+    return ([[math.ceil(page[key]/4)*4 for key in ('width', 'height')] for page in pages], positions)
+
+
+def layout(frames, canvas, maximum, max_pages=8):
+    # Both retain every pixel, crop and pivot. Select by allocated bytes, never by resizing.
+    limits = sorted({maximum} | {n for n in range(1024, maximum+1, 128)
+                                if n >= max(max(v) for v in canvas.values())})
+    choices = [pack(frames, canvas, limit) for limit in limits for pack in (shelves, rectangles)]
+    choices = [result for result in choices if max_pages is None or len(result[0]) <= max_pages]
+    if not choices:
+        raise ValueError(f"Fixed-scale captures require more than {max_pages} atlas pages")
+    return min(choices, key=lambda result: (sum(w*h for w, h in result[0]), len(result[0])))
+
+
+def identical_pixels(frames, images):
+    """Share image payloads only; distinct animation/depth/ownership metadata survives."""
+    unique, aliases, seen = [], {}, {}
+    for frame in sorted(frames, key=lambda f: f['id']):
+        width, height, pixels = images[frame['id']]
+        key = width, height, hashlib.sha256(pixels).hexdigest()
+        original = seen.get(key)
+        if original is None:
+            original = frame['id']
+            seen[key] = original
+            unique.append(frame)
+        aliases[frame['id']] = original
+    return unique, aliases
 
 
 def crop_bounds(bounds, size, gutter):
@@ -173,7 +237,7 @@ def main():
         raise ValueError("A source/recipe/tool changed during capture; refusing publication")
     staging = folder / "atlas"
     staging.mkdir()
-    crops = {}
+    crops, images = {}, {}
     for frame in frames:
         w, h, pixels = read(folder / (frame["id"] + ".png"))
         if [w, h] != canvas[f"{frame['clip']}.d{frame['direction']}"]["size"]:
@@ -182,7 +246,13 @@ def main():
         if bounds is None:
             raise ValueError("Empty rendered pose: " + frame["id"])
         crops[frame["id"]] = crop_bounds(bounds, [w, h], recipe["packingGutterPixels"])
-    sizes, positions = layout(frames, {key: value[2:] for key, value in crops.items()}, recipe["maximumPageDimension"])
+        crop = crops[frame["id"]]
+        images[frame["id"]] = (*crop[2:], bleed(*crop[2:], crop_pixels(pixels, w, crop), recipe["colourBleedPixels"]))
+    unique, aliases = identical_pixels(frames, images)
+    sizes, positions = layout(unique, {key: value[2:] for key, value in crops.items()},
+                              recipe["maximumPageDimension"],
+                              max_pages=8 if args.tier == recipe["runtimeTier"] else None)
+    positions = {frame["id"]: positions[aliases[frame["id"]]] for frame in frames}
     allocation = sum(w * h * 4 for w, h in sizes)
     if args.tier == recipe["runtimeTier"] and allocation > recipe["maximumRuntimeRGBABytes"]:
         raise ValueError(f"Runtime gate failed after lossless fixed-scale packing: {allocation} RGBA8 bytes")
@@ -216,6 +286,7 @@ def main():
         left, top = canvas[f"{frame['clip']}.d{frame['direction']}"]["projectedOrigin"]
         pivot = canvas[f"{frame['clip']}.d{frame['direction']}"]["pivot"]
         item.update(page=page, rect=rect, crop=crop, pivot=[pivot[0] - crop[0], pivot[1] - crop[1]], alphaBounds=bounds,
+                    pixelsSHA256=hashlib.sha256(pixels).hexdigest(),
                     projectedLandmarks={name: [project(point, recipe)[0] * ppm - left - crop[0], top - project(point, recipe)[1] * ppm - crop[1]]
                                         for name, point in frame["landmarks"].items()})
         metadata.append(item)

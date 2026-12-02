@@ -12,7 +12,7 @@ import sys
 sys.dont_write_bytecode = True
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from png import alpha_bounds, bleed, read, write
-from export import layout, crop_bounds, crop_pixels
+from export import layout, crop_bounds, crop_pixels, identical_pixels
 spec=importlib.util.spec_from_file_location('house_validate',Path(__file__).with_name('house-validate.py'))
 house=importlib.util.module_from_spec(spec);spec.loader.exec_module(house)
 
@@ -21,7 +21,7 @@ def plan(source,recipe):
     boxes={house.archetype(b):b for b in source['boxes']}
     return [{'id':name,'clip':'house','direction':0,'sample':index,
              'box':{'name':name,'position':[0,0,0],**{k:box[k] for k in ('size','rotation','colour')}},
-             'unlit':box['unlit'],'canvas':house.canvas(box,recipe)}
+             'unlit':box['unlit'],'placement':box,'canvas':house.canvas(box,recipe)}
             for index,(name,box) in enumerate(sorted(boxes.items()))]
 
 
@@ -31,22 +31,22 @@ def main():
     parser.add_argument('--output',type=Path,required=True,help='fresh ignored local capture directory')
     parser.add_argument('--blender',type=Path,default=Path('/Applications/Blender.app/Contents/MacOS/Blender'))
     parser.add_argument('--publish',action='store_true')
-    parser.add_argument('--plan-only',action='store_true',help='report full-canvas upper bound without rendering or writing')
+    parser.add_argument('--plan-only',action='store_true',help='estimate full-canvas packing without rendering or writing; cropping can change packing')
     args=parser.parse_args()
     root=house.ROOT;recipe=house.resolve_recipe(json.loads((root/house.RECIPE).read_text()),root)
+    code=house.geometry_binding(args.layout,root)
     source=house.geometry(json.loads(args.layout.read_text()))
     frames=plan(source,recipe)
     dimensions,_=layout(frames,{f['id']:f['canvas']['size'] for f in frames},recipe['maximumPageDimension'])
     if args.plan_only:
         print(json.dumps({'instances':len(source['boxes']),'archetypes':len(frames),
-                          'fullCanvasRGBAUpperBound':sum(w*h*4 for w,h in dimensions),'pages':dimensions}))
+                          'fullCanvasPackingEstimateRGBABytes':sum(w*h*4 for w,h in dimensions),'pages':dimensions}))
         return
     folder=args.output.resolve()
     if not folder.is_relative_to((root/'.local').resolve()) or folder.exists():
         parser.error('Capture into a fresh ignored .local directory')
     folder.mkdir(parents=True)
     before={name:house.sha(root/name) for name in house.TOOLS}
-    code={name:house.sha(root/name) for name in house.CODE}
     job={'recipe':recipe,'frames':frames}
     (folder/'job.json').write_bytes(house.canonical(job))
     with (folder/'blender.log').open('w') as stream:
@@ -75,7 +75,9 @@ def main():
         if any(original[i:i+4]!=image[i:i+4] for i in range(0,len(image),4) if original[i+3]):
             raise ValueError('Packing altered visible captured pixels')
         images[frame['id']]=image;crops[frame['id']]=crop;sizes[frame['id']]=crop[2:]
-    dimensions,positions=layout(frames,sizes,recipe['maximumPageDimension'])
+    unique, aliases = identical_pixels(frames, {name:(*sizes[name], image) for name,image in images.items()})
+    dimensions,positions=layout(unique,sizes,recipe['maximumPageDimension'])
+    positions={frame['id']:positions[aliases[frame['id']]] for frame in frames}
     logical=sum(w*h*4 for w,h in dimensions)
     if logical>recipe['maximumRGBABytes']:
         raise ValueError('Whole-house capture exceeds explicit32MiB bound; preserve failed output')
@@ -91,7 +93,9 @@ def main():
         crop=crops[name];canvas=frame['canvas']
         metadata.append({'id':name,'page':page,'rect':rect,'crop':crop,'sourceSize':canvas['size'],
                          'pivot':[canvas['pivot'][i]-crop[i] for i in range(2)],
-                         'alphaBounds':alpha_bounds(w,h,image),'box':frame['box'],'unlit':frame['unlit']})
+                         'alphaBounds':alpha_bounds(w,h,image),'box':frame['box'],'unlit':frame['unlit'],
+                         'placement':frame['placement']['position'],
+                         'pixelsSHA256':hashlib.sha256(image).hexdigest()})
     page_records=[]
     for index,(pixels,size) in enumerate(zip(pages,dimensions)):
         name=f'house-sprites-{index}.png';write(stage/name,*size,pixels)

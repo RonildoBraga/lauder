@@ -78,13 +78,18 @@ class ProfileTests(unittest.TestCase):
                 with self.subTest(name=name, field=field), self.assertRaises(ValueError):
                     validate_capture_lights(changed, render)
 
-    def test_every_pixel_pipeline_fingerprints_world_and_shared_profile(self):
+    def test_neutral_actor_capture_fingerprints_profile_without_world_coupling(self):
         root = Path(__file__).resolve().parents[2]
         sys.path.insert(0, str(root / "sprites/scripts"))
         import validate
         for actor in ("hero", "sentry"):
             recipe = json.loads((root / validate.family(actor)["recipe"]).read_text())
-            self.assertTrue({WORLD_SOURCE, PROFILE_TOOL} <= set(validate.inputs(recipe)))
+            self.assertIn(PROFILE_TOOL, validate.inputs(recipe))
+            self.assertNotIn(WORLD_SOURCE, validate.inputs(recipe))
+            effective=resolve_recipe(recipe,root)
+            self.assertEqual(effective["render"]["key"]["colour"],[1,1,1])
+            self.assertEqual(effective["render"]["fill"]["colour"],[1,1,1])
+            self.assertEqual(effective["render"]["exposure"],0)
 
 
 if __name__ == "__main__":

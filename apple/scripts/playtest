@@ -24,7 +24,6 @@ import subprocess
 import sys
 import tempfile
 import time
-import uuid
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.dont_write_bytecode = True
@@ -34,9 +33,6 @@ from preflight import check_assets, iphone_simulator, mask  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 BUNDLE = "com.ronildo.lauder"
 SCENARIOS = ["outdoor-journey", "outdoor-defence", "outdoor-recovery", "outdoor-focus", "outdoor-sprint", "outdoor-lunge", "outdoor-shortcut", "outdoor-retreat", "outdoor-pursuit", "outdoor-pressure", "outdoor-wall-contact", "outdoor-cutaway", "outdoor-recovery-detour"]
-CAMERA_PITCHES = ["30.5", "35", "40"]
-CAMERA_PROJECTIONS = ["perspective", "orthographic"]
-VISUAL_STYLES = ["continuous", "stepped", "held"]
 
 
 def say(message):
@@ -45,31 +41,6 @@ def say(message):
 
 def run(command, **options):
     return subprocess.run(command, capture_output=True, text=True, **options)
-
-
-def camera_arguments(pitch, projection=None):
-    return ((["-LauderCameraPitch", pitch] if pitch else [])
-            + (["-LauderCameraProjection", projection] if projection else []))
-
-
-def presentation_arguments(pitch=None, projection=None, style=None, sprite_pilot=False, house_textures=False,
-                           house_lighting=False):
-    """P0 uses the agreed camera in both arms; historical camera studies stay available."""
-    if house_lighting:
-        if sprite_pilot or house_textures or style or pitch not in (None, "35") or projection not in (None, "orthographic"):
-            raise SystemExit("House lighting requires native 3D, 35 degrees and orthographic projection.")
-        return camera_arguments("35", "orthographic") + ["-LauderHouseLighting", "YES"]
-    if house_textures and not sprite_pilot:
-        raise SystemExit("House textures require --sprite-pilot for the matched comparison.")
-    if sprite_pilot:
-        if pitch not in (None, "35") or projection not in (None, "orthographic") or style:
-            raise SystemExit("The sprite pilot requires 35 degrees, orthographic projection and no P0 style override.")
-        return camera_arguments("35", "orthographic") + ["-LauderSpritePilot", "YES"] + (["-LauderHouseTextures", "YES"] if house_textures else [])
-    if style:
-        if pitch not in (None, "35") or projection not in (None, "orthographic"):
-            raise SystemExit("The P0 visual comparison requires 35 degrees and orthographic projection.")
-        return camera_arguments("35", "orthographic") + ["-LauderVisualStyle", style]
-    return camera_arguments(pitch, projection)
 
 
 def simulator():
@@ -179,18 +150,18 @@ def capture(device, mark, number, scenario, folder):
 
 
 def collect_sprite_trace(source, destination, summary, *, atlas_path=None):
-    """A requested candidate must record real loaded resources and visible card bindings."""
+    """Every route records actual shared sprite resources and depth bindings."""
     if not source.is_file():
-        raise SystemExit("Requested sprite pilot produced no sprite trace.")
+        raise SystemExit("Scene sprites produced no sprite trace.")
     shutil.copy(source, destination)
     records = [json.loads(line) for line in source.read_text().splitlines() if line.strip()]
     headers = [r for r in records if r.get("record") == "resources"]
     frames = [r for r in records if r.get("record") == "frame"]
     atlas = json.loads(Path(atlas_path or ROOT / "sprites/atlas/mannequin-atlas.json").read_text())
     pages = atlas["pages"]
-    if summary.get("renderer") != "sprite-pilot" or summary.get("gripMeasurement") != "hidden-3D-reference-only":
-        raise SystemExit("Requested sprite pilot ran the wrong renderer or grip measurement.")
-    if len(headers) != 1 or headers[0].get("renderer") != "sprite-pilot" \
+    if summary.get("renderer") != "scene-sprites" or summary.get("gripMeasurement") != "hidden-3D-reference-only":
+        raise SystemExit("Scene sprites ran the wrong renderer or grip measurement.")
+    if len(headers) != 1 or headers[0].get("renderer") != "scene-sprites" \
             or headers[0].get("uniqueTextureResources") != len(pages) \
             or len(headers[0].get("textures", [])) != len(pages):
         raise SystemExit("Sprite trace is missing its actual shared-resource header.")
@@ -226,12 +197,7 @@ def collect_sprite_trace(source, destination, summary, *, atlas_path=None):
             raise SystemExit("Sprite route has a missing or unstable actual depth mesh digest.")
 
 
-def play(device, scenario, folder, timeout, camera_pitch=None, camera_projection=None, visual_style=None,
-         sprite_pilot=False, house_textures=False, house_lighting=False):
-    arguments = presentation_arguments(camera_pitch, camera_projection, visual_style, sprite_pilot, house_textures, house_lighting)
-    lighting_token = str(uuid.uuid4()) if house_lighting else None
-    if lighting_token:
-        arguments += ["-LauderHouseLightingToken", lighting_token]
+def play(device, scenario, folder, timeout):
     run(["xcrun", "simctl", "terminate", device, BUNDLE])
     results = documents(device) / scenario
     shutil.rmtree(results, ignore_errors=True)
@@ -240,8 +206,7 @@ def play(device, scenario, folder, timeout, camera_pitch=None, camera_projection
     recorder = start_recording(device, video)
     say(f"Playing {scenario}.")
     try:
-        launched = run(["xcrun", "simctl", "launch", device, BUNDLE, "-LauderPlaytest", scenario,
-                        *arguments])
+        launched = run(["xcrun", "simctl", "launch", device, BUNDLE, "-LauderPlaytest", scenario])
         if launched.returncode:
             raise SystemExit(f"Launch failed: {launched.stderr.strip()}")
         summary_file = results / "summary.json"
@@ -273,25 +238,16 @@ def play(device, scenario, folder, timeout, camera_pitch=None, camera_projection
         stop_recording(recorder)
         run(["xcrun", "simctl", "terminate", device, BUNDLE])
     summary = json.loads(summary_file.read_text())
-    if house_lighting:
-        lighting_file = documents(device).parent / "house-lighting-comparison.json"
-        lighting = json.loads(lighting_file.read_text())
-        if lighting.get("token") != lighting_token or lighting.get("staticFixture"):
-            raise SystemExit("Requested playable house lighting missed its current readiness record.")
-        shutil.copy(lighting_file, folder / f"{scenario}-lighting.json")
-        if summary.get("houseLightingFrames") != summary.get("frames"):
-            raise SystemExit("House lighting was not validated on every gameplay frame.")
     shutil.copy(summary_file, folder / f"{scenario}-summary.json")
     shutil.copy(results / "trace.csv", folder / f"{scenario}-trace.csv")
     shutil.copy(results / "opponents.csv", folder / f"{scenario}-opponents.csv")
-    if sprite_pilot:
-        if not house_textures and (summary.get("sceneSpriteFrames") != summary.get("frames")
-                or summary.get("houseSpritePieces", 0) <= 0
-                or summary.get("sentryResourceFamilies") != 1
-                or not 0 < summary.get("sceneSpriteRGBABytes", 0) <= 112 * 1024 * 1024):
-            raise SystemExit("Requested scene sprites missed an actor, house part or shared-resource gate.")
-        collect_sprite_trace(results / "sprite-trace.jsonl",
-                             folder / f"{scenario}-sprite-trace.jsonl", summary)
+    if (summary.get("sceneSpriteFrames") != summary.get("frames")
+            or summary.get("houseSpritePieces", 0) <= 0
+            or summary.get("sentryResourceFamilies") != 1
+            or not 0 < summary.get("sceneSpriteRGBABytes", 0) <= 112 * 1024 * 1024):
+        raise SystemExit("Scene sprites missed an actor, house part or shared-resource gate.")
+    collect_sprite_trace(results / "sprite-trace.jsonl",
+                         folder / f"{scenario}-sprite-trace.jsonl", summary)
     return summary, images
 
 
@@ -311,10 +267,9 @@ def report(summary, images):
     say(f"    camera pitch {summary['cameraPitch']} degrees; offset {summary['cameraOffset']}")
     say(f"    projection {summary['cameraProjection']}; wind-up indicators {summary['warningsShown']}")
     say(f"    visible wind-ups {summary['windupsWarned']}/{summary['windupsObserved']}")
-    say(f"    renderer {summary.get('renderer', '3d')}; actual style {summary['visualStyle']}; base poses held/changed "
-        f"{summary['heldBasePoseFrames']}/{summary['changedBasePoseFrames']}; "
-        f"natural-grip gate {'PASS' if summary['naturalGripGatePassed'] else 'FAIL'} "
-        f"({summary.get('gripMeasurement', 'actual-3D')}; right {summary['maximumRightGripGap']:.4f} m, "
+    say(f"    renderer {summary['renderer']}; natural-grip gate "
+        f"{'PASS' if summary['naturalGripGatePassed'] else 'FAIL'} "
+        f"({summary['gripMeasurement']}; right {summary['maximumRightGripGap']:.4f} m, "
         f"left {summary['maximumLeftGripGap']:.4f} m)")
     for image in images:
         say(f"    still: {image.relative_to(ROOT) if image.is_relative_to(ROOT) else image}")
@@ -326,16 +281,6 @@ def main():
     parser.add_argument("--output", type=Path, help="results folder (default .local/playtest/<time>)")
     parser.add_argument("--timeout", type=int, default=600, help="seconds allowed per scenario")
     parser.add_argument("--list", action="store_true", help="list scenarios and exit")
-    parser.add_argument("--camera-pitch", choices=CAMERA_PITCHES,
-                        help="Debug-only camera comparison; default is 35 degrees")
-    parser.add_argument("--camera-projection", choices=CAMERA_PROJECTIONS,
-                        help="Debug-only matched-scale projection comparison")
-    parser.add_argument("--visual-style", choices=VISUAL_STYLES,
-                        help="P0 comparison: continuous, stepped+snapped, or held travel with smooth facing/actions")
-    parser.add_argument("--sprite-pilot", action="store_true",
-                        help="P2 Debug-only sprite candidate; keep the fixed camera and collect its actual trace")
-    parser.add_argument("--house-textures", action="store_true", help="Debug-only baked workshop comparison; requires --sprite-pilot")
-    parser.add_argument("--house-lighting", action="store_true", help="Playable native sunset/candle lighting preview")
     options = parser.parse_args()
     if options.list:
         print("\n".join(SCENARIOS))
@@ -343,9 +288,6 @@ def main():
     unknown = [name for name in options.scenarios if name not in SCENARIOS]
     if unknown:
         raise SystemExit(f"Unknown scenario: {', '.join(unknown)}. Try --list.")
-
-    presentation_arguments(options.camera_pitch, options.camera_projection, options.visual_style,
-                           options.sprite_pilot, options.house_textures, options.house_lighting)
 
     check_assets()
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -359,9 +301,7 @@ def main():
             raise SystemExit("Install failed.")
     passed = True
     for scenario in options.scenarios:
-        summary, images = play(device, scenario, folder, options.timeout, options.camera_pitch,
-                               options.camera_projection, options.visual_style, options.sprite_pilot, options.house_textures,
-                               options.house_lighting)
+        summary, images = play(device, scenario, folder, options.timeout)
         report(summary, images)
         passed = passed and summary["passed"]
     shown = folder.relative_to(ROOT) if folder.is_relative_to(ROOT) else folder

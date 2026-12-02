@@ -1,134 +1,140 @@
 #!/usr/bin/env python3
-"""Mutation tests for house-owner binding, physical occluders and linear GI data."""
+"""Offline field extent, floor/wall masking and malformed-payload regressions."""
 import copy
-import json
 import struct
-import sys
-import tempfile
-from pathlib import Path
 import unittest
-from unittest.mock import patch
-
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import contract
-
-
-class HouseLightingContractTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.value = json.loads((contract.ROOT/contract.OUTPUT).read_text())
-        cls.data = (contract.ROOT/contract.TEXTURE).read_bytes()
-        cls.world = json.loads((contract.ROOT/contract.WORLD).read_text())
-        cls.world_hash = contract.sha(contract.ROOT/contract.WORLD)
-
-    def reject(self, change, message):
-        value = copy.deepcopy(self.value)
-        change(value)
-        with self.assertRaisesRegex(ValueError, message):
-            contract.validate(value, self.data, self.world, self.world_hash)
-
-    def test_inset_exterior_gate_faces_the_room_without_sunset_leak(self):
-        # Actual service-gate faces lie inside the west wall's thickness.
-        self.assertEqual(contract.surface_zone([-18.11, 1.15, -3], [1, 0, 0], self.world), "ground")
-        self.assertEqual(contract.surface_zone([-18.19, 1.15, -3], [-1, 0, 0], self.world), "outside")
-        self.assertEqual(contract.surface_zone([2.15, 1.15, .75], [-1, 0, 0], self.world), "ground")
-        self.assertEqual(contract.surface_zone([2.15, 1.15, .75], [1, 0, 0], self.world), "outside")
-
-    def test_door_sampling_does_not_extend_beyond_portal_wall_or_floor(self):
-        for point in ([-18.11, 1.15, -5], [-18.31, 1.15, -3],
-                      [-18.11, 4.15, -3], [-18.11, -1.85, -3]):
-            self.assertEqual(contract.surface_zone(point, [1, 0, 0], self.world), "outside")
-        self.assertEqual(contract.surface_zone([-17.9, 1.15, -5], [1, 0, 0], self.world), "ground")
-        self.assertEqual(contract.surface_zone([-17.9, 4.15, -5], [1, 0, 0], self.world), "upper")
-        self.assertEqual(contract.surface_zone([-17.9, -1.85, -5], [1, 0, 0], self.world), "cellar")
-
-    def test_current_complete_resource(self):
-        stats = contract.validate(self.value, self.data, self.world, self.world_hash)
-        self.assertGreater(stats['nonblackPixels'], 100)
-
-    def test_resource_is_bound_to_exact_world(self):
-        self.reject(lambda v: v.update(worldSHA256='0'*64), 'stale world')
-
-    def test_missing_owner_surface(self):
-        self.reject(lambda v: v['parts'].pop(), 'incomplete box-owner')
-
-    def test_duplicated_owner_part(self):
-        self.reject(lambda v: v['parts'].append(v['parts'][0]), 'duplicate owner')
-
-    def test_world_coordinates_cannot_be_applied_twice(self):
-        def change(v):
-            for position in v['parts'][0]['positions']:
-                position[0] += 100
-        self.reject(change, 'original box')
-
-    def test_inverted_face(self):
-        self.reject(lambda v: v['parts'][0]['indices'].__setitem__(slice(0, 3), [0, 2, 1]), 'winding')
-
-    def test_duplicate_face_cannot_replace_another(self):
-        def change(v):
-            p = next(p for p in v['parts'] if len(p['indices']) >= 6)
-            p['indices'][3:6] = p['indices'][0:3]
-        self.reject(change, 'face area|overlapping global UV|blocker geometry')
-
-    def test_stage_gates_cannot_be_permanent_occluders(self):
-        def change(v):
-            next(p for p in v['parts'] if p['ownerScope'] == 'stage')['physical'] = True
-        self.reject(change, 'dynamic stage')
-
-    def test_missing_roof_blocker(self):
-        self.reject(lambda v: v['blockers']['indices'].__delitem__(slice(-3, None)), 'blocker geometry')
-
-    def test_outside_has_no_candle_indirect(self):
-        def change(v):
-            next(p for p in v['parts'] if p['zone'] == 'outside')['indirect'] = True
-        self.reject(change, 'lighting ownership')
-
-    def test_global_uv_collision(self):
-        def change(v):
-            p = next(p for p in v['parts'] if p['indirect'] and len(p['indices']) >= 6)
-            a, b = p['indices'][:3], p['indices'][3:6]
-            for dest, source in zip(b, a):
-                p['uvs'][dest] = p['uvs'][source]
-        self.reject(change, 'overlapping global UV')
-
-    def test_changed_authored_colour(self):
-        self.reject(lambda v: v['parts'][0].update(colour=[1, 0, 1]), 'authored material')
-
-    def test_two_shadowed_lights_per_floor(self):
-        self.reject(lambda v: v['lights'][0].update(zone='ground'), 'two lights per floor')
-
-    def test_atlas_hash_mismatch(self):
-        self.reject(lambda v: v['atlas'].update(sha256='0'*64), 'stale atlas')
-
-    def test_nonfinite_half_float_cannot_reach_gpu(self):
-        data = bytearray(self.data)
-        data[0:2] = struct.pack('<e', float('inf'))
-        value = copy.deepcopy(self.value)
-        value['atlas']['sha256'] = contract.digest(data)
-        with self.assertRaisesRegex(ValueError, 'invalid linear pixel'):
-            contract.validate(value, data, self.world, self.world_hash)
-
-    def test_current_source_and_producer_receipt(self):
-        contract.verify()
-
-    def test_additional_atlas_cannot_exceed_shared_budget(self):
-        with patch.object(contract.numeric, 'allocation', return_value={
-                'combinedBaseBytes': contract.numeric.MAXIMUM_BASE_BYTES}):
-            with self.assertRaisesRegex(ValueError, '112 MiB'):
-                contract.allocation()
-
-    def test_modified_receipt_is_rejected(self):
-        with tempfile.TemporaryDirectory(prefix='lauder-house-contract-') as path:
-            path = Path(path)
-            for name in (contract.OUTPUT, contract.TEXTURE, contract.RECEIPT):
-                (path/Path(name).name).write_bytes((contract.ROOT/name).read_bytes())
-            manifest = path/Path(contract.RECEIPT).name
-            record = json.loads(manifest.read_text())
-            record['controls']['zeroBounceSettings']['direct'] = True
-            manifest.write_bytes(contract.canonical(record))
-            with self.assertRaisesRegex(ValueError, 'zero-bounce'):
-                contract.verify(directory=path)
+from pathlib import Path
+import sys
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from contract import validate, floor_colours_from_png, render_settings, validate_render
 
 
-if __name__ == '__main__':
-    unittest.main()
+class FieldTests(unittest.TestCase):
+    def fixture(self):
+        world={'layout':{'buildingBounds':[0,0,1,1], 'levels':[
+            {'id':level,'floors':[[0,0,1,1]],'walls':[]} for level in [-1,0,1]]}}
+        data={'version':1,'minimum':.22,'outsideColour':[1,.8,.6],'floors':[
+            {'level':level,'origin':[.25,.25],'cellSize':.5,'width':2,'height':2,
+             'colours':[[.4,.3,.2] for _ in range(4)],'valid':[True]*4} for level in [-1,0,1]]}
+        return data,world
+
+    def grid_fixture(self,width=2,height=2,origin=(.25,.25)):
+        cell=.5
+        bounds=[origin[0]-cell/2,origin[1]-cell/2,
+                origin[0]-cell/2+width*cell,origin[1]-cell/2+height*cell]
+        world={'layout':{'buildingBounds':bounds,'levels':[
+            {'id':level,'floors':[bounds.copy()],'walls':[]} for level in [-1,0,1]]}}
+        data={'version':1,'minimum':.22,'outsideColour':[1,.8,.6],'floors':[
+            {'level':level,'origin':list(origin),'cellSize':cell,'width':width,'height':height,
+             'colours':[[.4,.3,.2] for _ in range(width*height)],'valid':[True]*(width*height)}
+            for level in [-1,0,1]]}
+        return data,world
+
+    def actual_render(self):
+        render=render_settings()
+        record={key:render[key] for key in
+                ('engine','samples','viewTransform','look','displayDevice','exposure','gamma')}
+        for key in ('exposure','gamma'):
+            record[key]=struct.unpack('>f',struct.pack('>f',render[key]))[0]
+        return record,render
+
+    def test_actual_colour_management_matches_resolved_recipe_binary32(self):
+        record,render=self.actual_render()
+        self.assertEqual(record['exposure'],struct.unpack('>f',struct.pack('>f',.63))[0])
+        validate_render(record,render)
+
+    def test_wrong_saved_or_adjacent_exposure_is_rejected(self):
+        record,render=self.actual_render()
+        bits=struct.unpack('>I',struct.pack('>f',record['exposure']))[0]
+        adjacent=struct.unpack('>f',struct.pack('>I',bits+1))[0]
+        for exposure in (1.0,.63,adjacent,float('nan'),True):
+            changed=copy.deepcopy(record);changed['exposure']=exposure
+            with self.subTest(exposure=exposure),self.assertRaisesRegex(ValueError,'actual exposure'):
+                validate_render(changed,render)
+
+    def test_wrong_or_missing_capture_colour_management_is_rejected(self):
+        record,render=self.actual_render()
+        for key,wrong in [('viewTransform','Standard'),('look','None'),('displayDevice','Display P3'),
+                          ('gamma',1.01),('samples',32),('engine','BLENDER_EEVEE_NEXT')]:
+            for value in (wrong,None):
+                changed=copy.deepcopy(record);changed[key]=value
+                with self.subTest(key=key,value=value),self.assertRaises(ValueError):
+                    validate_render(changed,render)
+
+    def test_runtime_grid_dimensions_are_enforced_before_publication(self):
+        for width,height in [(1,2),(2,1),(129,2),(2,129),(128,79)]:
+            data,world=self.grid_fixture(width,height)
+            with self.subTest(width=width,height=height),self.assertRaisesRegex(ValueError,'field allocation'):
+                validate(data,world)
+        for width,height in [(128,2),(2,128),(128,78)]:
+            data,world=self.grid_fixture(width,height)
+            self.assertEqual(validate(data,world)['cells'],3*width*height)
+
+    def test_runtime_origin_bounds_have_matching_canonical_extent(self):
+        for origin in [(100,-100),(-100,100)]:
+            data,world=self.grid_fixture(origin=origin)
+            validate(data,world)
+        for origin in [(100.0001,0),(0,-100.0001)]:
+            data,world=self.grid_fixture(origin=origin)
+            with self.subTest(origin=origin),self.assertRaisesRegex(ValueError,'sample coordinates'):
+                validate(data,world)
+
+    def test_png_rows_become_increasing_world_z_without_reversing_x(self):
+        # Two distinct X samples on each of three asymmetric PNG rows (high Z first).
+        pixels=bytes([10,11,12,255, 20,21,22,255,
+                      30,31,32,255, 40,41,42,255,
+                      50,51,52,255, 60,61,62,255])
+        expected=[[round(value/255,6) for value in colour]
+                  for colour in ([50,51,52],[60,61,62],[30,31,32],[40,41,42],[10,11,12],[20,21,22])]
+        self.assertEqual(floor_colours_from_png(2,3,pixels),expected)
+        self.assertEqual(floor_colours_from_png(2,1,pixels[:8]),expected[-2:])
+
+    def test_png_conversion_rejects_malformed_sample_dimensions(self):
+        for width,height,pixels in [(2,3,b'\0'*20),(True,1,b'\0'*4),(0,1,b''),(1,-1,b'')]:
+            with self.assertRaises(ValueError):floor_colours_from_png(width,height,pixels)
+
+    def test_complete_three_floor_field(self):
+        data,world=self.fixture();self.assertEqual(validate(data,world),{'floors':3,'cells':12})
+
+    def test_missing_duplicate_or_reordered_floor_rejected(self):
+        for levels in [[0,1],[-1,0,0],[1,0,-1]]:
+            data,world=self.fixture();data['floors']=[next(f for f in data['floors'] if f['level']==i) for i in levels]
+            with self.assertRaises(ValueError):validate(data,world)
+
+    def test_nonfinite_unbounded_and_wrong_channel_payloads_rejected(self):
+        for colour in [[float('nan'),0,0],[1.01,0,0],[-.01,0,0],[1,1],[True,0,0]]:
+            data,world=self.fixture();data['floors'][0]['colours'][0]=colour
+            with self.subTest(colour=colour),self.assertRaises(ValueError):validate(data,world)
+
+    def test_sample_count_and_allocation_are_bounded(self):
+        changes=[lambda f:f.update(width=10001),lambda f:f['colours'].pop(),lambda f:f['valid'].pop(),
+                 lambda f:f.update(cellSize=0),lambda f:f.update(origin=[0,0]),lambda f:f.update(width=True)]
+        for change in changes:
+            data,world=self.fixture();change(data['floors'][0])
+            with self.assertRaises(ValueError):validate(data,world)
+
+    def test_floor_hole_masks_actor_samples(self):
+        data,world=self.fixture();world['layout']['levels'][0]['floors']=[[0,0,1,.5]]
+        data['floors'][0]['valid']=[True,True,False,False]
+        validate(data,world)
+        data['floors'][0]['valid'][2]=True
+        with self.assertRaises(ValueError):validate(data,world)
+
+    def test_wall_cells_are_not_valid_interpolation_corners(self):
+        data,world=self.fixture();world['layout']['levels'][1]['walls']=[{'bounds':[0,0,.5,1]}]
+        data['floors'][1]['valid']=[False,True,False,True]
+        validate(data,world)
+        data['floors'][1]['valid'][0]=True
+        with self.assertRaises(ValueError):validate(data,world)
+
+    def test_unlit_or_black_floor_is_not_a_successful_candle_bake(self):
+        data,world=self.fixture();data['floors'][0]['colours']=[[0,0,0]]*4
+        with self.assertRaises(ValueError):validate(data,world)
+
+    def test_invalid_minimum_cannot_hide_missing_readability(self):
+        for value in [float('inf'),-1,1.01,True]:
+            data,world=self.fixture();data['minimum']=value
+            with self.assertRaises(ValueError):validate(data,world)
+
+
+if __name__=='__main__':unittest.main()

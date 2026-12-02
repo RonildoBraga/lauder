@@ -1,22 +1,50 @@
 #!/usr/bin/env python3
 """Offline capture/packing/geometry regressions; no Blender, Apple tools or canonical writes."""
 import copy
+import contextlib
 import hashlib
+import importlib.machinery
 import importlib.util
+import io
 import json
 import struct
+import subprocess
+import sys
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 HERE=Path(__file__).resolve().parent
 spec=importlib.util.spec_from_file_location('house_validate',HERE/'house-validate.py')
 house=importlib.util.module_from_spec(spec);spec.loader.exec_module(house)
 spec=importlib.util.spec_from_file_location('house_export',HERE/'house-export.py')
 export=importlib.util.module_from_spec(spec);spec.loader.exec_module(export)
+loader=importlib.machinery.SourceFileLoader('house_bridge_test',str(house.ROOT/'apple/scripts/house-pilot'))
+bridge=importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name,loader));loader.exec_module(bridge)
 
 
 class HouseTests(unittest.TestCase):
+    def geometry_fixture(self,root):
+        names=set(house.CODE)|{'apple/Lauder.xcodeproj/project.pbxproj',
+            'apple/Lauder.xcodeproj/xcshareddata/xcschemes/Lauder.xcscheme','apple/sources/app/Info.plist',
+            'apple/scripts/house-pilot','apple/scripts/play','apple/scripts/playtest'}
+        for name in names:
+            path=root/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_text('fixture '+name)
+        for name in (house.RECIPE,'apple/sources/content/house-level.json'):
+            path=root/name;path.parent.mkdir(parents=True,exist_ok=True)
+            path.write_bytes((house.ROOT/name).read_bytes())
+        path=root/'capture/geometry.json';path.parent.mkdir()
+        path.write_bytes(house.canonical(self.source()))
+        sources=house.build_sources(root)
+        record={'geometryProducer':'current-source-debug-build','buildSourceSHA256':sources,
+            'geometrySHA256':house.sha(path),'codeProvenance':{name:sources[name] for name in house.CODE},
+            'suppliedCodeSHA256':{'Lauder':'a'*64},'installedCodeSHA256':{'Lauder':'a'*64},
+            'capturePayloads':['Lauder']}
+        (path.parent/'input-binding.json').write_bytes(house.canonical(record))
+        return path,record
+
     def source(self):
         first={'id':'wall.a','size':[1,2,.3],'position':[2,1,-3],'rotation':[0,0,0,1],
                'colour':[.4,.5,.6],'unlit':False}
@@ -25,7 +53,7 @@ class HouseTests(unittest.TestCase):
 
     def fixture(self,folder):
         recipe=house.resolve_recipe(json.loads((house.ROOT/house.RECIPE).read_text()),house.ROOT)
-        source=self.source();frames=export.plan(source,recipe);self.assertEqual(len(frames),1)
+        source=self.source();frames=export.plan(source,recipe);self.assertEqual(len(frames),2)
         frame=frames[0];width,height=frame['canvas']['size']
         pixels=bytearray(width*height*4)
         for y in range(2,height-2):
@@ -34,26 +62,36 @@ class HouseTests(unittest.TestCase):
         data={'version':1,'recipe':recipe,'camera':recipe['camera'],'pixelsPerMetre':40,'mipmaps':False,
               'pages':[{'file':'house-sprites-0.png','size':[width,height],
                         'sha256':house.sha(folder/'house-sprites-0.png')}],
-              'frames':[{'id':frame['id'],'page':0,'rect':[0,0,width,height],'crop':[0,0,width,height],
-                         'sourceSize':[width,height],'pivot':frame['canvas']['pivot'],
-                         'alphaBounds':[2,2,width-2,height-2],'box':frame['box'],'unlit':False}],
+              'frames':[{'id':f['id'],'page':0,'rect':[0,0,width,height],'crop':[0,0,width,height],
+                         'sourceSize':[width,height],'pivot':f['canvas']['pivot'],
+                         'alphaBounds':[2,2,width-2,height-2],'box':f['box'],'unlit':False,
+                         'placement':f['placement']['position'],
+                         'pixelsSHA256':hashlib.sha256(pixels).hexdigest()} for f in frames],
               'instances':[{**b,'archetype':house.archetype(b)} for b in source['boxes']],
               'rgba8BaseBytes':width*height*4,'inputs':{n:house.sha(house.ROOT/n) for n in house.TOOLS},
               'sourceSnapshotSHA256':hashlib.sha256(house.canonical(source)).hexdigest(),
               'codeProvenance':{n:house.sha(house.ROOT/n) for n in house.CODE},
-              'capture':{'mode':'isolated-fixed-camera-box-sprites','frames':1,
-                         'maximumProjectionErrorPixels':0,'shadows':False,'ambientOcclusion':False,
-                         'exposure':struct.unpack('>f',struct.pack('>f',recipe['render']['exposure']))[0],
-                         'lights':{name:{'direction':[-v for v in recipe['render'][name]['position']],
-                                         'energy':recipe['render'][name]['energy'],
-                                         'colour':recipe['render'][name]['colour']}
-                                   for name in ('key','fill')}}}
+              'capture':{'mode':'placed-physical-house-sprites','frames':2,
+                         'maximumProjectionErrorPixels':0,'shadows':True,'control':'lit',
+                         'cameraHiddenPhysicalOccluders':True,'sourceUnchanged':True,
+                         'bakeSUNShadows':True,'dynamicActorsDoorsAndHelpersExcluded':True,
+                         'engine':'CYCLES','samples':64,'coplanarShadowOwnersRejected':True,'unlitSurface':'emission-only',
+                         'captureOwners':{b['id']:{'sourceID':'visual.'+b['id'],
+                           'physicalID':b['id'],'kind':'physical-environment'} for b in source['boxes']},
+                         'exposure':struct.unpack('>f',struct.pack('>f',recipe['render']['exposure']))[0]}}
+        data['capture'].update(colourPipelines={
+            'lit':{**{k:recipe['render'][k] for k in ('viewTransform','look','gamma','displayDevice')},
+                   'exposure':data['capture']['exposure'],'denoising':True},
+            'unlit':{'viewTransform':'Standard','look':'None','exposure':0,'gamma':1,'displayDevice':'sRGB','denoising':False}},
+            frameColourPipelines={b['id']:'lit' for b in source['boxes']},
+            sectionAppearance=house.section_appearance(
+                json.loads((house.ROOT/'apple/sources/content/house-level.json').read_text()),source['boxes']))
         (folder/'house-sprites.json').write_bytes(house.canonical(data))
         return data
 
-    def test_translation_reuses_capture_but_rotation_colour_and_lighting_do_not(self):
+    def test_distinct_world_placements_keep_independent_capture_identity(self):
         source=self.source();a,b=source['boxes']
-        self.assertEqual(house.archetype(a),house.archetype(b))
+        self.assertNotEqual(house.archetype(a),house.archetype(b))
         for field,value in [('size',[2,2,.3]),('rotation',[0,.70710678,0,.70710678]),
                             ('colour',[.4,.5,.7]),('unlit',True)]:
             self.assertNotEqual(house.archetype(a),house.archetype({**a,field:value}))
@@ -76,10 +114,22 @@ class HouseTests(unittest.TestCase):
                        lambda d:d['frames'][0]['box']['size'].__setitem__(0,9),
                        lambda d:d['pages'][0].update(sha256='0'*64),
                        lambda d:d.update(rgba8BaseBytes=d['rgba8BaseBytes']+4),
-                       lambda d:d['capture'].update(shadows=True),
+                       lambda d:d['capture'].update(shadows=False),
+                       lambda d:d['capture'].update(coplanarShadowOwnersRejected=False),
+                       lambda d:d['capture'].update(unlitSurface='black-principled-with-emission'),
+                       lambda d:d['capture']['colourPipelines']['unlit'].update(exposure=.63),
+                       lambda d:d['capture']['colourPipelines']['unlit'].update(viewTransform='AgX'),
+                       lambda d:d['capture']['colourPipelines']['unlit'].update(denoising=True),
+                       lambda d:d['capture']['colourPipelines']['lit'].update(look='None'),
+                       lambda d:d['capture']['frameColourPipelines'].update({'wall.a':'unlit'}),
+                       lambda d:d['capture']['sectionAppearance'].update(wallBaseUpFaces=['unowned']),
+                       lambda d:d['capture']['sectionAppearance'].update(physicalOccludersPreserved=False),
+                       lambda d:d['capture']['sectionAppearance'].update(nonCameraSurface='emission'),
+                       lambda d:d['capture']['captureOwners'].pop(next(iter(d['capture']['captureOwners']))),
+                       lambda d:d['capture']['captureOwners'][next(iter(d['capture']['captureOwners']))].update(physicalID=None),
                        lambda d:d['capture'].update(exposure=0),
-                       lambda d:d['capture']['lights']['key'].update(colour=[1,1,1]),
-                       lambda d:d['capture']['lights']['fill'].update(direction=[0,-1,0]),
+                       lambda d:d['capture'].update(bakeSUNShadows=False),
+                       lambda d:d['capture'].update(cameraHiddenPhysicalOccluders=False),
                        lambda d:d['capture'].update(mode='whole-scene-backdrop'),
                        lambda d:d['inputs'].update({house.RECIPE:'0'*64}),
                        lambda d:d['frames'][0].update(alphaBounds=[0,0,1,1])]
@@ -99,6 +149,7 @@ class HouseTests(unittest.TestCase):
                 if pixels[index]:pixels[index]=1
             export.write(path,width,height,pixels)
             data['pages'][0]['sha256']=house.sha(path)
+            for f in data['frames']:f['pixelsSHA256']=hashlib.sha256(pixels).hexdigest()
             (folder/'house-sprites.json').write_bytes(house.canonical(data))
             with self.assertRaisesRegex(ValueError,'runtime alpha-test'):
                 house.validate(folder=folder)
@@ -110,6 +161,98 @@ class HouseTests(unittest.TestCase):
                        lambda s:s['boxes'][0].update(position=[float('nan'),0,0])]:
             source=self.source();mutate(source)
             with self.assertRaises(ValueError):house.geometry(source)
+
+    def test_geometry_capture_receipt_binds_current_sources_executable_and_layout(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);path,baseline=self.geometry_fixture(root)
+            receipt=path.parent/'input-binding.json'
+            self.assertEqual(house.geometry_binding(path,root),baseline['codeProvenance'])
+            mutations=[lambda r:r.update(geometryProducer='prebuilt-app'),
+                lambda r:r.update(geometrySHA256='0'*64),
+                lambda r:r['buildSourceSHA256'].pop('apple/sources/world/GameWorld.swift'),
+                lambda r:r['buildSourceSHA256'].update({'apple/sources/world/EnvironmentSprites.swift':'0'*64}),
+                lambda r:r['codeProvenance'].update({'apple/sources/world/GameWorld.swift':'0'*64}),
+                lambda r:r['installedCodeSHA256'].update(Lauder='0'*64),
+                lambda r:r.update(capturePayloads=[])]
+            for mutate in mutations:
+                record=copy.deepcopy(baseline);mutate(record);receipt.write_bytes(house.canonical(record))
+                with self.assertRaises(ValueError):house.geometry_binding(path,root)
+            receipt.write_bytes(house.canonical(baseline))
+            payload=path.read_bytes();path.write_bytes(payload+b' ')
+            with self.assertRaisesRegex(ValueError,'geometry differs'):house.geometry_binding(path,root)
+            path.write_bytes(payload)
+            source=root/'apple/sources/world/EnvironmentSprites.swift';source.write_text('changed source')
+            with self.assertRaisesRegex(ValueError,'build sources changed'):house.geometry_binding(path,root)
+            source.write_text('fixture apple/sources/world/EnvironmentSprites.swift')
+            (root/'apple/sources/world/NewGeometry.swift').write_text('new compiled source')
+            with self.assertRaisesRegex(ValueError,'build sources changed'):house.geometry_binding(path,root)
+            receipt.unlink()
+            with self.assertRaisesRegex(ValueError,'input-binding.json'):house.geometry_binding(path,root)
+
+    def test_geometry_export_rejects_prebuilt_app_before_any_simulator_work(self):
+        result=subprocess.run([sys.executable,'-I','-B',str(house.ROOT/'apple/scripts/house-pilot'),
+            '--export-sprites','--app','unused.app'],capture_output=True,text=True)
+        self.assertEqual(result.returncode,2)
+        self.assertIn('must build from current sources',result.stderr)
+
+    def test_geometry_export_rejects_source_change_during_build(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);self.geometry_fixture(root)
+            def changed_build(device,derived):
+                (root/'apple/sources/world/GameWorld.swift').write_text('changed while building')
+                return root/'unused.app'
+            tools=SimpleNamespace(simulator=lambda:'unused-simulator',build=changed_build)
+            with patch.object(bridge,'ROOT',root),patch.object(bridge.play,'playtest',return_value=tools),\
+                 patch.object(sys,'argv',['house-pilot','--export-sprites','--output',str(root/'.local/export')]):
+                with self.assertRaisesRegex(ValueError,'source changed during the app build'):bridge.main()
+
+    def test_plan_only_reports_packing_estimate_without_claiming_upper_bound_or_writing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);path,_=self.geometry_fixture(root);output=root/'unused-output'
+            text=io.StringIO()
+            with patch.object(export.house,'ROOT',root),patch.object(sys,'argv',[
+                'house-export','--layout',str(path),'--output',str(output),'--plan-only']),contextlib.redirect_stdout(text):
+                export.main()
+            record=json.loads(text.getvalue())
+            self.assertIn('fullCanvasPackingEstimateRGBABytes',record)
+            self.assertNotIn('fullCanvasRGBAUpperBound',record)
+            self.assertFalse(output.exists())
+
+    def section_fixture(self):
+        def box(identity,size,position):
+            return {'id':identity,'size':size,'position':position,'rotation':[0,0,0,1],
+                    'colour':[.34,.32,.28],'unlit':False}
+        boxes=[box('low-owner',[2,.28,.3],[0,.14,0]),box('high-owner',[2,2.52,.3],[0,1.54,0])]
+        boxes += [box(name,[.18,.22,.3],[x,.11,0]) for name,x in [('edge-L',-1),('edge-R',1)]]
+        boxes += [box('middle-threshold',[2,.025,.15],[0,.0125,0]),
+                  {**box('bright-cue',[.09,.08,.07],[-1,.21,.18]),'unlit':True}]
+        nodes=[{'id':'lower-node','spriteID':'low-owner','parent':'wall-group'},
+               {'id':'higher-node','spriteID':'high-owner','parent':'wall-group'}]
+        children=[{'id':b['id'],'spriteID':b['id'],'parent':'door-group',
+                   'position':b['position'],'box':{'unlit':b['unlit']}} for b in boxes[2:]]
+        world={'presentation':{'environment':{'nodes':nodes,'section':{'pieces':[{'node':n['id']} for n in nodes]},
+            'wallTops':[{'node':'higher-node','building':True,'minimum':[-1,.28,-.15],'maximum':[1,2.8,.15]}]},
+            'stage':{'doorways':['door-group'],'nodes':children}}}
+        return world,boxes
+
+    def test_section_colour_uses_exported_owners_and_only_doorway_edges(self):
+        world,boxes=self.section_fixture();value=house.section_appearance(world,boxes)
+        self.assertEqual(value,{'wallBaseUpFaces':['low-owner'],'doorwayJambs':['edge-L','edge-R'],
+            'cameraOnly':True,'nonCameraSurface':'principled','physicalOccludersPreserved':True})
+        self.assertNotIn('middle-threshold',value['doorwayJambs'])
+        self.assertNotIn('bright-cue',value['doorwayJambs'])
+
+    def test_ambiguous_or_missing_section_base_is_rejected(self):
+        for duplicate in (False,True):
+            world,boxes=self.section_fixture()
+            if duplicate:
+                boxes.append({**boxes[0],'id':'extra-low-owner'})
+                world['presentation']['environment']['nodes'].append({
+                    'id':'extra-low-node','spriteID':'extra-low-owner','parent':'wall-group'})
+                world['presentation']['environment']['section']['pieces'].append({'node':'extra-low-node'})
+            else:boxes.pop(0)
+            with self.assertRaisesRegex(ValueError,'requires one section base'):
+                house.section_appearance(world,boxes)
 
 
 if __name__=='__main__':unittest.main()

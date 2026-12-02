@@ -1,6 +1,8 @@
 # ADR 0032 — shared Blender-authored sunset lighting
 
-**Date:** 1 December 2026. **Status:** implemented candidate; interior-lighting refinement pending. **Tracking:** [#333](https://github.com/RonildoBraga/lauder/issues/333). The [plan](../prototype-plan.md) owns current checks, review and delivery gates. No merge or deployment is authorised by this record.
+**Date:** 1 December 2026. **Status:** retained source-profile and preview foundation. [ADR 0038](0038-sprite-only-presentation.md) supersedes the original global-sunset capture policy and native/workshop comparisons. **Original tracking:** [#333](https://github.com/RonildoBraga/lauder/issues/333). The [plan](../prototype-plan.md) owns current checks, review and delivery gates. No merge or deployment is authorised by this record.
+
+The complete [original sunset-only decision](https://github.com/RonildoBraga/lauder/blob/fe92800895f0b20a91addb6d6afd0f616c75c44b/docs/decisions/0032-shared-sunset-lighting.md) remains at the preserved native checkpoint.
 
 ## Context
 
@@ -8,7 +10,7 @@ The maintainer accepts shared Blender lighting for the authored world, sprite pr
 
 Keep the current house, four floor-isolation View Layers, fixed camera, gameplay and depth/visibility ownership. This task changes lighting ownership and atmosphere; it adds no time-of-day simulation, new environment or rendering engine.
 
-After viewing the candidate, the maintainer clarified: the house interior is lit by candles. The single global sunset profile implemented below is a verified pipeline experiment, not the final interior design. Keep #334 a draft. A bounded exterior/room-lighting pilot is proposed in the plan; no alternative renderer or new light schema is silently adopted here.
+After viewing the initial candidate, the maintainer clarified that interiors must be candlelit. The global-sunset pilot and its proposed room diagnostic are historical. Current house captures and the actor-colour field use the production sunset/candle rig described in the [pipeline](../sprite-asset-pipeline.md#shared-lighting).
 
 ## Decision
 
@@ -16,9 +18,9 @@ Author the key and fill as actual SUN objects in the saved house's **Lighting** 
 
 World resource schema 2 carries one lighting profile, version 1, ID `sunset`: exposure plus key/fill emission directions in runtime XYZ, sRGB `colour` and SUN `energy`. The canonical [pipeline](../sprite-asset-pipeline.md#shared-lighting) defines units, consumers and capture requirements. Export actual saved light properties; reject invalid or missing current lighting rather than substituting an unrelated recipe or old native default.
 
-Hero, sentry, house and retained workshop captures resolve the generated world profile. Native directional lights consume that same profile with an empirical strength mapping of `energy × 1000`. This is calibration, not a universal Blender-to-lux conversion or a promise that both renderers produce identical pixels. Preview/capture exposure does not make Unlit images dynamically relightable. Lighting edits require deliberate export and affected fresh captures.
+House captures and the baked actor-colour field consume the checked production lighting source. Actors use a neutral capture recipe; workshop comparisons are retired. The simple outdoor terrain/cue lights consume the world profile with an empirical strength mapping of `energy × 1000`. This is calibration, not a universal Blender-to-lux conversion or a promise of renderer parity. Preview/capture exposure does not make Unlit images dynamically relightable. Lighting edits require deliberate export and affected fresh captures.
 
-Keep cross-part baked shadows/AO disabled: hiding a roof must not leave a shadow painted on the floor. Preserve existing depth surfaces, opaque caps, room concealment, collisions and the four editing views. Sunset readability must be assessed outdoors, inside and on stairs, not from one attractive editor angle.
+The original sunset-only pilot disabled cross-part shadows. Current production bakes instead preserve static physical-light occlusion independently of camera cutaways, under ADR 0038: hidden roofs and walls still block candles/sun while actors and movable gates do not create permanent transport. Preserve existing depth surfaces, opaque caps, room concealment, collisions and the four editing views. Assess readability outdoors, inside and on stairs, not from one attractive editor angle.
 
 ## Blender preview
 
@@ -38,8 +40,8 @@ The profile is a maintained content contract. Normal portable checks must valida
 ## Verification gates
 
 1. Saved SUN edits drive export; invalid IDs, light types, directions, colours, energies and exposure reject. All four floor views retain complete export and the open artist scene is preserved.
-2. Every capture family reads the checked world profile and records honest source/producer provenance. No independent recipe lighting or stale native fallback remains.
-3. Run source/mutation checks, native loader/light tests and the full standard check; inspect ordinary outdoor/indoor/stair routes and normal Release startup.
+2. House/field bakes and neutral actor recipes record their actual checked lighting sources and producer provenance. No stale native fallback remains.
+3. Run current source/mutation checks, the full standard check and actual Release sprite startup; inspect ordinary outdoor/indoor/stair routes. Retired native-light tests are not a current requirement.
 4. Verify the session preview reads current content; registration/mode selection leaves geometry and saved files untouched and does not install/autoload anything. Light controls are intentional scene edits. Record readability, image allocation and known baked-light limitations against the tested source.
 5. Request independent review before any separately authorised merge or delivery. Prior reports and TestFlight 59 remain attributed to their original sources.
 

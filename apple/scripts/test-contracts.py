@@ -76,10 +76,11 @@ class ContractTests(unittest.TestCase):
         spec = importlib.util.spec_from_loader(loader.name, loader)
         check = importlib.util.module_from_spec(spec)
         loader.exec_module(check)
-        passed = {"totalTestCount": 3, "passedTests": 3, "failedTests": 0, "skippedTests": 0}
+        passed = {"totalTestCount": 5, "passedTests": 5, "failedTests": 0, "skippedTests": 0}
         results = [passed, {**passed, "totalTestCount": 0, "passedTests": 0},
-                   {**passed, "passedTests": 2, "skippedTests": 1},
-                   {**passed, "passedTests": 2, "failedTests": 1}]
+                   {**passed, "totalTestCount": 4, "passedTests": 4},
+                   {**passed, "passedTests": 4, "skippedTests": 1},
+                   {**passed, "passedTests": 4, "failedTests": 1}]
         for index, summary in enumerate(results):
             with self.subTest(summary=summary), patch("builtins.print"), patch.object(
                     check.subprocess, "run", return_value=subprocess.CompletedProcess(
@@ -220,6 +221,15 @@ class ContractTests(unittest.TestCase):
                 with self.subTest(configuration=name, flag=flag):
                     project.write_text(original[:match.start()] + original[match.end():])
                     self.refuses(f"App {name}: {flag}")
+
+    def test_production_resources_cannot_be_excluded_from_either_configuration(self):
+        project = self.root / "apple/Lauder.xcodeproj/project.pbxproj"
+        original = project.read_text()
+        for index in (0, 1):
+            positions = list(re.finditer(r"COMPRESS_PNG_FILES = NO;", original))
+            position = positions[index].end()
+            project.write_text(original[:position] + '\n                EXCLUDED_SOURCE_FILE_NAMES = ("mannequin-atlas*");' + original[position:])
+            self.refuses("production resource exclusions")
 
     def test_png_resources_need_preflight_registration(self):
         (self.root / "apple/sources/world/unregistered.png").touch()

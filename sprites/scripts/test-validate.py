@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Offline image/metadata mutations; no Blender, GPU, Swift compiler or dependency install."""
 import copy
+import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -83,6 +84,14 @@ class PNGTests(unittest.TestCase):
 
 
 class PackingTests(unittest.TestCase):
+    def test_identical_pixels_share_payload_without_merging_frame_metadata(self):
+        frames=[{"id":name,"pose":name} for name in ("a","b","c")]
+        images={"a":(1,1,b"abcd"),"b":(1,1,b"abcd"),"c":(1,1,b"abce")}
+        unique,aliases=packing.identical_pixels(frames,images)
+        self.assertEqual([f['id'] for f in unique],["a","c"])
+        self.assertEqual(aliases,{"a":"a","b":"a","c":"c"})
+        self.assertEqual(frames[1],{"id":"b","pose":"b"})
+
     def test_lossless_crop_preserves_rgba_and_world_pivot(self):
         width, height = 12, 12
         pixels = bytearray(width * height * 4)
@@ -132,6 +141,28 @@ class PackingTests(unittest.TestCase):
                 self.assertTrue(page_a != page_b or x + w <= u or u + s <= x or y + h <= v or v + t <= y)
         sizes[frames[0]["id"]] = [17, 7]
         with self.assertRaises(ValueError): packing.layout(frames, sizes, 16)
+
+    def test_offline_comparison_can_exceed_runtime_page_limit_without_dropping_frames(self):
+        frames=[{"id":f"comparison.{i:02}","clip":"run","direction":0,"sample":i} for i in range(16)]
+        sizes={frame["id"]:[16,16] for frame in frames}
+        with self.assertRaisesRegex(ValueError,"more than 8"):
+            packing.layout(frames,sizes,16)
+        pages,placed=packing.layout(frames,sizes,16,max_pages=None)
+        self.assertEqual(pages,[[16,16]]*16)
+        self.assertEqual(set(placed),set(sizes))
+        self.assertEqual({page for page,rect in placed.values()},set(range(16)))
+        self.assertTrue(all(rect==[0,0,16,16] for page,rect in placed.values()))
+
+    def test_runtime128_eight_heading_crop_fixture_retains_exact_layout(self):
+        # Existing128-tier run sample3 crops; pin the established default packing, not a rescaled fixture.
+        frames=[{"id":f"run.d{i}.s3","clip":"run","direction":i,"sample":3} for i in range(8)]
+        sizes={f["id"]:size for f,size in zip(frames,([90,127],[129,122],[183,115],[164,147],
+                                                     [90,175],[129,154],[183,124],[164,125]))}
+        pages,placed=packing.layout(frames,sizes,2048)
+        self.assertEqual(pages,[[1132,176]])
+        expected=[[383,0,90,127],[820,0,129,122],[949,0,183,115],[219,0,164,147],
+                  [0,0,90,175],[90,0,129,154],[637,0,183,124],[473,0,164,125]]
+        self.assertEqual(placed,{f["id"]:(0,rect) for f,rect in zip(frames,expected)})
 
     def test_first_fit_reuses_an_earlier_shelf_instead_of_allocating_another_page(self):
         frames = [{"id": f"walk.d0.s{i}", "clip": "walk", "direction": 0, "sample": i}
@@ -310,9 +341,9 @@ class PilotMutations(unittest.TestCase):
         self.data["capture"]["actualSettings"]["exposure"] = struct.unpack(">f", struct.pack(">I", bits + 1))[0]
         self.refuses("Actual render setting mismatch: exposure")
 
-    def test_actual_world_lamp_colour_energy_and_direction_must_match(self):
+    def test_actual_capture_lamp_colour_energy_and_direction_must_match(self):
         for name in ("key", "fill"):
-            for field, value in (("colour", [1,1,1]), ("energy", 9), ("direction", [0,-1,0])):
+            for field, value in (("colour", [.1,.2,.3]), ("energy", 9), ("direction", [0,-1,0])):
                 self.data = copy.deepcopy(self.baseline)
                 self.data["capture"]["actualSettings"][name][field] = value
                 with self.subTest(name=name, field=field): self.refuses("differs from world profile")
@@ -380,6 +411,7 @@ class PilotMutations(unittest.TestCase):
         png.write(path, width, height, pixels)
         page["sha256"] = validate.sha(path)
         frame["alphaBounds"] = png.alpha_bounds(width, height, pixels, frame["rect"])
+        frame["pixelsSHA256"] = hashlib.sha256(packing.crop_pixels(pixels,width,frame["rect"])).hexdigest()
         self.refuses("Visible pixels touch canvas/gutter")
 
     def test_depth_boxes_must_keep_complete_unique_named_assembly(self):

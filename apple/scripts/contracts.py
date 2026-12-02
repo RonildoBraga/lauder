@@ -12,7 +12,7 @@ import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-#: The shared sprite atlas folder. Debug copies every registered file; Release excludes comparisons.
+#: The production atlas folder. Debug and Release package the same checked families.
 SPRITE_ATLAS = "sprites/atlas"
 #: The app target's folder-synchronised groups, relative to the project's apple/ folder.
 APP_FOLDERS = ["sources", "../" + SPRITE_ATLAS]
@@ -21,7 +21,6 @@ SPRITE_MANIFESTS = (
     "sprites/atlas/mannequin-atlas.json",
     "sprites/atlas/enemies/sentry/sentry-atlas.json",
     "sprites/atlas/environment/house/house-sprites.json",
-    "sprites/atlas/pilots/candle/candle-pilot-atlas.json",
 )
 
 
@@ -119,13 +118,15 @@ def problems(root=ROOT):
         for flag in ("COMPRESS_PNG_FILES", "STRIP_PNG_TEXT"):
             if not re.search(rf"^\s*{flag} = NO;\s*$", settings, re.MULTILINE):
                 failures.append(f"App {name}: {flag} must remain NO to preserve validated atlas bytes.")
+        if re.search(r"^\s*EXCLUDED_SOURCE_FILE_NAMES\s*=", settings, re.MULTILINE):
+            failures.append(f"App {name}: production resource exclusions are not permitted.")
     same("App synchronised folders", synchronised_folders(project, "Lauder"), APP_FOLDERS)
 
     content = root / "apple/sources/content"
     packaged = [str(path.relative_to(root)) for path in (root / "apple/sources").rglob("*")
                 if path.is_file() and (path.suffix in (".usdz", ".wav", ".png", ".rgba16f")
                     or (path.suffix == ".json" and path.is_relative_to(content)))]
-    # The Debug atlas folder holds registered payloads only; Release absence is checked by startup tests.
+    # Both configurations package exactly the registered production payloads.
     packaged += [str(path.relative_to(root)) for path in (root / SPRITE_ATLAS).rglob("*") if path.is_file()]
     same("Preflight assets versus packaged resources",
          literal(root, "apple/scripts/preflight.py", "ASSETS"), packaged)

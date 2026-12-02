@@ -224,6 +224,7 @@ final class SpritePilot {
   let root = Entity()
   private let colourCard: ModelEntity
   private let whiteCard: ModelEntity
+  private var tint = SIMD3<Float>(repeating: 1)
   private var activeWhite = false
   var card: ModelEntity { activeWhite ? whiteCard : colourCard }
   let resources: Resources
@@ -258,6 +259,17 @@ final class SpritePilot {
     whiteCard.isEnabled = false
     root.addChild(colourCard)
     root.addChild(whiteCard)
+  }
+
+  func setTint(_ value: SIMD3<Float>) {
+    guard value != tint else { return }
+    tint = value
+    guard var model = colourCard.model, var material = model.materials.first as? UnlitMaterial
+    else { return }
+    material.color.tint = UIColor(
+      red: CGFloat(value.x), green: CGFloat(value.y), blue: CGFloat(value.z), alpha: 1)
+    model.materials = [material]
+    colourCard.model = model
   }
 
   func reset() {
@@ -352,6 +364,10 @@ final class SpritePilot {
         }
       #endif
       var material = flash ? resources.flashes[actual.page] : resources.materials[actual.page]
+      if !flash {
+        material.color.tint = UIColor(
+          red: CGFloat(tint.x), green: CGFloat(tint.y), blue: CGFloat(tint.z), alpha: 1)
+      }
       let scale = SIMD2<Float>(
         Float(r[2]) / Float(page.size[0]), Float(r[3]) / Float(page.size[1]))
       let offset = SIMD2<Float>(
@@ -421,7 +437,7 @@ final class SpritePilot {
         if let target = reference[name] { errors[name] = simd_distance(point, target) }
       }
       presentation = SpritePresentation(
-        renderer: "sprite-pilot", enabled: card.isEnabledInHierarchy,
+        renderer: "scene-sprites", enabled: card.isEnabledInHierarchy,
         activeEntity: card.name, cachedCardEntities: 2,
         enabledCardEntities: [colourCard, whiteCard].filter(\.isEnabledInHierarchy).count,
         calibration: overrideFrame != nil, frame: requested.id, boundFrame: actual.id,
@@ -535,7 +551,7 @@ final class SpritePilot {
       if !traceFolders.contains(folder) {
         let facts = try JSONSerialization.jsonObject(with: JSONEncoder().encode(resources.facts))
         let header: [String: Any] = [
-          "record": "resources", "renderer": "sprite-pilot",
+          "record": "resources", "renderer": "scene-sprites",
           "textures": facts,
           "uniqueTextureResources": Set(resources.textures.map(ObjectIdentifier.init)).count,
           "gpuMemoryMeasurement": "unmeasured",

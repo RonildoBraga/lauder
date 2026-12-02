@@ -1,20 +1,11 @@
 import Foundation
 
-/// A launch-time visual comparison; gameplay facing and all rule clocks remain continuous.
+/// Sampling policies shared by the checked animation reference and sprite clock.
 enum MannequinStyle: String, Codable, CaseIterable, Sendable {
   case continuous, stepped, held
 
-  static let current: Self = {
-    #if DEBUG
-      if let name = UserDefaults.standard.string(forKey: "LauderVisualStyle"),
-        let requested = Self(rawValue: name)
-      {
-        return requested
-      }
-    #endif
-    // This preview holds idle/travel poses while keeping facing and contact actions continuous.
-    return .held
-  }()
+  // Continuous facing with the existing held-pose sample cadence.
+  static let current: Self = .held
 
   static let poseInterval: Float = 1 / 12
 

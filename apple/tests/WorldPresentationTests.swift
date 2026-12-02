@@ -48,6 +48,21 @@ struct WorldPresentationTests {
     }
   }
 
+  @Test func aStructuralWallCannotLoseItsSpriteAndFallBackToNativeRendering() throws {
+    let data = try changed(
+      environment { env in
+        var nodes = env["nodes"] as! [[String: Any]]
+        for index in nodes.indices
+        where nodes[index]["name"] as? String == "environment.wall-top.ground.6" {
+          nodes[index]["spriteID"] = NSNull()
+        }
+        env["nodes"] = nodes
+      })
+    #expect(throws: WorldPresentationDefinition.Failure.self) {
+      try WorldPresentationDefinition.load(data: data)
+    }
+  }
+
   @Test func aStairGroupOwnsItsTreadsOnceAndCannotOverlapAChildOwner() throws {
     let root = try document()
     let presentation = root["presentation"] as! [String: Any]
@@ -65,7 +80,6 @@ struct WorldPresentationTests {
     let pieces = section["pieces"] as! [[String: Any]]
     var duplicate = try #require(pieces.first { $0["node"] as? String == group })
     #expect(!pieces.contains { $0["node"] as? String == tread })
-    #expect((env["tracked"] as! [String]).contains(tread))
     _ = try WorldPresentationDefinition.load(data: JSONSerialization.data(withJSONObject: root))
     duplicate["node"] = tread
     let data = try changed(

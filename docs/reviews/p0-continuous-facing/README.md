@@ -57,6 +57,8 @@ This is an explicitly assigned internal TestFlight preview. Main and the stack r
 
 ## Reproduce
 
+These historical commands require the tooling preserved at [checkpoint `fe92800`](https://github.com/RonildoBraga/lauder/tree/fe92800895f0b20a91addb6d6afd0f616c75c44b); the current CLI no longer accepts `--visual-style`. The original build-53 measurements and delivery remain bound to the source above.
+
 ```sh
 ./scripts/check
 ./apple/scripts/play --visual-style continuous
@@ -65,4 +67,4 @@ This is an explicitly assigned internal TestFlight preview. Main and the stack r
 ./apple/scripts/playtest --visual-style held --output .local/pose-only/held
 ```
 
-The visual-style CLI freezes the agreed camera and rejects conflicting camera options. The [original capture contract](../p0-visual-comparison/capture-contract.md) still supplies coordinates, scale, pixel-footprint and future sprite limits; its Debug-only/continuous-Release description applies to the original experiment, not this explicitly assigned phone preview.
+At that checkpoint, the visual-style CLI froze the agreed camera and rejected conflicting camera options. The [original capture contract](../p0-visual-comparison/capture-contract.md) records its coordinates, scale and pixel-footprint; its Debug-only/continuous-Release description belongs to the original experiment. [ADR 0038](../../decisions/0038-sprite-only-presentation.md) and the [current pipeline](../../sprite-asset-pipeline.md) own today's rendering and limits.

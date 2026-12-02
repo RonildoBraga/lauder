@@ -18,6 +18,7 @@ final class Mannequin {
   private var previousFighter: DuelFighter?
   private var previousRight: SIMD3<Float>?
   private var previousLeft: SIMD3<Float>?
+  private var wasRenderingPose = false
   private var idleTime: Float = 0
   private var gaitPhase: Float = 0
   private struct BaseKey: Equatable {
@@ -81,6 +82,7 @@ final class Mannequin {
     previousFighter = nil
     previousRight = nil
     previousLeft = nil
+    wasRenderingPose = false
     idleTime = 0
     gaitPhase = 0
     baseKey = nil
@@ -92,10 +94,11 @@ final class Mannequin {
 
   func pose(
     fighter: DuelFighter, deltaTime: Float, rightHand: SIMD3<Float>? = nil,
-    leftHand: SIMD3<Float>? = nil
+    leftHand: SIMD3<Float>? = nil, renderPose: Bool = true
   ) {
+    let restorePose = renderPose && !wasRenderingPose
     if deltaTime <= 0, previousFighter == fighter, previousRight == rightHand,
-      previousLeft == leftHand
+      previousLeft == leftHand, !restorePose
     {
       return
     }
@@ -104,6 +107,7 @@ final class Mannequin {
     let renewedReaction =
       fighter.hitFlash > (previousFighter?.hitFlash ?? 0)
       || fighter.stagger > (previousFighter?.stagger ?? 0)
+    wasRenderingPose = renderPose
     previousPosition = fighter.position
     previousFighter = fighter
     previousRight = rightHand
@@ -153,20 +157,23 @@ final class Mannequin {
       && (fighter.action != nil || fighter.guarding || fighter.hitFlash > 0 || fighter.stagger > 0)
     if style == .continuous || liveContact || baseKey != key || baseBucket != bucket
       || time < sampledPoseTime
-      || renewedReaction
+      || renewedReaction || restorePose
     {
-      var local = library.sample(selectedClip, time: time)
-      if fighter.action != nil, fighter.hitFlash > 0 {
-        library.recoil(&local, remainingFlash: fighter.hitFlash)
+      if renderPose {
+        var local = library.sample(selectedClip, time: time)
+        if fighter.action != nil, fighter.hitFlash > 0 {
+          library.recoil(&local, remainingFlash: fighter.hitFlash)
+        }
+        baseWorld = library.world(local)
+        if fighter.guarding { library.brace(&baseWorld) }
+        library.ground(&baseWorld)
       }
-      baseWorld = library.world(local)
-      if fighter.guarding { library.brace(&baseWorld) }
-      library.ground(&baseWorld)
       baseKey = key
       baseBucket = bucket
       sampledPoseTime = time
       basePoseRevision += 1
     }
+    guard renderPose else { return }
     // Copy the held base before fitting live prop targets; never accumulate IK into the cache.
     var world = baseWorld
     rightGripGap = rightHand.map { library.fitArm(side: "R", target: $0, world: &world) } ?? 0

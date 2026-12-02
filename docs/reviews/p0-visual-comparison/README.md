@@ -48,7 +48,7 @@ These 2622×1206 captures imply a calibrated upright 1.85 m figure of about 121.
 
 ## Reproduce and review
 
-From this branch:
+These historical commands require the tooling preserved at [checkpoint `fe92800`](https://github.com/RonildoBraga/lauder/tree/fe92800895f0b20a91addb6d6afd0f616c75c44b); the current CLI no longer accepts `--visual-style`. Measurements remain attributed to the frozen source above, not to that later checkpoint.
 
 ```sh
 ./scripts/check
@@ -58,7 +58,7 @@ From this branch:
 ./apple/scripts/playtest --visual-style stepped --output .local/p0/stepped
 ```
 
-The visual-style CLI fixes 35° orthographic framing and rejects conflicting camera options. Historical camera tools without this option remain available. Release ignores the launch-time visual-style preference and keeps the continuous default.
+At the measured checkpoint, the visual-style CLI fixed 35° orthographic framing and rejected conflicting camera options. Release ignored that preference and kept the continuous default. These are historical mode semantics; [ADR 0038](../../decisions/0038-sprite-only-presentation.md) defines current rendering.
 
 `enabled` means the entity is enabled in the hierarchy, not that raster pixels pass every occluder. Inspected captures establish representative actual appearance; trace/summary agreement and native tests establish their own narrower claims. All 12 runtime-selected clips occur across the routes (the packaged `jog` clip is not selected by the current presenter), but that does not exhaust every continuously composed pose or satisfy future sprite coverage, 2 px registration, texture-residency, phone performance or artistic acceptance gates. No phone operation, TestFlight release or merge occurred. Build 52 remains the shipped control.
 

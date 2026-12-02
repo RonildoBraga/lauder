@@ -16,7 +16,7 @@ from lighting.profile import read_blender
 class LAUDER_OT_sunset_preview(bpy.types.Operator):
     bl_idname = "lauder.sunset_preview"
     bl_label = "Exterior light control"
-    bl_description = "Inspect source lights globally; the separate candle fixture tests room filtering"
+    bl_description = "Inspect the saved sunset lighting; production candle appearance is baked"
 
     @classmethod
     def poll(cls, context):
@@ -33,7 +33,7 @@ class LAUDER_OT_sunset_preview(bpy.types.Operator):
         shading.use_scene_lights = True
         shading.use_scene_world = False
         shading.studiolight_intensity = 0
-        self.report({'INFO'}, "Global source-light control; room filtering is tested in the candle pilot")
+        self.report({'INFO'}, "Global source-light control; candle images use the linked bake rig")
         return {'FINISHED'}
 
 
@@ -79,7 +79,7 @@ class LAUDER_PT_lighting(bpy.types.Panel):
         layout.prop(context.scene.view_settings, "exposure")
         layout.label(text="Save, export and rebake light edits.")
         layout.label(text="Native lighting is an approximation.")
-        layout.label(text="Room filtering: separate candle pilot.")
+        layout.label(text="Candle appearance: linked house bake.")
 
 
 CLASSES = (LAUDER_OT_sunset_preview, LAUDER_OT_solid_editing, LAUDER_PT_lighting)

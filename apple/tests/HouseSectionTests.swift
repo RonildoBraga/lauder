@@ -6,6 +6,23 @@
 
   @MainActor
   struct HouseSectionTests {
+    @Test func staticStairViewUsesALegalLitGroundLanding() async throws {
+      let stage = DuelStage()
+      try await stage.enableSceneSprites()
+      _ = try HouseTextureComparison(
+        view: "stairs", stage: stage, camera: WorldCamera(), ruleClock: 0)
+      let body = try #require(stage.root.findEntity(named: "duel.hero"))
+      let position = body.position(relativeTo: stage.root)
+      let point = SIMD2(position.x, position.z)
+      #expect(
+        DuelSpace.house(shortcutOpen: false).collision(at: .init()).canTraverse(
+          from: point, to: point))
+      #expect(point != DungeonLayout.stairs[0].start)
+      let lighting = try SpriteLighting.load()
+      let tint = lighting.sample(at: point, level: .ground, shortcutOpen: false)
+      #expect(max(tint.x, max(tint.y, tint.z)) > lighting.minimum)
+    }
+
     @Test func retainedDoorwayExposureKeepsTheShroudAndFootingInSync() throws {
       for (hero, guardPosition, opening): (SIMD2<Float>, SIMD2<Float>, String) in [
         ([2.42, 0.15], [1.35, 0.15], "house-entrance"),
@@ -40,7 +57,7 @@
     @Test func authoredGeometryAndBakedChildrenRetainExactlyOneSectionOwner() async throws {
       let stage = DuelStage()
       #expect(stage.sectionValidationErrors.isEmpty)
-      try await stage.enableHouseTextures()
+      try await stage.enableHouseSprites()
       #expect(stage.sectionValidationErrors.isEmpty)
       #expect(stage.root.findEntity(named: "environment.section.house.cap") != nil)
     }

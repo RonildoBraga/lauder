@@ -38,7 +38,7 @@ The table records **all 22 issues observed open in the GitHub readback at 22:38 
 ## Completion gates
 
 - Record the addressing source, checks and rendered evidence on #258/#259; do not infer success from a plan or a single favourable trace. #259's independently recorded high-overlap run and the earlier low-overlap run both remain valid baseline evidence.
-- Freeze and review the final release source. Verify signing, packaged mannequin data, archive provenance and the complete standard check before uploading once through the [release workflow](../../CONTRIBUTING.md#reproducible-release-command).
+- Freeze and review the final release source. Verify signing, packaged mannequin data, archive provenance and the complete standard check before uploading once through the [release workflow](https://github.com/RonildoBraga/lauder/blob/fe92800895f0b20a91addb6d6afd0f616c75c44b/CONTRIBUTING.md#reproducible-release-command).
 - Keep #243 pending until Apple confirms successful processing and actual access for the existing testers. Upload-command success alone is insufficient. Record exact version/build/source and testing notes in the plan and issues.
 - Close optional proposals as **not planned for this preview**, with the retained issue links above. Their acceptance checklists stay incomplete where work was not done; a later focused assignment can revisit them.
 - Record all child outcomes before archiving #240. Update this snapshot or link the final disposition comments after the GitHub mutations actually succeed.

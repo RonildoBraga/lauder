@@ -57,6 +57,9 @@
       }
       let summary = try #require(runner.summary)
       #expect(summary.passed, "\(name): \(summary.failures)")
+      #expect(summary.renderer == "unprepared" && summary.gripMeasurement == "unprepared")
+      #expect(
+        summary.sceneSpriteFrames == 0, "headless rules cannot establish rendered sprite frames")
       #expect(summary.stepsCompleted == summary.steps)
       #expect(!summary.marks.isEmpty)
       #expect(summary.windupsWarned == summary.windupsObserved)

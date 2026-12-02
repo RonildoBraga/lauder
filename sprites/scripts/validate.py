@@ -66,7 +66,7 @@ def validate_recipe(recipe, actor):
 
 
 TOOLS = ["sprites/scripts/" + name for name in ("export.py", "bake.py", "Sample.swift", "png.py", "validate.py")]
-TOOLS += [PROFILE_TOOL, WORLD_SOURCE]
+TOOLS += [PROFILE_TOOL]
 
 
 def sha(path):
@@ -371,8 +371,12 @@ def validate(root=ROOT, output=None, runtime=True, actor="hero"):
         require(frame["pivot"] == [canvas["pivot"][0] - cx, canvas["pivot"][1] - cy],
                 "Crop changed world grounding/pivot")
         for a, b, c, d in rectangles[frame["page"]]:
-            require(x + w <= a or a + c <= x or y + h <= b or b + d <= y, "Overlapping frame rectangles")
+            require(rect == [a, b, c, d] or x + w <= a or a + c <= x or y + h <= b or b + d <= y,
+                    "Overlapping frame rectangles")
         rectangles[frame["page"]].append(rect)
+        payload = b''.join(pixels[((y+row)*width+x)*4:((y+row)*width+x+w)*4] for row in range(h))
+        require(frame.get("pixelsSHA256") == hashlib.sha256(payload).hexdigest(),
+                "Frame pixel payload does not match its captured digest")
         bounds = alpha_bounds(width, height, pixels, rect)
         require(bounds is not None and bounds == frame["alphaBounds"], "Empty or changed alpha silhouette")
         gutter = recipe["packingGutterPixels"]

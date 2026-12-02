@@ -54,7 +54,14 @@ def load_profile(root, source=WORLD_SOURCE):
 
 
 def resolve_recipe(recipe, root):
-    """Raw recipes refer to checked world lighting, never maintain another numeric rig."""
+    """World sprites use authored sunset; actors use one fixed neutral capture rig."""
+    if recipe.get("lightingSource") == "soft-neutral":
+        require(not set(recipe["render"]) & {"key", "fill", "exposure"}, "duplicated recipe lighting")
+        effective = copy.deepcopy(recipe)
+        effective["render"].update(exposure=0,
+            key={"position": [.5, math.sqrt(.5), .5], "colour": [1, 1, 1], "energy": 2},
+            fill={"position": [-.5, math.sqrt(.5), -.5], "colour": [1, 1, 1], "energy": 1})
+        return effective
     require(recipe.get("lightingSource") == WORLD_SOURCE, "missing world lighting source")
     require(not set(recipe["render"]) & {"key", "fill", "exposure"}, "duplicated recipe lighting")
     profile = load_profile(root, recipe["lightingSource"])
@@ -91,8 +98,6 @@ def validate_capture_lights(actual, render):
 def read_scene_profile(scene, objects, basis):
     """Read actual SUNs; editor floor exclusions are restored by complete_scene first."""
     from mathutils import Vector
-    from lighting.candle import read_blender as read_candles
-    pilot = read_candles(scene, basis)
     try:
         links = json.loads(scene.get("ld_lighting", "null"))
     except (TypeError, ValueError) as error:
@@ -101,7 +106,7 @@ def read_scene_profile(scene, objects, basis):
             "invalid source lamp links")
     require({o.get("ld_id") for o in scene.objects
              if (o.type == "LIGHT" or o.get("ld_kind") == "light")
-             and not (pilot is not None and o.get("ld_kind") == "pilot-light")}
+             and o.get("ld_kind") != "pilot-light"}
             == set(LIGHT_IDS.values()), "missing or extra source lamps")
     result = {"version": 1, "id": "sunset", "exposure": scene.view_settings.exposure}
     for name, identity in LIGHT_IDS.items():
