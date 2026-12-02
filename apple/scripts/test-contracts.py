@@ -90,6 +90,26 @@ class ContractTests(unittest.TestCase):
                     with self.assertRaises(SystemExit):
                         check.require_release_startup_tests(self.root / "ReleaseTests.xcresult")
 
+    def test_interrupted_check_emits_masked_child_log(self):
+        loader = importlib.machinery.SourceFileLoader("lauder_check_contract", str(contracts.ROOT / "scripts/check"))
+        spec = importlib.util.spec_from_loader(loader.name, loader)
+        check = importlib.util.module_from_spec(spec)
+        loader.exec_module(check)
+
+        def interrupt(command, *, stdout, **kwargs):
+            stdout.write("Release progress: 00000000-1111-2222-3333-444444444444 EXAMPLETEAM fixture-device\n")
+            raise KeyboardInterrupt
+
+        with patch.dict(check.os.environ, {
+            "LAUDER_DEVELOPMENT_TEAM": "EXAMPLETEAM", "LAUDER_DESTINATION": "platform=iOS,id=fixture-device",
+        }), patch.object(check.subprocess, "run", side_effect=interrupt), patch("builtins.print") as emitted:
+            with self.assertRaises(KeyboardInterrupt):
+                check.run(["fixture-child"], self.root / "interrupted.log")
+        self.assertEqual(
+            "".join(call.args[0] for call in emitted.call_args_list),
+            "Release progress: <device-id> <signing-team> <device-id>\n",
+        )
+
     def test_current_project_contracts_agree(self):
         self.assertEqual(contracts.problems(contracts.ROOT), [])
 
