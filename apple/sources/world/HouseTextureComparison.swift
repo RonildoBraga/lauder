@@ -95,7 +95,8 @@
         position = [-8, -11.4]
         location = .init()
       case "stairs":
-        position = DungeonLayout.stairs[0].start
+        let stair = DungeonLayout.stairs[0]
+        position = stair.start - stair.direction * 0.4
         location = .init()
       case "ramp":
         position = (DungeonLayout.stairs[0].start + DungeonLayout.stairs[0].end) / 2
