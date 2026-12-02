@@ -7,6 +7,8 @@ import sys
 import bpy
 from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Matrix, Quaternion, Vector
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "blender"))
+from lighting.profile import actual_lights, linear
 
 assert bpy.app.background, "Use a separate headless Blender process"
 job_path = Path(sys.argv[sys.argv.index("--") + 1])
@@ -85,7 +87,7 @@ for box in job["geometry"]["boxes"]:
     obj.data.materials.append(material(box))
     objects.append(obj)
 
-lights = []
+lights = {}
 for name in ("key", "fill"):
     spec = render[name]
     bpy.ops.object.light_add(type="SUN")
@@ -94,8 +96,9 @@ for name in ("key", "fill"):
     position = C @ Vector(spec["position"])
     obj.rotation_euler = (-position).to_track_quat("-Z", "Y").to_euler()
     obj.data.energy = spec["energy"]
+    obj.data.color = [linear(v) for v in spec["colour"]]
     obj.data.use_shadow = False
-    lights.append(obj)
+    lights[name] = obj
 world = bpy.data.worlds.new("House pilot fixed world")
 world.use_nodes = True
 world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0
@@ -190,6 +193,7 @@ record = {"engine": scene.render.engine, "exposure": scene.view_settings.exposur
           "blenderVersion": bpy.app.version_string,
           "faces": len(job["charts"]), "sourceBefore": before, "sourceAfter": sha(source),
           "maximumProjectionErrorPixels": maximum_error,
-          "shadows": any(light.data.use_shadow for light in lights), "ambientOcclusion": False,
+          "shadows": any(light.data.use_shadow for light in lights.values()), "ambientOcclusion": False,
           "captureMode": settings["mode"], "extendedFacePixels": settings["extendedFacePixels"]}
+record["lights"] = actual_lights(lights, C)
 (folder / "render-record.json").write_text(json.dumps(record, sort_keys=True) + "\n")

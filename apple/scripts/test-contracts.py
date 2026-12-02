@@ -2,6 +2,9 @@
 """Mutation checks for declarations that several project tools consume."""
 
 from pathlib import Path
+import importlib.machinery
+import importlib.util
+import subprocess
 import json
 import re
 import shutil
@@ -31,16 +34,30 @@ class ContractTests(unittest.TestCase):
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(contracts.ROOT / name, target)
         sources = [source for source in (contracts.ROOT / "apple/sources").rglob("*")
-                   if source.is_file() and (source.suffix in (".usdz", ".wav", ".png")
+                   if source.is_file() and (source.suffix in (".usdz", ".wav", ".png", ".rgba16f")
                        or (source.suffix == ".json" and source.is_relative_to(contracts.ROOT / "apple/sources/content")))]
         sources += [source for source in (contracts.ROOT / contracts.SPRITE_ATLAS).rglob("*") if source.is_file()]
         for source in sources:
             target = self.root / source.relative_to(contracts.ROOT)
             target.parent.mkdir(parents=True, exist_ok=True)
-            if source.name == "mannequin-atlas.json":
+            if str(source.relative_to(contracts.ROOT)) in contracts.SPRITE_MANIFESTS:
                 shutil.copyfile(source, target)  # Page references are shared declarations.
             else:
                 target.touch()  # These tests check declarations; payloads have separate checks.
+        # Build declaration-only fixtures even before a new family's first real bake exists.
+        # No generated runtime payload or manifest is written into the repository.
+        assets = contracts.literal(self.root, "apple/scripts/preflight.py", "ASSETS")
+        for name in assets:
+            target = self.root / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if target.exists():
+                continue
+            if name in contracts.SPRITE_MANIFESTS:
+                pages = [{"file": Path(page).name} for page in assets
+                         if Path(page).parent == Path(name).parent and page.endswith(".png")]
+                target.write_text(json.dumps({"pages": pages}))
+            else:
+                target.touch()
 
     def change(self, path, before, after):
         file = self.root / path
@@ -51,8 +68,102 @@ class ContractTests(unittest.TestCase):
     def refuses(self, message):
         self.assertTrue(any(message in problem for problem in contracts.problems(self.root)))
 
+    def register(self, name):
+        self.change("apple/scripts/preflight.py", "ASSETS = (", f'ASSETS = (\n    "{name}",')
+
+    def test_release_gate_refuses_successful_commands_with_missing_or_skipped_tests(self):
+        loader = importlib.machinery.SourceFileLoader("lauder_check_contract", str(contracts.ROOT / "scripts/check"))
+        spec = importlib.util.spec_from_loader(loader.name, loader)
+        check = importlib.util.module_from_spec(spec)
+        loader.exec_module(check)
+        passed = {"totalTestCount": 3, "passedTests": 3, "failedTests": 0, "skippedTests": 0}
+        results = [passed, {**passed, "totalTestCount": 0, "passedTests": 0},
+                   {**passed, "passedTests": 2, "skippedTests": 1},
+                   {**passed, "passedTests": 2, "failedTests": 1}]
+        for index, summary in enumerate(results):
+            with self.subTest(summary=summary), patch("builtins.print"), patch.object(
+                    check.subprocess, "run", return_value=subprocess.CompletedProcess(
+                        [], 0, json.dumps(summary), "")):
+                if index == 0:
+                    check.require_release_startup_tests(self.root / "ReleaseTests.xcresult")
+                else:
+                    with self.assertRaises(SystemExit):
+                        check.require_release_startup_tests(self.root / "ReleaseTests.xcresult")
+
     def test_current_project_contracts_agree(self):
         self.assertEqual(contracts.problems(contracts.ROOT), [])
+
+    def test_nested_sprite_families_have_independent_canonical_payloads(self):
+        self.assertEqual(contracts.problems(self.root), [])
+
+    def test_all_registered_sprite_manifests_are_mandatory(self):
+        for name in contracts.SPRITE_MANIFESTS:
+            with self.subTest(manifest=name):
+                path = self.root / name
+                original = path.read_bytes()
+                path.unlink()
+                self.refuses("Sprite manifest is missing")
+                path.write_bytes(original)
+
+    def test_each_sprite_family_rejects_orphan_pages_even_if_registered(self):
+        for name in contracts.SPRITE_MANIFESTS:
+            with self.subTest(manifest=name):
+                extra = Path(name).parent / "orphan.png"
+                path = self.root / extra
+                path.touch()
+                self.register(extra.as_posix())
+                self.refuses("Sprite manifest pages")
+                self.refuses("Sprite atlas generated files")
+                path.unlink()
+
+    def test_sprite_page_identity_cannot_escape_its_canonical_family(self):
+        for name in contracts.SPRITE_MANIFESTS:
+            path = self.root / name
+            original = path.read_bytes()
+            for reference in ("../other.png", "/tmp/other.png", "other\\page.png", "wrong-0.png"):
+                with self.subTest(manifest=name, reference=reference):
+                    data = json.loads(original)
+                    data["pages"][0]["file"] = reference
+                    path.write_text(json.dumps(data))
+                    self.refuses("Sprite manifest page identity")
+            path.write_bytes(original)
+
+    def test_duplicate_or_empty_sprite_page_lists_are_rejected(self):
+        for name in contracts.SPRITE_MANIFESTS:
+            path = self.root / name
+            original = path.read_bytes()
+            for pages in ([], [{"file": f"{path.stem}-0.png"}] * 2):
+                with self.subTest(manifest=name, pages=pages):
+                    path.write_text(json.dumps({"pages": pages}))
+                    self.refuses("Sprite manifest page")
+            path.write_bytes(original)
+
+    def test_registered_stale_sprite_copies_still_collide_in_the_bundle(self):
+        for name in contracts.SPRITE_MANIFESTS:
+            with self.subTest(manifest=name):
+                old = Path("apple/sources/content/retired-sprites") / Path(name).name
+                path = self.root / old
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.touch()
+                self.register(old.as_posix())
+                self.refuses("Packaged Bundle basename collision")
+                path.unlink()
+
+    def test_case_only_bundle_basename_collisions_are_rejected(self):
+        extra = "sprites/atlas/enemies/sentry/MANNEQUIN-ATLAS-0.PNG"
+        (self.root / extra).touch()
+        self.register(extra)
+        self.refuses("Packaged Bundle basename collision")
+
+    def test_registered_notes_or_old_manifests_are_not_generated_payloads(self):
+        for filename in ("notes.md", "old-atlas.json"):
+            with self.subTest(filename=filename):
+                extra = "sprites/atlas/environment/house/" + filename
+                path = self.root / extra
+                path.touch()
+                self.register(extra)
+                self.refuses("Sprite atlas generated files")
+                path.unlink()
 
     def test_renamed_and_reordered_script_scenarios_are_rejected(self):
         self.change("apple/scripts/playtest", '"outdoor-journey", "outdoor-defence"',

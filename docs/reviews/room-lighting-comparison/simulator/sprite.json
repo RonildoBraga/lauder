@@ -1,0 +1,66 @@
+{
+  "actorMode": "neutral-idle-sprite",
+  "actorParts": 1,
+  "camera": {
+    "nativeExposure": 2,
+    "pitch": 35,
+    "span": 9,
+    "target": [
+      0,
+      0.8500000238418579,
+      0
+    ],
+    "yaw": 45
+  },
+  "cutaway": {
+    "hiddenSurfacesCastLiveDirectShadows": false,
+    "hiddenSurfacesRemainBakeOccluders": true,
+    "method": "source-authored camera_hidden surfaces"
+  },
+  "displayScale": 3,
+  "environmentWeight": 0,
+  "frames": 20,
+  "indirect": {
+    "actorReceivesBakedGI": false,
+    "bytes": 2097152,
+    "enabled": true,
+    "materialPath": "PBR additive reflected-radiance colour",
+    "sha256": "bcd0a925c2597011d4a852ccec341c93a418cdcd7dc46d6716384d210db1e51b"
+  },
+  "label": "Room lighting \u00b7 idle sprite \u00b7 Cycles indirect + direct light \u00b7 shadow-map control\nStatic visual comparison \u00b7 movement disabled \u00b7 Simulator lighting diagnostic",
+  "lights": [
+    {
+      "id": "hearth",
+      "intensity": 30000,
+      "radius": 7,
+      "shadowLightSize": 0.07999999821186066,
+      "shadowQuality": 1,
+      "shadows": true
+    },
+    {
+      "id": "window",
+      "intensity": 15000,
+      "radius": 8,
+      "shadowLightSize": 0.12999999523162842,
+      "shadowQuality": 1,
+      "shadows": true
+    }
+  ],
+  "metal": {
+    "name": "Apple iOS simulator GPU",
+    "runtime": "iOS Simulator",
+    "supportsApple6": false
+  },
+  "ruleClock": 0,
+  "state": "ready",
+  "staticFixture": true,
+  "version": 1,
+  "view": "sprite",
+  "viewportRectPoints": [
+    0,
+    0,
+    874,
+    402
+  ],
+  "visibleRoomMeshes": 22
+}

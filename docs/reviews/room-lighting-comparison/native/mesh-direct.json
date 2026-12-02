@@ -1,0 +1,15 @@
+{
+  "apple6" : true,
+  "gpu" : "Apple M3 Max",
+  "height" : 720,
+  "indirectSHA256" : "bcd0a925c2597011d4a852ccec341c93a418cdcd7dc46d6716384d210db1e51b",
+  "nativeExposure" : 2,
+  "nativeLightIntensities" : [
+    30000,
+    15000
+  ],
+  "scratchIntensityGain" : 1,
+  "sourceAdapter" : "Scratch copy of actual RoomLightingComparison; AppKit colour alias; matching proxy atlas types; no app\/game changes",
+  "view" : "mesh-direct",
+  "width" : 1280
+}

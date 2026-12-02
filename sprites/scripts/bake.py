@@ -12,7 +12,12 @@ from mathutils import Matrix, Quaternion, Vector
 assert bpy.app.background, "Never execute this recipe in the open artist session"
 job_path = Path(sys.argv[sys.argv.index("--") + 1])
 job = json.loads(job_path.read_text())
+capture_mode = job.get("captureMode", "lit")
+if capture_mode not in ("lit", "albedo"):
+    raise ValueError("Unsupported explicit capture mode")
 root = Path(job["root"])
+sys.path.insert(0, str(root / "blender"))
+from lighting.profile import actual_lights, linear
 recipe = job["recipe"]
 source = root / recipe["blend"]
 sha = lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
@@ -30,6 +35,9 @@ for image in bpy.data.images:
         raise ValueError("Missing source image")
 
 objects = {}
+expected_parts = {box["name"] for box in job["frames"][0]["boxes"]}
+if any({box["name"] for box in frame["boxes"]} != expected_parts for frame in job["frames"]):
+    raise ValueError("Actor part membership must remain fixed throughout capture")
 for obj in scene.objects:
     obj.hide_render = True
 for box in job["frames"][0]["boxes"]:
@@ -50,11 +58,18 @@ for box in job["frames"][0]["boxes"]:
     obj.data.materials.clear()
     material = bpy.data.materials.new("Sprite / " + name)
     material.use_nodes = True
-    node = material.node_tree.nodes.get("Principled BSDF")
-    def linear(value):
-        return value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4
-    node.inputs["Base Color"].default_value = (*[linear(value) for value in box["colour"]], 1)
-    node.inputs["Roughness"].default_value = 0.9
+    rgba = (*[linear(value) for value in box["colour"]], 1)
+    if capture_mode == "albedo":
+        material.node_tree.nodes.clear()
+        node = material.node_tree.nodes.new("ShaderNodeEmission")
+        node.inputs["Color"].default_value = rgba
+        node.inputs["Strength"].default_value = 1
+        output = material.node_tree.nodes.new("ShaderNodeOutputMaterial")
+        material.node_tree.links.new(node.outputs[0], output.inputs["Surface"])
+    else:
+        node = material.node_tree.nodes.get("Principled BSDF")
+        node.inputs["Base Color"].default_value = rgba
+        node.inputs["Roughness"].default_value = 0.9
     obj.data.materials.append(material)
     objects[name] = obj
 
@@ -74,13 +89,14 @@ camera.data.clip_start = 0.01
 camera.data.clip_end = 100
 scene.camera = camera
 lights = {}
-for name in ("key", "fill"):
+for name in (("key", "fill") if capture_mode == "lit" else ()):
     light = recipe["render"][name]
     bpy.ops.object.light_add(type="SUN")
     obj = bpy.context.object
     position = C @ Vector(light["position"])
     obj.rotation_euler = (-position).to_track_quat("-Z", "Y").to_euler()
     obj.data.energy = light["energy"]
+    obj.data.color = [linear(v) for v in light["colour"]]
     obj.data.use_shadow = False
     lights[name] = obj
 world = bpy.data.worlds.new("Sprite fixed world")
@@ -102,7 +118,7 @@ scene.render.pixel_aspect_x = scene.render.pixel_aspect_y = 1
 scene.display_settings.display_device = recipe["render"]["displayDevice"]
 scene.view_settings.view_transform = recipe["render"]["viewTransform"]
 scene.view_settings.look = recipe["render"]["look"]
-scene.view_settings.exposure = recipe["render"]["exposure"]
+scene.view_settings.exposure = recipe["render"]["exposure"] if capture_mode == "lit" else 0
 scene.view_settings.gamma = recipe["render"]["gamma"]
 scene.render.threads_mode = "FIXED"
 scene.render.threads = 2
@@ -136,6 +152,9 @@ for frame in job["frames"]:
     bpy.ops.render.render(write_still=True)
 assert sha(source) == before, "Saved source changed"
 actual = {"engine": scene.render.engine, "samples": scene.eevee.taa_render_samples,
+          "captureMode": capture_mode,
+          "materialModels": sorted({node.type for obj in objects.values() for node in obj.data.materials[0].node_tree.nodes
+                                    if node.type in {"EMISSION", "BSDF_PRINCIPLED"}}),
           "viewTransform": scene.view_settings.view_transform, "look": scene.view_settings.look,
           "exposure": scene.view_settings.exposure, "gamma": scene.view_settings.gamma,
           "transparent": scene.render.film_transparent, "motionBlur": scene.render.use_motion_blur,
@@ -146,9 +165,7 @@ actual = {"engine": scene.render.engine, "samples": scene.eevee.taa_render_sampl
           "sequencer": scene.render.use_sequencer, "format": scene.render.image_settings.file_format,
           "colourMode": scene.render.image_settings.color_mode, "depth": scene.render.image_settings.color_depth,
           "pixelAspect": [scene.render.pixel_aspect_x, scene.render.pixel_aspect_y]}
-for name, light in lights.items():
-    direction = C.to_3x3() @ (light.rotation_euler.to_quaternion() @ Vector((0, 0, -1)))
-    actual[name] = {"direction": list(direction), "energy": light.data.energy}
+actual.update(actual_lights(lights, C))
 record = {"blenderVersion": bpy.app.version_string, "blenderBuildHash": bpy.app.build_hash.decode(),
           "actualSettings": actual, "sourceBefore": before, "sourceAfter": sha(source),
           "linkedInputs": linked, "maximumProjectionErrorPixels": maximum_projection_error,

@@ -9,6 +9,8 @@ from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "blender"))
+from lighting.profile import PROFILE_TOOL, WORLD_SOURCE, resolve_recipe, validate_capture_lights
 sys.path.insert(0, str(ROOT / "sprites/scripts"))
 from png import read
 
@@ -29,6 +31,7 @@ FACES = [([1, 0, 0], [0, 0, -1], [0, 1, 0]),
          ([0, 0, 1], [1, 0, 0], [0, 1, 0]),
          ([0, 0, -1], [-1, 0, 0], [0, 1, 0])]
 TOOLS = ["blender/environments/house-pilot/" + name for name in ("export.py", "bake.py")] + ["sprites/scripts/png.py"]
+TOOLS += [PROFILE_TOOL, WORLD_SOURCE, "sprites/mannequin.json", "blender/environments/house-pilot/validate.py"]
 
 
 def require(condition, reason):
@@ -80,10 +83,11 @@ def face_size(box, face):
 
 
 def recipe():
-    render = json.loads((ROOT / "sprites/mannequin.json").read_text())["render"]
+    shared = resolve_recipe(json.loads((ROOT / "sprites/mannequin.json").read_text()), ROOT)
+    render = shared["render"]
     require(render["engine"] == "BLENDER_EEVEE" and render["viewTransform"] == "Standard"
             and render["outputColourSpace"] == "sRGB" and not render["shadows"], "Unsupported shared lighting recipe")
-    return {"render": render, "density": DENSITY, "minimumFacePixels": 4, "padding": PADDING, "mipmaps": False,
+    return {"render": render, "lightingSource": shared["lightingSource"], "density": DENSITY, "minimumFacePixels": 4, "padding": PADDING, "mipmaps": False,
             "maximumDimension": MAXIMUM, "maximumRGBABytes": BUDGET, "faceOrder": FACE_ORDER,
             "faceAxes": [{"normal": n, "across": a, "up": u} for n, a, u in FACES],
             "mode": "isolated analytic box-face orthographic capture", "extendedFacePixels": 2,
@@ -150,6 +154,7 @@ def validate(output=OUTPUT, geometry=None):
             "Capture/source projection proof invalid")
     expected_exposure = struct.unpack(">f", struct.pack(">f", data["recipe"]["render"]["exposure"]))[0]
     require(capture["exposure"] == expected_exposure, "Actual capture exposure mismatch")
+    validate_capture_lights(capture["lights"], data["recipe"]["render"])
     require(capture["shadows"] is False and capture["ambientOcclusion"] is False,
             "Unapproved cross-object occlusion")
     return {"boxes": len(snapshot["boxes"]), "faces": len(packed), "page": [w, h],

@@ -25,6 +25,7 @@ private struct Recipe: Decodable {
   let clips: [Clip]
   let palette: [String: [Float]]
   let equipment: Equipment
+  let hasShield: Bool?
 }
 private struct Box: Encodable {
   let name: String
@@ -69,6 +70,8 @@ private func xyzw(_ q: simd_quatf) -> [Float] { [q.imag.x, q.imag.y, q.imag.z, q
         let kind: DuelAction.Kind
         switch spec.name {
         case "slash": kind = .slash
+        case "sweep": kind = .sweep
+        case "thrust": kind = .thrust
         case "dodge": kind = .dodge
         default: fatalError("Unsupported capture action: \(spec.name)")
         }
@@ -90,6 +93,12 @@ private func xyzw(_ q: simd_quatf) -> [Float] { [q.imag.x, q.imag.y, q.imag.z, q
               ))
           }
         }
+      } else if spec.mode == "reaction" {
+        for index in 0..<spec.samples! {
+          let progress = Float(index) / Float(spec.samples! - 1)
+          let time = clip.eventStart + (clip.duration - clip.eventStart) * progress
+          samples.append((time, nil, nil, nil, nil))
+        }
       } else {
         for index in 0..<spec.samples! {
           let cycle: Float? = spec.mode == "cycle" ? Float(index) / Float(spec.samples!) : nil
@@ -107,8 +116,11 @@ private func xyzw(_ q: simd_quatf) -> [Float] { [q.imag.x, q.imag.y, q.imag.z, q
         let equipment = recipe.equipment
         let angle = action?.bladeAngle ?? 0
         let turn = simd_quatf(angle: angle, axis: [0, 1, 0])
+        let hiltDistance =
+          action?.kind == .thrust
+          ? action!.bladeReach - equipment.bladeSize[2] : equipment.hiltDistance
         let hilt =
-          SIMD3<Float>(0, equipment.weaponHeight, 0) + turn.act([0, 0, -equipment.hiltDistance])
+          SIMD3<Float>(0, equipment.weaponHeight, 0) + turn.act([0, 0, -hiltDistance])
         let rightGrip = hilt + turn.act([0, 0, equipment.gripOffset])
         let gap = library.fitArm(side: "R", target: rightGrip, world: &world)
         let fixedShield = SIMD3<Float>(
@@ -129,15 +141,17 @@ private func xyzw(_ q: simd_quatf) -> [Float] { [q.imag.x, q.imag.y, q.imag.z, q
           guarding ? fixedShield : left.position + left.rotation.act([0, 0, -equipment.gripOffset])
         let shieldRotation =
           guarding ? simd_quatf(ix: 0, iy: 0, iz: 0, r: 1) : left.rotation
-        let markers: [String: SIMD3<Float>] = [
+        var markers: [String: SIMD3<Float>] = [
           "ground": .zero, "root": world[0].position,
           "footL": world[library.index("foot.L")].position,
           "footR": world[library.index("foot.R")].position,
           "handL": left.position, "handR": socket("R").position,
           "rightGrip": rightGrip, "hilt": hilt,
           "bladeTip": hilt + turn.act([0, 0, -equipment.bladeSize[2]]),
-          "shieldGrip": shield + shieldRotation.act([0, 0, equipment.gripOffset]),
         ]
+        if recipe.hasShield ?? true {
+          markers["shieldGrip"] = shield + shieldRotation.act([0, 0, equipment.gripOffset])
+        }
         for (direction, degrees) in recipe.directionsDegrees.enumerated() {
           let yaw = simd_quatf(angle: degrees * .pi / 180, axis: [0, 1, 0])
           var boxes: [Box] = []
@@ -168,9 +182,11 @@ private func xyzw(_ q: simd_quatf) -> [Float] { [q.imag.x, q.imag.y, q.imag.z, q
                   position: position, rotation: simd_quatf(ix: 0, iy: 0, iz: 0, r: 1))), size,
               colour)
           }
-          box(
-            "shield", MannequinJointPose(position: shield, rotation: shieldRotation),
-            equipment.shieldSize, "shield")
+          if recipe.hasShield ?? true {
+            box(
+              "shield", MannequinJointPose(position: shield, rotation: shieldRotation),
+              equipment.shieldSize, "shield")
+          }
           frames.append(
             Frame(
               id: "\(spec.name).d\(direction).s\(sampleIndex)", clip: spec.name,

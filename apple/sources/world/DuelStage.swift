@@ -29,10 +29,58 @@ final class DuelStage {
   var environmentCutWallCount: Int { environment.cutWallCount }
 
   private let hero: Figure
+  private var houseLighting: HouseLighting?
+  private var lightingOwners: [String: Entity] = [:]
+  var houseLightingEnabled: Bool { houseLighting != nil }
+  #if DEBUG
+    var houseLightingValidationErrors: [String] {
+      houseLighting?.validationErrors ?? ["house lighting is not enabled"]
+    }
+    var houseLightingSnapshot: [String: Any] { houseLighting?.snapshot ?? ["enabled": false] }
+    func setHouseLightingControls(sun: Bool, candles: Bool, blockers: Bool) {
+      houseLighting?.setControls(sun: sun, candles: candles, blockers: blockers)
+    }
+  #endif
+  var houseLightingExposure: Float { houseLighting?.definition.camera.nativeExposure ?? 2 }
+  func enableHouseLighting() async throws {
+    guard houseLighting == nil else { return }
+    guard !sceneSpritesEnabled && spritePilot == nil && !houseTexturesEnabled else {
+      throw SpriteAtlas.Failure.invalid("house lighting requires original native geometry")
+    }
+    try environment.reserveHouseLighting()
+    var owners = Dictionary(
+      uniqueKeysWithValues: environment.lightingOwners.map { ("environment:" + $0.key, $0.value) }
+    )
+    owners.merge(lightingOwners.map { ("stage:" + $0.key, $0.value) }) { first, _ in first }
+    let lighting = try await HouseLighting(owner: root, owners: owners)
+    lighting.registerActor("hero", root: hero.body)
+    for (id, visual) in enemies {
+      lighting.registerActor("enemy.\(id)", root: visual.figure.body)
+    }
+    for name in ["world.light.key", "world.light.fill"] {
+      root.findEntity(named: name)?.isEnabled = false
+    }
+    houseLighting = lighting
+  }
   private(set) var spritePilot: SpritePilot?
   private var spriteRejected = false
+  private var sentryResources: SpritePilot.Resources?
+  private(set) var sceneSpritesEnabled = false
+  static let maximumSceneSpriteRGBABytes = 112 * 1024 * 1024
+  var sceneSpriteRGBABytes: Int {
+    (spritePilot?.resources.atlas.rgba8BaseBytes ?? 0)
+      + (sentryResources?.atlas.rgba8BaseBytes ?? 0) + environment.spriteRGBABytes
+  }
   var spriteEnabled: Bool { spritePilot?.isEnabled == true }
-  var spriteUnsupported: [String] { spritePilot?.unsupported ?? [] }
+  var spriteUnsupported: [String] {
+    Array(
+      Set(
+        (spritePilot?.unsupported ?? [])
+          + enemies.values.filter {
+            $0.figure.body.isEnabledInHierarchy
+          }.flatMap { $0.sprite?.unsupported.map { "sentry: " + $0 } ?? [] })
+    ).sorted()
+  }
   var houseTexturesEnabled: Bool { environment.houseTexturesEnabled }
   func enableHouseTextures() async throws { try await environment.enableHouseTextures() }
   #if DEBUG
@@ -42,7 +90,40 @@ final class DuelStage {
     private var spriteCaptureVisibility: [(Entity, Bool)]?
     private var spriteReferenceMaterials: [(ModelEntity, [any Material])] = []
     var spritePresentation: SpritePresentation? { spritePilot?.presentation }
+    var enemySpritePilots: [Int: SpritePilot] {
+      enemies.compactMapValues { $0.sprite }
+    }
+    var sentryResourceFamilyCount: Int {
+      Set(enemies.values.compactMap { $0.sprite }.map { ObjectIdentifier($0.resources) }).count
+    }
+    func visibleEnemySpritesValid(for opponents: [DuelOpponent]) -> Bool {
+      let shown = Set(enemies.filter { $0.value.figure.body.isEnabledInHierarchy }.map(\.key))
+      guard sceneSpritesEnabled, shown == Set(opponents.map(\.id)) else { return false }
+      return opponents.allSatisfy { opponent in
+        guard let visual = enemies[opponent.id], let sprite = visual.sprite else { return false }
+        return !visual.figure.drawnFacing.isEnabled && !visual.figure.weapon.isEnabled
+          && !visual.figure.shield.isEnabled
+          && sprite.validatesPresentation(
+            fighter: opponent.fighter, clip: visual.figure.mannequin.selectedClip,
+            time: visual.figure.mannequin.sampledPoseTime, relativeTo: root)
+      }
+    }
+    var sceneSpritePieceCount: Int { environment.spritePieceCount }
+    var houseSpriteSnapshot: EnvironmentSprites.Snapshot { environment.spriteSnapshot }
+    var houseSpritePieceCount: Int { environment.spritePieceCount }
+    var houseSpriteRGBABytes: Int { environment.spriteRGBABytes }
+    func enableHouseSprites() async throws { try await environment.enableSprites() }
+    func exportHouseSpriteSnapshot(to url: URL) throws {
+      try environment.exportSpriteSnapshot(to: url)
+    }
     func presentHouseTextureComparison(_ fighter: DuelFighter) throws {
+      if houseLightingEnabled {
+        setSpriteFixtureVisibility(environmentVisible: true, cardVisible: false)
+        pose(
+          hero, fighter: fighter, deltaTime: 0,
+          elevation: fighter.location.elevation(at: fighter.position))
+        return
+      }
       guard let atlas = spritePilot?.resources.atlas,
         let frame = atlas.frames.first(where: { $0.clip == "idle" && $0.direction == 4 })
       else { throw SpriteAtlas.Failure.invalid("house comparison requires hero sprites") }
@@ -51,7 +132,44 @@ final class DuelStage {
     }
   #endif
 
+  func enableSceneSprites() async throws {
+    guard !houseLightingEnabled else {
+      throw SpriteAtlas.Failure.invalid("native house lighting already active")
+    }
+    guard !sceneSpritesEnabled else { return }
+    let sentries = try await SpritePilot.shared(appearance: .sentry)
+    try await enableSpritePilot()
+    try await environment.enableSprites()
+    guard
+      spritePilot!.resources.atlas.rgba8BaseBytes + sentries.atlas.rgba8BaseBytes
+        + environment.spriteRGBABytes <= Self.maximumSceneSpriteRGBABytes
+    else { throw SpriteAtlas.Failure.invalid("combined scene image budget") }
+    sentryResources = sentries
+    for (id, visual) in enemies { attachSprite(to: visual, id: id) }
+    sceneSpritesEnabled = true
+  }
+
+  private func attachSprite(to visual: EnemyVisual, id: Int) {
+    guard visual.sprite == nil, let resources = sentryResources else { return }
+    let sprite = SpritePilot(resources: resources, name: "sentry.\(id).sprite-pilot")
+    visual.figure.body.addChild(sprite.root)
+    visual.sprite = sprite
+  }
+
+  private func presentEnemySprite(_ visual: EnemyVisual, fighter: DuelFighter) {
+    guard let sprite = visual.sprite else { return }
+    sprite.present(
+      fighter: fighter, clip: visual.figure.mannequin.selectedClip,
+      time: visual.figure.mannequin.sampledPoseTime, reference: [:], relativeTo: root)
+    visual.figure.drawnFacing.isEnabled = false
+    visual.figure.weapon.isEnabled = false
+    visual.figure.shield.isEnabled = false
+  }
+
   func enableSpritePilot() async throws {
+    guard !houseLightingEnabled else {
+      throw SpriteAtlas.Failure.invalid("native house lighting already active")
+    }
     guard spritePilot == nil else { return }
     guard WorldCamera.pitchDegrees == 35, WorldCamera.projectionKind == "orthographic" else {
       throw SpriteAtlas.Failure.invalid("the pilot requires the fixed 35° orthographic camera")
@@ -109,18 +227,40 @@ final class DuelStage {
       return result
     }
 
-    /// Immutable calibration sample, not a run transition or independently advancing clock.
+    /// Immutable calibration samples reuse the actual assembly and accepted phase mapping.
     func presentSpriteFixture(_ fighter: DuelFighter, frame: SpriteAtlas.Frame) {
       guard let spritePilot else { preconditionFailure("Sprite fixture requires loaded pages") }
-      hero.mannequin.resetMotion()
       spritePilot.overrideFrame = frame
+      let sampled = poseSpriteFixture(hero, fighter: fighter, frame: frame)
+      presentSprite(sampled)
+    }
+
+    func presentSentrySpriteFixture(_ fighter: DuelFighter, frame: SpriteAtlas.Frame, id: Int = 0) {
+      let visual = enemyVisual(for: id)
+      guard let sprite = visual.sprite else {
+        preconditionFailure("Sentry fixture requires loaded scene sprites")
+      }
+      visual.figure.body.isEnabled = true
+      sprite.overrideFrame = frame
+      let sampled = poseSpriteFixture(visual.figure, fighter: fighter, frame: frame)
+      presentEnemySprite(visual, fighter: sampled)
+    }
+
+    private func poseSpriteFixture(_ figure: Figure, fighter: DuelFighter, frame: SpriteAtlas.Frame)
+      -> DuelFighter
+    {
+      figure.mannequin.resetMotion()
       var sampled = fighter
-      let elevation = fighter.location.elevation(at: fighter.position)
+      sampled.action = nil
+      sampled.hitFlash = 0
+      sampled.stagger = 0
       sampled.guarding = frame.clip == "guard"
-      if frame.clip == "slash" || frame.clip == "dodge" {
-        var action = DuelAction(
-          kind: frame.clip == "dodge" ? .dodge : .slash,
-          direction: Movement.facing(yaw: fighter.yaw))
+      let elevation = fighter.location.elevation(at: fighter.position)
+      let actions: [String: DuelAction.Kind] = [
+        "slash": .slash, "dodge": .dodge, "sweep": .sweep, "thrust": .thrust,
+      ]
+      if let kind = actions[frame.clip] {
+        var action = DuelAction(kind: kind, direction: Movement.facing(yaw: fighter.yaw))
         let progress = frame.phaseProgress!
         let p = action.profile
         switch frame.phase! {
@@ -129,18 +269,32 @@ final class DuelStage {
         default: action.elapsed = p.windup + p.active + progress * p.recovery
         }
         sampled.action = action
-        pose(hero, fighter: sampled, deltaTime: 0, elevation: elevation)
-      } else if frame.clip == "run" || frame.clip == "walk" {
-        let clip = MannequinLibrary.shared.clips[frame.clip]!
+        pose(figure, fighter: sampled, deltaTime: 0, elevation: elevation)
+      } else if let clip = MannequinLibrary.shared.clips[frame.clip], clip.loop {
         let seconds = frame.poseTime == 0 ? clip.duration : frame.poseTime
+        let local: SIMD3<Float> =
+          switch frame.clip {
+          case "backward": [0, 0, 1]
+          case "strafe_left": [-1, 0, 0]
+          case "strafe_right": [1, 0, 0]
+          default: [0, 0, -1]
+          }
+        let travel = simd_quatf(angle: sampled.yaw, axis: [0, 1, 0]).act(local)
         var before = sampled
-        before.position -= Movement.facing(yaw: sampled.yaw) * clip.nominalSpeed * seconds
-        pose(hero, fighter: before, deltaTime: 0, elevation: elevation)
-        pose(hero, fighter: sampled, deltaTime: seconds, elevation: elevation)
+        before.position -= SIMD2(travel.x, travel.z) * clip.nominalSpeed * seconds
+        pose(figure, fighter: before, deltaTime: 0, elevation: elevation)
+        pose(figure, fighter: sampled, deltaTime: seconds, elevation: elevation)
       } else {
-        pose(hero, fighter: sampled, deltaTime: 0, elevation: elevation)
+        if frame.clip == "hit" {
+          let clip = MannequinLibrary.shared.clips["hit"]!
+          let progress = (frame.poseTime - clip.eventStart) / (clip.duration - clip.eventStart)
+          sampled.stagger = max(
+            Float.leastNonzeroMagnitude,
+            DuelSimulation.guardBreakStaggerDuration * (1 - progress))
+        }
+        pose(figure, fighter: sampled, deltaTime: 0, elevation: elevation)
       }
-      presentSprite(sampled)
+      return sampled
     }
 
     func setSpriteFixtureVisibility(environmentVisible: Bool, cardVisible: Bool) {
@@ -178,6 +332,7 @@ final class DuelStage {
         visual.figure.body.isEnabled = true
         let elevation = guardFighter.location.elevation(at: guardFighter.position)
         pose(visual.figure, fighter: guardFighter, deltaTime: 0, elevation: elevation)
+        presentEnemySprite(visual, fighter: guardFighter)
         return SectionCutaway.Body(
           at: [guardFighter.position.x, elevation, guardFighter.position.y])
       }
@@ -189,6 +344,12 @@ final class DuelStage {
         // Both depth arms use the same pose-independent body and section visibility.
         forceFullExterior: forceFullExterior, threats: threats)
       shortcutDoor.isEnabled = !shortcutOpen && fighter.location.level != .cellar
+      if let houseLighting {
+        var membership = InteriorMembership(
+          position: fighter.position, level: fighter.location.level)
+        membership.update(position: fighter.position, level: fighter.location.level)
+        houseLighting.present(hero: fighter, heroInside: membership.inside, opponents: opponents)
+      }
     }
 
     func showSpriteFixtureReference(_ visible: Bool) {
@@ -257,6 +418,7 @@ final class DuelStage {
 
   @MainActor
   private final class EnemyVisual {
+    var sprite: SpritePilot?
     let figure: Figure
     let warning = Entity()
     let sweep: Entity
@@ -315,9 +477,8 @@ final class DuelStage {
     let radius: Float = 0.56
     let mesh = MeshResource.generateBox(
       size: [0.035, 0.018, 2 * radius * sin(.pi / Float(segments))])
-    let ringMaterial = SimpleMaterial(
-      color: UIColor(red: 0.95, green: 0.82, blue: 0.42, alpha: 1),
-      roughness: 1, isMetallic: false)
+    let ringMaterial = UnlitMaterial(
+      color: UIColor(red: 0.95, green: 0.82, blue: 0.42, alpha: 1), applyPostProcessToneMap: false)
     for index in 0..<segments {
       let angle = Float(index) * 2 * .pi / Float(segments)
       let segment = ModelEntity(mesh: mesh, materials: [ringMaterial])
@@ -327,14 +488,9 @@ final class DuelStage {
     }
     root.addChild(focusRing)
     buildDungeon()
-    let key = DirectionalLight()
-    key.light.intensity = 3_400
-    key.look(at: .zero, from: [3, 8, 5], relativeTo: nil)
-    root.addChild(key)
-    let fill = DirectionalLight()
-    fill.light.intensity = 1_200
-    fill.look(at: .zero, from: [-5, 4, -2], relativeTo: nil)
-    root.addChild(fill)
+    let lighting = WorldDefinition.shared.lighting
+    addLight(lighting.key, role: "key")
+    addLight(lighting.fill, role: "fill")
     for sound in CombatSound.allCases {
       guard let url = Bundle.main.url(forResource: sound.rawValue, withExtension: "wav"),
         let player = try? AVAudioPlayer(contentsOf: url)
@@ -347,12 +503,28 @@ final class DuelStage {
     }
   }
 
+  private func addLight(_ specification: WorldDefinition.Lighting.Light, role: String) {
+    let light = DirectionalLight()
+    light.name = "world.light.\(role)"
+    light.light.color = UIColor(
+      red: CGFloat(specification.colour[0]), green: CGFloat(specification.colour[1]),
+      blue: CGFloat(specification.colour[2]), alpha: 1)
+    light.light.intensity = specification.energy * 1_000
+    // Local -Z emits along the exported ray direction. Exposure is already baked into sprites.
+    light.look(
+      at: SIMD3(specification.direction[0], specification.direction[1], specification.direction[2]),
+      from: .zero, relativeTo: nil)
+    root.addChild(light)
+  }
+
   private func enemyVisual(for id: Int) -> EnemyVisual {
     if let visual = enemies[id] { return visual }
     let visual = EnemyVisual(id: id, style: hero.mannequin.style)
     enemies[id] = visual
+    attachSprite(to: visual, id: id)
     root.addChild(visual.figure.body)
     root.addChild(visual.warning)
+    houseLighting?.registerActor("enemy.\(id)", root: visual.figure.body)
     return visual
   }
 
@@ -422,8 +594,9 @@ final class DuelStage {
     }
     shortcutDoor.isEnabled = !run.shortcutOpen && run.visibilityLevel != .cellar
     let atHealingLevel = run.currentLevel == DungeonLayout.healingLevel
-    suppliesAvailable.isEnabled = !run.suppliesRecovered && atHealingLevel
-    suppliesRecovered.isEnabled = run.suppliesRecovered && atHealingLevel
+    let atSuppliesLevel = run.currentLevel == DungeonLayout.suppliesLevel
+    suppliesAvailable.isEnabled = !run.suppliesRecovered && atSuppliesLevel
+    suppliesRecovered.isEnabled = run.suppliesRecovered && atSuppliesLevel
     healingAvailable.isEnabled = !run.healingUsed && atHealingLevel
     healingSpent.isEnabled = run.healingUsed && atHealingLevel
     upperControl.isEnabled = run.currentLevel == .upper
@@ -436,6 +609,7 @@ final class DuelStage {
     for (id, marker) in clearedMarkers {
       marker.isEnabled = run.clearedEncounters.contains(id) && run.visibilityLevel != .cellar
     }
+    houseLighting?.present(hero: run.hero, heroInside: run.heroInsideBuilding, opponents: visible)
   }
 
   func resetMotion() {
@@ -443,6 +617,7 @@ final class DuelStage {
     spritePilot?.reset()
     for visual in enemies.values {
       visual.figure.mannequin.resetMotion()
+      visual.sprite?.reset()
       visual.key = nil
       hideWarning(visual)
     }
@@ -534,177 +709,31 @@ final class DuelStage {
       pose(
         visual.figure, fighter: opponent.fighter, deltaTime: appeared ? 0 : deltaTime,
         elevation: opponent.fighter.location.elevation(at: opponent.fighter.position))
+      presentEnemySprite(visual, fighter: opponent.fighter)
     }
   }
 
   private func buildDungeon() {
     root.addChild(environment.root)
-    let void = Self.box(
-      size: [100, 0.1, 100], position: [-8, -3.4, 1],
-      color: UIColor(red: 0.035, green: 0.043, blue: 0.052, alpha: 1))
-    void.name = "environment.void"
-    root.addChild(void)
-    for doorway in DungeonLayout.doorways {
-      addDoorway(
-        name: doorway.name, centre: doorway.centre, width: doorway.width, alongX: doorway.alongX)
-    }
-    let gate = DungeonLayout.shortcutGate
-    let centre = (gate.bounds.minimum + gate.bounds.maximum) / 2
-    let width = gate.bounds.maximum.y - gate.bounds.minimum.y
-    shortcutDoor.name = "dungeon.shortcut.closed"
-    for z in stride(from: -width / 2 + 0.16, through: width / 2 - 0.15, by: 0.28) {
-      shortcutDoor.addChild(
-        Self.box(
-          size: [0.08, gate.height, 0.065], position: [centre.x, gate.height / 2, centre.y + z],
-          color: UIColor(red: 0.38, green: 0.31, blue: 0.21, alpha: 1)))
-    }
-    for height: Float in [0.1, gate.height - 0.08] {
-      shortcutDoor.addChild(
-        Self.box(
-          size: [0.1, 0.075, width], position: [centre.x, height, centre.y],
-          color: UIColor(red: 0.38, green: 0.31, blue: 0.21, alpha: 1)))
-    }
-    root.addChild(shortcutDoor)
-    environment.registerCrossing(shortcutDoor)
-    // Both finds use the same rule-owned proximity area, but separate silhouettes and
-    // states keep a full-health mission pickup from looking like a consumed medical reserve.
-    let cache = DungeonLayout.healingPosition + SIMD2<Float>(0.34, 0)
-    let package = DungeonLayout.healingPosition - SIMD2<Float>(0.34, 0)
-    suppliesAvailable.name = "dungeon.supplies.available"
-    suppliesRecovered.name = "dungeon.supplies.recovered"
-    suppliesAvailable.addChild(
-      Self.box(
-        size: [0.5, 0.3, 0.48], position: [package.x, 0.15, package.y],
-        color: UIColor(red: 0.68, green: 0.51, blue: 0.22, alpha: 1)))
-    suppliesAvailable.addChild(
-      Self.lamp(
-        size: [0.12, 0.025, 0.48], position: [package.x, 0.313, package.y],
-        color: UIColor(red: 0.97, green: 0.82, blue: 0.46, alpha: 1)))
-    suppliesRecovered.addChild(
-      Self.box(
-        size: [0.5, 0.035, 0.48], position: [package.x, 0.0175, package.y],
-        color: UIColor(red: 0.23, green: 0.22, blue: 0.18, alpha: 1)))
-    suppliesAvailable.position.y = DungeonLayout.level(DungeonLayout.healingLevel).elevation
-    suppliesRecovered.position.y = suppliesAvailable.position.y
-    root.addChild(suppliesAvailable)
-    root.addChild(suppliesRecovered)
-    healingAvailable.name = "dungeon.healing.available"
-    healingSpent.name = "dungeon.healing.spent"
-    healingSpent.isEnabled = false
-    let supply = Self.box(
-      size: [0.5, 0.12, 0.48], position: [cache.x, 0.06, cache.y],
-      color: UIColor(red: 0.22, green: 0.46, blue: 0.4, alpha: 1))
-    healingAvailable.addChild(supply)
-    for size: SIMD3<Float> in [[0.12, 0.035, 0.38], [0.38, 0.035, 0.12]] {
-      healingAvailable.addChild(
-        Self.lamp(
-          size: size, position: [cache.x, 0.14, cache.y],
-          color: UIColor(red: 0.73, green: 0.95, blue: 0.8, alpha: 1)))
-    }
-    healingSpent.addChild(
-      Self.box(
-        size: [0.5, 0.055, 0.48], position: [cache.x, 0.0275, cache.y],
-        color: UIColor(red: 0.12, green: 0.18, blue: 0.17, alpha: 1)))
-    healingAvailable.position.y = DungeonLayout.level(DungeonLayout.healingLevel).elevation
-    healingSpent.position.y = healingAvailable.position.y
-    root.addChild(healingAvailable)
-    root.addChild(healingSpent)
-    upperControl.name = "environment.upper-door-control"
-    upperControl.position = [
-      DungeonLayout.upperDiscovery.x, DungeonLayout.level(.upper).elevation,
-      DungeonLayout.upperDiscovery.y,
+    let data = WorldPresentationDefinition.shared.stage
+    let roles: [String: Entity] = [
+      "shortcutDoor": shortcutDoor, "suppliesAvailable": suppliesAvailable,
+      "suppliesRecovered": suppliesRecovered,
+      "healingAvailable": healingAvailable, "healingSpent": healingSpent,
+      "upperControl": upperControl,
+      "upperControlLocked": upperControlLocked, "upperControlOpen": upperControlOpen,
+      "exitMarker": exitMarker, "exitLocked": exitLocked, "exitReady": exitReady,
     ]
-    upperControl.addChild(
-      Self.box(
-        size: [0.48, 0.55, 0.38], position: [0, 0.275, 0],
-        color: UIColor(red: 0.22, green: 0.24, blue: 0.25, alpha: 1)))
-    upperControlLocked.name = "environment.upper-door-control.locked"
-    upperControlLocked.addChild(
-      Self.lamp(
-        size: [0.75, 0.025, 0.75], position: [0, 0.015, 0],
-        color: UIColor(red: 0.78, green: 0.7, blue: 0.42, alpha: 1)))
-    upperControlOpen.name = "environment.upper-door-control.open"
-    upperControlOpen.addChild(
-      Self.lamp(
-        size: [0.75, 0.025, 0.75], position: [0, 0.015, 0],
-        color: UIColor(red: 0.42, green: 0.82, blue: 0.65, alpha: 1)))
-    upperControlOpen.addChild(
-      Self.lamp(
-        size: [0.3, 0.035, 0.2], position: [0, 0.57, 0],
-        color: UIColor(red: 0.65, green: 0.95, blue: 0.77, alpha: 1)))
-    upperControl.addChild(upperControlLocked)
-    upperControl.addChild(upperControlOpen)
-    root.addChild(upperControl)
-    for encounter in DungeonLayout.encounters {
-      let marker = Self.lamp(
-        size: [0.42, 0.025, 0.42], position: [encounter.home.x, 0.015, encounter.home.y],
-        color: UIColor(red: 0.68, green: 0.58, blue: 0.35, alpha: 1))
-      marker.name = "dungeon.cleared.\(encounter.id)"
-      marker.isEnabled = false
-      root.addChild(marker)
-      clearedMarkers.append((encounter.id, marker))
+    let replacement = Dictionary(
+      uniqueKeysWithValues: roles.map { (data.bindings[$0.key]!, $0.value) })
+    let models = WorldModels(nodes: data.nodes, in: root, replacing: replacement)
+    lightingOwners = models.entities
+    doorwayFrames = data.doorways.map(models.entity)
+    clearedMarkers = data.cleared.map { ($0.encounter, models.entity($0.node)) }
+    environment.registerCrossing(shortcutDoor)
+    for id in data.spriteRoots where id != data.bindings["shortcutDoor"] {
+      environment.registerSpriteGroup(models.entity(id))
     }
-    let entry = DungeonLayout.heroSpawn
-    let checkpoint = Self.lamp(
-      size: [0.95, 0.025, 0.95], position: [entry.x, 0.016, entry.y],
-      color: UIColor(red: 0.66, green: 0.50, blue: 0.25, alpha: 1))
-    checkpoint.name = "dungeon.checkpoint"
-    root.addChild(checkpoint)
-    let exit = DungeonLayout.exitPosition
-    exitMarker.name = "dungeon.exit"
-    exitLocked.name = "dungeon.exit.locked"
-    exitLocked.addChild(
-      Self.lamp(
-        size: [0.9, 0.025, 0.9], position: [exit.x, 0.016, exit.y],
-        color: UIColor(red: 0.28, green: 0.28, blue: 0.24, alpha: 1)))
-    exitReady.name = "dungeon.exit.ready"
-    exitReady.addChild(
-      Self.lamp(
-        size: [0.9, 0.025, 0.9], position: [exit.x, 0.016, exit.y],
-        color: UIColor(red: 0.45, green: 0.87, blue: 0.68, alpha: 1)))
-    exitReady.addChild(
-      Self.lamp(
-        size: [0.12, 0.04, 0.55], position: [exit.x, 0.045, exit.y],
-        color: UIColor(red: 0.85, green: 0.98, blue: 0.86, alpha: 1)))
-    exitMarker.addChild(exitLocked)
-    exitMarker.addChild(exitReady)
-    root.addChild(exitMarker)
-  }
-
-  private func addDoorway(name: String, centre: SIMD2<Float>, width: Float, alongX: Bool) {
-    let doorway = Entity()
-    doorway.name = "dungeon.doorway.\(name)"
-    doorway.position = [centre.x, 0, centre.y]
-    if !alongX { doorway.orientation = simd_quatf(angle: .pi / 2, axis: [0, 1, 0]) }
-    // Door returns are cut away with nearby walls. Tall posts or a floating lintel can
-    // obscure the feet/weapon even when the wall itself has already been lowered.
-    for sign: Float in [-1, 1] {
-      let x = sign * (width / 2 + 0.09)
-      doorway.addChild(
-        Self.box(
-          size: [0.18, 0.22, 0.3], position: [x, 0.11, 0],
-          color: UIColor(red: 0.22, green: 0.24, blue: 0.25, alpha: 1)))
-      doorway.addChild(
-        Self.lamp(
-          size: [0.09, 0.08, 0.07], position: [x, 0.21, 0.18],
-          color: UIColor(red: 0.95, green: 0.7, blue: 0.33, alpha: 1)))
-    }
-    doorway.addChild(
-      Self.box(
-        size: [width, 0.025, 0.15], position: [0, 0.006, 0],
-        color: UIColor(red: 0.43, green: 0.35, blue: 0.22, alpha: 1)))
-    root.addChild(doorway)
-    doorwayFrames.append(doorway)
-  }
-
-  private static func lamp(size: SIMD3<Float>, position: SIMD3<Float>, color: UIColor)
-    -> ModelEntity
-  {
-    var material = UnlitMaterial()
-    material.color = .init(tint: color)
-    let light = ModelEntity(mesh: .generateBox(size: size), materials: [material])
-    light.position = position
-    return light
   }
 
   func play(_ events: [DuelEvent]) {

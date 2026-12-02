@@ -13,7 +13,8 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from png import alpha_bounds, bleed, read, write
-from validate import ROOT, OUTPUT, all_inputs, inputs, provenance, relative, sha, validate
+from validate import ROOT, FAMILIES, family, all_inputs, inputs, provenance, relative, sha, validate, validate_recipe
+from lighting.profile import resolve_recipe
 
 sys.path.insert(0, str(ROOT / "blender/animations/mannequin"))
 from verify import add, rot  # Checked existing pose exporter maths; no Blender import.
@@ -121,6 +122,7 @@ def contact_sheet(folder, frames, canvas, background, recipe):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--actor", choices=tuple(FAMILIES), default="hero")
     parser.add_argument("--blender", type=Path)
     parser.add_argument("--tier", type=int, choices=(128, 256), default=128)
     parser.add_argument("--output", type=Path, help="fresh private scratch directory")
@@ -129,11 +131,14 @@ def main():
     args = parser.parse_args()
     if args.publish and args.tier != 128:
         parser.error("The256 tier is an offline quality comparison, not a runtime payload")
-    recipe = json.loads((ROOT / "sprites/mannequin.json").read_text())
+    profile = family(args.actor)
+    recipe_path = ROOT / profile["recipe"]
+    recipe = resolve_recipe(json.loads(recipe_path.read_text()), ROOT)
+    validate_recipe(recipe, args.actor)
     before = {relative(path): sha(ROOT / relative(path)) for path in all_inputs(recipe)}
     subprocess.run([sys.executable, "-I", "-B", str(ROOT / "blender/animations/mannequin/verify.py")], check=True)
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%d-%H%M%S")
-    folder = (args.output or ROOT / ".local/sprites" / f"{stamp}-{args.tier}").resolve()
+    folder = (args.output or ROOT / ".local/sprites" / f"{stamp}-{args.actor}-{args.tier}").resolve()
     if not folder.is_relative_to((ROOT / ".local/sprites").resolve()):
         raise ValueError("Capture intermediates must stay under the ignored .local/sprites directory")
     if folder.exists():
@@ -144,7 +149,7 @@ def main():
     subprocess.run(["xcrun", "swiftc", "-swift-version", "6", "-O", "-o", str(binary),
                     str(ROOT / "sprites/scripts/Sample.swift"), *[str(ROOT / path) for path in recipe["runtimeSources"]]], check=True)
     pose_file = folder / "resolved-poses.json"
-    subprocess.run([str(binary), str(ROOT / "sprites/mannequin.json"), str(ROOT / recipe["pose"]), str(pose_file)], check=True)
+    subprocess.run([str(binary), str(recipe_path), str(ROOT / recipe["pose"]), str(pose_file)], check=True)
     frames = json.loads(pose_file.read_text())
     ppm = args.tier / (recipe["camera"]["referenceHeightMetres"] * math.cos(math.radians(recipe["camera"]["pitchDegrees"])))
     canvas = canvases(frames, recipe, ppm)
@@ -219,7 +224,7 @@ def main():
         foot_y = min(foot_y, *(corner[1] for box in frame["boxes"] if box["name"].startswith("foot.") for corner in corners(box)))
     page_info = []
     for index, ((width, height), pixels) in enumerate(zip(sizes, pages)):
-        filename = f"mannequin-atlas-{index}.png"
+        filename = f"{profile['prefix']}-{index}.png"
         write(staging / filename, width, height, pixels)
         page_info.append({"file": filename, "size": [width, height], "sha256": sha(staging / filename)})
     clips = {}
@@ -235,6 +240,8 @@ def main():
             steps = spec["samplesPerPhase"] - 1
             clip["phases"] = {phase: [{"progress": i / steps, "sample": p * steps + i} for i in range(steps + 1)]
                               for p, phase in enumerate(("windup", "active", "recovery"))}
+        if spec["mode"] == "reaction":
+            clip["eventStart"] = library["clips"][spec["name"]]["eventStart"]
         clips[spec["name"]] = clip
     capture = json.loads((folder / "render-record.json").read_text())
     capture["swiftVersion"] = swift_version
@@ -252,18 +259,18 @@ def main():
             "maximumRightGripGap": grip_gap, "minimumFootCornerY": foot_y,
             "rgba8BaseBytes": allocation, "possibleDecodedCPUBytes": allocation, "measuredResidentBytes": None,
             "licence": "MIT; see LICENSE", "colourMatch": "Initial fixed recipe; actual RealityKit colour/contact/card comparison is P2, not established by capture"}
-    (staging / "mannequin-atlas.json").write_text(json.dumps(data, sort_keys=True, separators=(",", ":")) + "\n")
+    (staging / (profile["prefix"] + ".json")).write_text(json.dumps(data, sort_keys=True, separators=(",", ":")) + "\n")
     (folder / "packing-record.json").write_text(json.dumps({"gutterPixels": recipe["packingGutterPixels"],
             "rescaled": False, "frames": packing_proof, "rgba8BaseBytes": allocation}, sort_keys=True))
-    result = validate(output=staging, runtime=args.tier == recipe["runtimeTier"])
+    result = validate(output=staging, runtime=args.tier == recipe["runtimeTier"], actor=args.actor)
     for background in ("white", "black"):
         contact_sheet(folder, frames, canvas, background, recipe)
     if args.publish:
-        destination = ROOT / OUTPUT
+        destination = ROOT / profile["output"]
         destination.mkdir(parents=True, exist_ok=True)
-        previous = destination / "mannequin-atlas.json"
+        previous = destination / (profile["prefix"] + ".json")
         old_pages = json.loads(previous.read_text())["pages"] if previous.exists() else []
-        if any(not re.fullmatch(r"mannequin-atlas-[0-9]+\.png", page["file"]) for page in old_pages):
+        if any(not re.fullmatch(re.escape(profile["prefix"]) + r"-[0-9]+\.png", page["file"]) for page in old_pages):
             raise ValueError("Old manifest contains a non-canonical output path; refusing publication")
         if destination.is_symlink() or any((destination / path.name).is_symlink() for path in staging.iterdir()):
             raise ValueError("Generated outputs must not follow symlinks")

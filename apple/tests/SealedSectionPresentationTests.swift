@@ -45,7 +45,7 @@ struct SealedSectionPresentationTests {
         #expect(entity.components[OpacityComponent.self] == nil)
       }
     }
-    let material = try #require(section.cap.model?.materials.first as? SimpleMaterial)
+    let material = try #require(section.cap.model?.materials.first as? UnlitMaterial)
     #expect(material.color.tint.cgColor.alpha == 1)
     #expect(section.validationErrors.isEmpty)
     section.present(bodies: [], projection: view, deltaTime: 0, interiorEligible: true)
@@ -249,8 +249,9 @@ struct SealedSectionPresentationTests {
       #expect(DungeonLayout.interiorContains(stair.start, level: stair.from))
       #expect(DungeonLayout.interiorContains(stair.end, level: stair.to))
     }
+    let upperExterior = DungeonLayout.buildingBounds.minimum - SIMD2<Float>(repeating: 1)
     #expect(
-      !DungeonLayout.interiorContains([-10, -3], level: .upper),
+      !DungeonLayout.interiorContains(upperExterior, level: .upper),
       "Upper elevation alone is not indoors")
     #expect(!DungeonLayout.interiorContains(DungeonLayout.heroSpawn, level: .ground))
   }

@@ -37,6 +37,22 @@ def run(command, log):
         raise SystemExit(result.returncode)
 
 
+def require_release_startup_tests(result_bundle):
+    result = subprocess.run(
+        ["xcrun", "xcresulttool", "get", "test-results", "summary", "--path", str(result_bundle), "--compact"],
+        capture_output=True, text=True,
+    )
+    (result_bundle.parent / "release-summary.json").write_text(result.stdout)
+    if result.returncode:
+        display(result.stderr)
+        raise SystemExit("Cannot verify Release startup test execution.")
+    summary = json.loads(result.stdout)
+    total = summary.get("totalTestCount", 0)
+    if total < 3 or summary.get("passedTests") != total or summary.get("failedTests") != 0 or summary.get("skippedTests") != 0:
+        raise SystemExit("Release startup requires at least three passing tests and no failures or skips.")
+    print(f"Release startup: {total} passed, no failures or skips.", flush=True)
+
+
 def simulator_destination():
     device = preflight.iphone_simulator()
     display(f"Testing on {device['name']} using an available iOS simulator.\n")
@@ -61,8 +77,14 @@ def main():
             [sys.executable, "-I", "-B", "blender/animations/mannequin/verify.py"],
             output / "mannequin.log",
         )
+        print("Checking the Blender-authored world export.", flush=True)
+        run([sys.executable, "-I", "-B", "blender/lighting/test-profile.py"], output / "lighting-tests.log")
+        run([sys.executable, "-I", "-B", "blender/levels/house/verify.py"], output / "world.log")
+        run([sys.executable, "-I", "-B", "blender/levels/house/test-level.py"], output / "world-tests.log")
         print("Checking bounded sprite capture payloads and provenance.", flush=True)
         run([sys.executable, "-I", "-B", "sprites/scripts/validate.py"], output / "sprites.log")
+        run([sys.executable, "-I", "-B", "sprites/scripts/candle-validate.py"], output / "candle-pilot.log")
+        run([sys.executable, "-I", "-B", "sprites/scripts/test-candle.py"], output / "candle-pilot-tests.log")
         run([sys.executable, "-I", "-B", "sprites/scripts/test-validate.py"], output / "sprite-tests.log")
         run([sys.executable, "-I", "-B", "sprites/scripts/test-verify-card.py"], output / "sprite-probe-tests.log")
         # The app build compiles every source, but the sprite export compiles only the recipe's list.
@@ -78,6 +100,12 @@ def main():
         print("Checking the bounded workshop texture pilot.", flush=True)
         run([sys.executable, "-I", "-B", "blender/environments/house-pilot/validate.py"], output / "house-textures.log")
         run([sys.executable, "-I", "-B", "blender/environments/house-pilot/test-validate.py"], output / "house-texture-tests.log")
+        print("Checking the saved-room indirect-lighting comparison.", flush=True)
+        run([sys.executable, "-I", "-B", "blender/lighting/room-comparison/validate.py"], output / "room-lighting.log")
+        run([sys.executable, "-I", "-B", "blender/lighting/room-comparison/test-bake.py"], output / "room-lighting-tests.log")
+        print("Checking the playable house lighting export.", flush=True)
+        run([sys.executable, "-I", "-B", "blender/lighting/house/validate.py"], output / "house-lighting.log")
+        run([sys.executable, "-I", "-B", "blender/lighting/house/test-contract.py"], output / "house-lighting-tests.log")
         print("Checking TestFlight release contracts.", flush=True)
         run(
             [sys.executable, "-I", "-B", "apple/scripts/test-testflight-release.py"],
@@ -133,6 +161,13 @@ def main():
             command.append("DEVELOPMENT_TEAM=" + os.environ["LAUDER_DEVELOPMENT_TEAM"])
         print("Building and running Swift Testing tests.", flush=True)
         run(command, output / "xcodebuild.log")
+        print("Checking optimized Release startup and resource isolation.", flush=True)
+        release = list(command)
+        release[release.index("Debug")] = "Release"
+        release[release.index(str(output / "Tests.xcresult"))] = str(output / "ReleaseTests.xcresult")
+        release += ["ENABLE_TESTABILITY=YES", "-only-testing:LauderTests/SpriteStartupTests"]
+        run(release, output / "release-startup.log")
+        require_release_startup_tests(output / "ReleaseTests.xcresult")
     except BaseException:
         print(
             f"Check failed. Logs and any build/test results are retained locally at {output}.",

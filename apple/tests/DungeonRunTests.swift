@@ -181,7 +181,7 @@ struct DungeonRunTests {
     #expect(run.hero.action == nil && run.hero.health == 100)
   }
 
-  @Test func cellarRecoveryUsesTheOccupiedFloorAndDeathRetryKeepsOnlyTheShortcut() throws {
+  @Test func cellarSuppliesDoNotHealAndDeathRetryKeepsOnlyTheShortcut() throws {
     var run = DungeonRun()
     try approachFirstRoom(&run)
     try receiveOneHit(&run)
@@ -193,7 +193,7 @@ struct DungeonRunTests {
     let injuredHealth = run.hero.health
     try #require(injuredHealth < 100)
     try walk(&run, to: DungeonLayout.secondEntry)
-    try walk(&run, to: DungeonLayout.healingPosition)
+    try walk(&run, to: DungeonLayout.suppliesPosition)
     #expect(
       !run.healingUsed && !run.suppliesRecovered && run.hero.health == injuredHealth,
       "no package or healing pickup through a floor")
@@ -203,10 +203,10 @@ struct DungeonRunTests {
     #expect(run.currentLevel == .cellar && run.heroElevation == -3 && !run.isOnStairs)
     #expect(run.enemy == nil && run.visibleEnemy == nil)
     _ = run.takeEvents()
-    try walk(&run, to: DungeonLayout.healingPosition)
+    try walk(&run, to: DungeonLayout.suppliesPosition)
     #expect(
-      run.suppliesRecovered && run.healingUsed && run.hero.health == min(100, injuredHealth + 40))
-    #expect(run.takeEvents().contains { if case .healed = $0 { true } else { false } })
+      run.suppliesRecovered && !run.healingUsed && run.hero.health == injuredHealth)
+    #expect(!run.takeEvents().contains { if case .healed = $0 { true } else { false } })
     try walk(&run, to: [-15, -5.45])
     try walk(&run, to: [-15, 0.4])
     #expect(run.currentLevel == .ground && !run.isOnStairs)

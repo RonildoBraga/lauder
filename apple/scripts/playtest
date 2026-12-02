@@ -24,6 +24,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import uuid
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.dont_write_bytecode = True
@@ -32,7 +33,7 @@ from preflight import check_assets, iphone_simulator, mask  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 BUNDLE = "com.ronildo.lauder"
-SCENARIOS = ["outdoor-journey", "outdoor-defence", "outdoor-recovery", "outdoor-focus", "outdoor-sprint", "outdoor-lunge", "outdoor-shortcut", "outdoor-retreat", "outdoor-pursuit", "outdoor-pressure", "outdoor-wall-contact", "outdoor-cutaway"]
+SCENARIOS = ["outdoor-journey", "outdoor-defence", "outdoor-recovery", "outdoor-focus", "outdoor-sprint", "outdoor-lunge", "outdoor-shortcut", "outdoor-retreat", "outdoor-pursuit", "outdoor-pressure", "outdoor-wall-contact", "outdoor-cutaway", "outdoor-recovery-detour"]
 CAMERA_PITCHES = ["30.5", "35", "40"]
 CAMERA_PROJECTIONS = ["perspective", "orthographic"]
 VISUAL_STYLES = ["continuous", "stepped", "held"]
@@ -51,8 +52,13 @@ def camera_arguments(pitch, projection=None):
             + (["-LauderCameraProjection", projection] if projection else []))
 
 
-def presentation_arguments(pitch=None, projection=None, style=None, sprite_pilot=False, house_textures=False):
+def presentation_arguments(pitch=None, projection=None, style=None, sprite_pilot=False, house_textures=False,
+                           house_lighting=False):
     """P0 uses the agreed camera in both arms; historical camera studies stay available."""
+    if house_lighting:
+        if sprite_pilot or house_textures or style or pitch not in (None, "35") or projection not in (None, "orthographic"):
+            raise SystemExit("House lighting requires native 3D, 35 degrees and orthographic projection.")
+        return camera_arguments("35", "orthographic") + ["-LauderHouseLighting", "YES"]
     if house_textures and not sprite_pilot:
         raise SystemExit("House textures require --sprite-pilot for the matched comparison.")
     if sprite_pilot:
@@ -221,8 +227,11 @@ def collect_sprite_trace(source, destination, summary, *, atlas_path=None):
 
 
 def play(device, scenario, folder, timeout, camera_pitch=None, camera_projection=None, visual_style=None,
-         sprite_pilot=False, house_textures=False):
-    arguments = presentation_arguments(camera_pitch, camera_projection, visual_style, sprite_pilot, house_textures)
+         sprite_pilot=False, house_textures=False, house_lighting=False):
+    arguments = presentation_arguments(camera_pitch, camera_projection, visual_style, sprite_pilot, house_textures, house_lighting)
+    lighting_token = str(uuid.uuid4()) if house_lighting else None
+    if lighting_token:
+        arguments += ["-LauderHouseLightingToken", lighting_token]
     run(["xcrun", "simctl", "terminate", device, BUNDLE])
     results = documents(device) / scenario
     shutil.rmtree(results, ignore_errors=True)
@@ -264,10 +273,23 @@ def play(device, scenario, folder, timeout, camera_pitch=None, camera_projection
         stop_recording(recorder)
         run(["xcrun", "simctl", "terminate", device, BUNDLE])
     summary = json.loads(summary_file.read_text())
+    if house_lighting:
+        lighting_file = documents(device).parent / "house-lighting-comparison.json"
+        lighting = json.loads(lighting_file.read_text())
+        if lighting.get("token") != lighting_token or lighting.get("staticFixture"):
+            raise SystemExit("Requested playable house lighting missed its current readiness record.")
+        shutil.copy(lighting_file, folder / f"{scenario}-lighting.json")
+        if summary.get("houseLightingFrames") != summary.get("frames"):
+            raise SystemExit("House lighting was not validated on every gameplay frame.")
     shutil.copy(summary_file, folder / f"{scenario}-summary.json")
     shutil.copy(results / "trace.csv", folder / f"{scenario}-trace.csv")
     shutil.copy(results / "opponents.csv", folder / f"{scenario}-opponents.csv")
     if sprite_pilot:
+        if not house_textures and (summary.get("sceneSpriteFrames") != summary.get("frames")
+                or summary.get("houseSpritePieces", 0) <= 0
+                or summary.get("sentryResourceFamilies") != 1
+                or not 0 < summary.get("sceneSpriteRGBABytes", 0) <= 112 * 1024 * 1024):
+            raise SystemExit("Requested scene sprites missed an actor, house part or shared-resource gate.")
         collect_sprite_trace(results / "sprite-trace.jsonl",
                              folder / f"{scenario}-sprite-trace.jsonl", summary)
     return summary, images
@@ -313,6 +335,7 @@ def main():
     parser.add_argument("--sprite-pilot", action="store_true",
                         help="P2 Debug-only sprite candidate; keep the fixed camera and collect its actual trace")
     parser.add_argument("--house-textures", action="store_true", help="Debug-only baked workshop comparison; requires --sprite-pilot")
+    parser.add_argument("--house-lighting", action="store_true", help="Playable native sunset/candle lighting preview")
     options = parser.parse_args()
     if options.list:
         print("\n".join(SCENARIOS))
@@ -322,7 +345,7 @@ def main():
         raise SystemExit(f"Unknown scenario: {', '.join(unknown)}. Try --list.")
 
     presentation_arguments(options.camera_pitch, options.camera_projection, options.visual_style,
-                           options.sprite_pilot, options.house_textures)
+                           options.sprite_pilot, options.house_textures, options.house_lighting)
 
     check_assets()
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -337,7 +360,8 @@ def main():
     passed = True
     for scenario in options.scenarios:
         summary, images = play(device, scenario, folder, options.timeout, options.camera_pitch,
-                               options.camera_projection, options.visual_style, options.sprite_pilot, options.house_textures)
+                               options.camera_projection, options.visual_style, options.sprite_pilot, options.house_textures,
+                               options.house_lighting)
         report(summary, images)
         passed = passed and summary["passed"]
     shown = folder.relative_to(ROOT) if folder.is_relative_to(ROOT) else folder

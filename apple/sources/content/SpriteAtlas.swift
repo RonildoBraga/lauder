@@ -3,6 +3,24 @@ import simd
 
 /// Checked capture data. It selects pictures; fighter state remains authoritative.
 struct SpriteAtlas: Decodable, Sendable {
+  enum Appearance: String, CaseIterable, Sendable {
+    case hero = "mannequin-hero-pilot"
+    case sentry = "mannequin-sentry-pilot"
+
+    var manifestName: String { self == .hero ? "mannequin-atlas" : "sentry-atlas" }
+    var maximumRGBABytes: Int { (self == .hero ? 32 : 64) * 1024 * 1024 }
+    var hasShield: Bool { self == .hero }
+    var actionClips: [String] { self == .hero ? ["slash", "dodge"] : ["sweep", "thrust"] }
+    var clipSamples: [String: Int] {
+      self == .hero
+        ? ["idle": 1, "run": 12, "slash": 13, "walk": 12, "guard": 1, "dodge": 13]
+        : [
+          "idle": 1, "walk": 12, "run": 12, "backward": 12, "strafe_left": 12,
+          "strafe_right": 12, "sweep": 13, "thrust": 13, "hit": 5,
+        ]
+    }
+  }
+
   struct Page: Decodable, Sendable {
     let file: String
     let sha256: String
@@ -43,6 +61,7 @@ struct SpriteAtlas: Decodable, Sendable {
     let samples: Int
     let canvases: [Canvas]
     let phases: [String: [PhaseSample]]?
+    let eventStart: Float?
   }
   struct Box: Codable, Sendable {
     let name: String
@@ -89,6 +108,7 @@ struct SpriteAtlas: Decodable, Sendable {
   }
 
   let version: Int
+  let appearance: String
   let pages: [Page]
   let clips: [String: Clip]
   let frames: [Frame]
@@ -100,47 +120,53 @@ struct SpriteAtlas: Decodable, Sendable {
   let maximumRightGripGap: Float
   let assembly: Assembly
 
-  static let clipSamples = ["idle": 1, "run": 12, "slash": 13, "walk": 12, "guard": 1, "dodge": 13]
+  static let clipSamples = Appearance.hero.clipSamples
 
-  static func load(bundle: Bundle = .main) throws -> Self {
-    guard let url = bundle.url(forResource: "mannequin-atlas", withExtension: "json") else {
+  static func load(bundle: Bundle = .main, appearance: Appearance = .hero) throws -> Self {
+    guard let url = bundle.url(forResource: appearance.manifestName, withExtension: "json") else {
       throw Failure.invalid("missing manifest")
     }
     let result = try JSONDecoder().decode(Self.self, from: Data(contentsOf: url))
-    try result.validate()
+    try result.validate(appearance: appearance)
     return result
   }
 
-  func validate() throws {
+  func validate(appearance expected: Appearance = .hero) throws {
     func require(_ condition: Bool, _ reason: String) throws {
       if !condition { throw Failure.invalid(reason) }
     }
     func finite(_ values: [Float], count: Int) -> Bool {
       values.count == count && values.allSatisfy(\.isFinite)
     }
+    try require(appearance == expected.rawValue, "appearance identity")
     try require(version == 2 && !mipmaps, "schema/mipmap policy")
     try require(camera.pitchDegrees == 35 && camera.yawDegrees == 45, "capture camera")
     try require(pixelsPerMetre.isFinite && pixelsPerMetre > 0, "capture scale")
     try require(directionsDegrees == [-135, -90, -45, 0, 45, 90, 135, 180], "directions")
-    try require(Set(clips.keys) == Set(Self.clipSamples.keys), "clip scope")
-    try require(!pages.isEmpty && pages.count <= 8 && frames.count == 416, "bounded capture scope")
+    try require(Set(clips.keys) == Set(expected.clipSamples.keys), "clip scope")
+    try require(
+      !pages.isEmpty && pages.count <= 8
+        && frames.count == expected.clipSamples.values.reduce(0, +) * 8,
+      "bounded capture scope")
     try require(finite(assembly.equipment.shieldHoldPosition, count: 3), "guard shield target")
     var bytes = 0
     for (index, page) in pages.enumerated() {
-      try require(page.file == "mannequin-atlas-\(index).png", "page identity")
+      try require(page.file == "\(expected.manifestName)-\(index).png", "page identity")
       try require(
         page.size.count == 2 && page.size.allSatisfy { 0 < $0 && $0 <= 2048 }, "page dimensions")
       try require(
         page.sha256.count == 64 && page.sha256.allSatisfy(\.isHexDigit), "page digest")
       bytes += page.size[0] * page.size[1] * 4
     }
-    try require(bytes == rgba8BaseBytes && bytes <= 32 * 1024 * 1024, "logical RGBA budget")
+    try require(
+      bytes == rgba8BaseBytes && bytes <= expected.maximumRGBABytes, "logical RGBA budget")
     try require(Set(frames.map(\.id)).count == frames.count, "duplicate frames")
     let expectedNames = Set(
-      MannequinLibrary.shared.proxies.map(\.name) + ["blade", "crossguard", "grip", "shield"])
+      MannequinLibrary.shared.proxies.map(\.name) + ["blade", "crossguard", "grip"]
+        + (expected.hasShield ? ["shield"] : []))
     for (name, clip) in clips {
       try require(
-        clip.samples == Self.clipSamples[name] && clip.canvases.count == 8, "clip samples")
+        clip.samples == expected.clipSamples[name] && clip.canvases.count == 8, "clip samples")
       try require(
         clip.duration.isFinite && clip.duration > 0 && clip.nominalSpeed.isFinite, "clip timing")
       for canvas in clip.canvases {
@@ -174,7 +200,7 @@ struct SpriteAtlas: Decodable, Sendable {
       try require(frame.id == "\(frame.clip).d\(frame.direction).s\(frame.sample)", "frame key")
       try require(frame.yawDegrees == directionsDegrees[frame.direction], "frame heading")
       try require(
-        frame.boxes.count == 21 && Set(frame.boxes.map(\.name)) == expectedNames,
+        frame.boxes.count == expectedNames.count && Set(frame.boxes.map(\.name)) == expectedNames,
         "depth geometry membership")
       for box in frame.boxes {
         try require(
@@ -186,7 +212,15 @@ struct SpriteAtlas: Decodable, Sendable {
         try require(abs(length - 1) < 0.0002, "depth geometry rotation")
       }
     }
-    for name in ["slash", "dodge"] {
+    if expected == .sentry {
+      guard let hit = clips["hit"], let start = hit.eventStart else {
+        throw Failure.invalid("reaction samples")
+      }
+      try require(
+        !hit.loop && start.isFinite && start >= 0 && start < hit.duration, "reaction time")
+    }
+    try require(maximumRightGripGap.isFinite && maximumRightGripGap <= 0.002, "natural grip")
+    for name in expected.actionClips {
       for phase in ["windup", "active", "recovery"] {
         guard let samples = clips[name]?.phases?[phase] else {
           throw Failure.invalid("phase aliases")
@@ -220,23 +254,30 @@ struct SpriteAtlas: Decodable, Sendable {
     fighter: DuelFighter, clip requested: String, time: Float,
     sourceDuration: Float? = nil
   ) -> Selection {
+    guard let profile = Appearance(rawValue: appearance) else {
+      preconditionFailure("Unchecked sprite appearance")
+    }
     var reasons: [String] = []
     if fighter.health <= 0 { reasons.append("death") }
     if fighter.guarding && requested != "idle" && requested != "guard" {
       reasons.append("moving-guard")
     }
-    if fighter.stagger > 0 { reasons.append("stagger") }
-    if fighter.hitFlash > 0 { reasons.append("layered-reaction") }
+    if profile == .hero {
+      if fighter.stagger > 0 { reasons.append("stagger") }
+      if fighter.hitFlash > 0 { reasons.append("layered-reaction") }
+    } else if requested != "hit", fighter.stagger > 0 || fighter.hitFlash > 0 {
+      reasons.append("layered-reaction")
+    }
     if clips[requested] == nil { reasons.append(requested) }
     let action = fighter.action
     let actionClip = action.map { String(describing: $0.kind) }
-    let acceptedClip = actionClip.flatMap { ["slash", "dodge"].contains($0) ? $0 : nil }
+    let acceptedClip = actionClip.flatMap { profile.actionClips.contains($0) ? $0 : nil }
     if let actionClip, acceptedClip == nil { reasons.append(actionClip) }
     let chosen =
       acceptedClip
       ?? (action != nil
         ? "idle"
-        : fighter.guarding
+        : fighter.guarding && profile.hasShield
           ? "guard"
           : clips[requested] != nil
             ? requested
@@ -258,6 +299,11 @@ struct SpriteAtlas: Decodable, Sendable {
       let duration = max(0.0001, sourceDuration ?? clip.duration)
       let cycle = max(0, time).truncatingRemainder(dividingBy: duration) / duration
       sample = Int((cycle * Float(clip.samples)).rounded()) % clip.samples
+    } else if chosen == "hit" {
+      sample =
+        frames.filter { $0.clip == chosen && $0.direction == 0 }.min {
+          abs($0.poseTime - time) < abs($1.poseTime - time)
+        }!.sample
     } else {
       sample = 0
     }

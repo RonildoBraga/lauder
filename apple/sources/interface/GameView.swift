@@ -69,14 +69,24 @@ struct GameView: View {
       }
       .opacity(spriteCapture || world.spriteFailure != nil ? 0 : 1)
       if let failure = world.spriteFailure {
-        Text(failure).foregroundStyle(.white).padding()
-          .background(.red).allowsHitTesting(false)
+        SceneAssetFailureView(message: failure)
       } else if !world.spriteUnsupported.isEmpty {
         Text("Preview pose: \(world.spriteUnsupported.joined(separator: ", "))")
           .font(.caption2).foregroundStyle(.black).padding(6).background(.orange)
           .frame(maxHeight: .infinity, alignment: .bottom).allowsHitTesting(false)
           .opacity(spriteCapture ? 0 : 1)
       }
+      #if DEBUG
+        if let label = world.lightingComparisonLabel {
+          Text(label)
+            .font(.caption.weight(.semibold))
+            .padding(10)
+            .frostedPanel()
+            .frame(maxHeight: .infinity, alignment: .bottom)
+            .padding(.bottom, 16)
+            .allowsHitTesting(false)
+        }
+      #endif
     }
     .handlesGameControllerEvents(matching: .gamepad)
     .onChange(of: scenePhase, initial: true) { _, phase in
@@ -98,9 +108,11 @@ struct GameView: View {
       VStack(alignment: .leading, spacing: 4) {
         if world.spriteEnabled {
           Text(
-            world.houseTexturesEnabled
-              ? "Sprite preview · baked workshop · 3D world"
-              : "Sprite preview · enemies and world are 3D"
+            world.sceneSpritesEnabled
+              ? "Sprite characters · sprite house · 3D terrain"
+              : world.houseTexturesEnabled
+                ? "Hero sprites · baked workshop · 3D enemies"
+                : "Hero sprites · 3D enemies and world"
           ).font(.caption2)
         }
         HStack(spacing: 10) {
@@ -277,6 +289,15 @@ struct GameView: View {
     }
     .padding(20)
     .frostedPanel(cornerRadius: 14)
+  }
+}
+
+/// Shared guidance for definition failures before construction and image failures afterward.
+struct SceneAssetFailureView: View {
+  let message: String
+  var body: some View {
+    Text(message).foregroundStyle(.white).padding()
+      .background(.red).allowsHitTesting(false)
   }
 }
 

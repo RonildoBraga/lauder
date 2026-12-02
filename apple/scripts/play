@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the game and open it in the iOS Simulator, as Blender's Play button does.
+"""Build the game and open it in the iOS Simulator.
 
     ./apple/scripts/play
 
@@ -48,9 +48,11 @@ def main():
                         help="P0 comparison: continuous, stepped+snapped, or held travel with smooth facing/actions")
     parser.add_argument("--sprite-pilot", action="store_true", help="P2 Debug-only sprite candidate")
     parser.add_argument("--house-textures", action="store_true", help="Debug-only baked workshop; requires --sprite-pilot")
+    parser.add_argument("--house-lighting", action="store_true", help="Playable native sunset/candle lighting preview")
     options = parser.parse_args()
     arguments = tools.presentation_arguments(options.camera_pitch, options.camera_projection,
-                                             options.visual_style, options.sprite_pilot, options.house_textures)
+                                             options.visual_style, options.sprite_pilot, options.house_textures,
+                                             options.house_lighting)
     tools.check_assets()
     device = tools.simulator()
     app = tools.build(device, ROOT / ".local/play/DerivedData")

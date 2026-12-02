@@ -6,7 +6,7 @@ import simd
 /// Its cap is visual only; collision and interior/combat eligibility have separate owners.
 @MainActor
 final class SealedSectionPresentation {
-  enum Role { case exterior, interior, crossing, opening }
+  enum Role: String { case exterior, interior, crossing, opening }
   struct Piece {
     let entity: Entity
     let role: Role
@@ -18,6 +18,8 @@ final class SealedSectionPresentation {
   let id: String
   let definition: SectionCutaway.Section
   let cap: ModelEntity
+  let capSize: SIMD3<Float>
+  let capRGB: SIMD3<Float>
   private let root: Entity
   private var pieces: [Piece] = []
   private var openings: [Int] = []
@@ -41,9 +43,16 @@ final class SealedSectionPresentation {
     self.definition = definition
     self.root = root
     let size = definition.maximum - definition.minimum
+    capSize = [size.x, 0.04, size.z]
+    var r: CGFloat = 0
+    var g: CGFloat = 0
+    var b: CGFloat = 0
+    var a: CGFloat = 0
+    capColour.getRed(&r, green: &g, blue: &b, alpha: &a)
+    capRGB = [Float(r), Float(g), Float(b)]
     cap = ModelEntity(
-      mesh: .generateBox(size: [size.x, 0.04, size.z]),
-      materials: [SimpleMaterial(color: capColour, roughness: 1, isMetallic: false)])
+      mesh: .generateBox(size: capSize),
+      materials: [UnlitMaterial(color: capColour, applyPostProcessToneMap: false)])
     cap.name = "environment.section.\(id).cap"
     cap.position = [
       (definition.minimum.x + definition.maximum.x) / 2, definition.minimum.y,

@@ -70,11 +70,23 @@
       case "outdoor-journey":
         #expect(summary.outcome == "won" && summary.heroHits >= 10 && summary.heroHealth > 0)
         #expect(summary.encountersCleared == [0, 1])
-        #expect(summary.shortcutOpen && summary.healingUsed && summary.suppliesRecovered)
+        #expect(summary.shortcutOpen && !summary.healingUsed && summary.suppliesRecovered)
         #expect(summary.retries == 0)
         #expect(summary.levelsVisited == [-1, 0])
         #expect(summary.minimumElevation < -2.99 && summary.maximumElevation == 0)
         #expect(summary.roofHiddenFrames > 0 && summary.cutawayFrames > 0)
+      case "outdoor-recovery-detour":
+        #expect(summary.outcome == "won" && summary.heroHealth == DuelSimulation.heroMaxHealth)
+        #expect(summary.encountersCleared == [0])
+        #expect(summary.shortcutOpen && summary.healingUsed && summary.suppliesRecovered)
+        #expect(summary.retries == 0 && summary.levelsVisited == [-1, 0, 1])
+        #expect(summary.minimumElevation < -2.99 && summary.maximumElevation > 2.99)
+        #expect(
+          summary.marks.contains { $0.name == "real injury leaves an upstairs recovery choice" })
+        #expect(
+          summary.marks.contains {
+            $0.name == "upstairs medicine heals and optional control opens rear route"
+          })
       case "outdoor-shortcut":
         #expect(summary.outcome == "won" && summary.heroHealth == 100)
         #expect(summary.encountersCleared.isEmpty && summary.heroHits == 0)

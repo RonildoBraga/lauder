@@ -1,46 +1,38 @@
 # Lauder
 
-An open-source Apple game exploring deliberate close combat and exploration in a small 3D world, with a nostalgic fixed-camera presentation.
+An open-source Apple game prototype combining deliberate sword combat, exploration and a nostalgic fixed-camera presentation.
 
 ## Current prototype
 
-Control one anonymous hero with a sword, shield, Dodge, Focus and stamina. Explore around one house, enter its ground floor, upstairs and cellar, recover the cellar package and return outside. Two persistent sentries can pursue through doors and stairs; careless movement can bring both into a fight. An optional service-door shortcut survives death Retry. This is a gameplay experiment, not a finished campaign or an open-world engine.
+Explore one outdoor site and a house with ground, upper and cellar levels. Recover the cellar package and return to the street exit while two persistent sentries pursue through doors and stairs. One hero uses a sword, Guard, Dodge, Focus, sprint and stamina. The [walkthrough](docs/gameplay-script.md) explains the route; the [prototype plan](docs/prototype-plan.md) owns current scope, review and delivery status.
 
-The camera is orthographic at 35° downward pitch and 45° yaw. The hero and baked sword/shield use pre-rendered pictures on capture-matched depth geometry. Enemies and the environment remain 3D. The workshop preview applies Blender-baked textures to existing 3D surfaces; collision, stairs, cutaways and combat retain their original owners. See the [architecture](docs/architecture.md) and [sprite pipeline](docs/sprite-asset-pipeline.md) for the boundaries and limitations.
+**Delivered internal preview:** TestFlight **0.1.0 (60)**, source `4444ec0`, opens the full house with sunset outside and candlelight indoors. Apple processing and existing internal-tester access are verified; [PR #342](https://github.com/RonildoBraga/lauder/pull/342) and the [delivery report](docs/reviews/house-shell-testflight.md) record the exact source and validation. The maintainer reports that this build worked; this is not a sustained performance measurement. The parent PRs remain unmerged pending review.
 
-**Available earlier control: 0.1.0 (57), source `1eb930e`, [PR #309](https://github.com/RonildoBraga/lauder/pull/309).** It is installed and launched on the baseline iPhone; the maintainer reports “it worked”. Apple processing and existing internal-tester access are verified. Exact notes and final release-integrity evidence are recorded on that PR. This integration combines the preview, its [parent #308](https://github.com/RonildoBraga/lauder/pull/308), the cleanup and the [build 56 delivery record](docs/reviews/sprite-depth-testflight-56.md), preserving their original source branches and signed archives. It publishes no new binary. Positive playtest feedback does not establish measured phone performance or resolve every visual gate.
+**Earlier control:** TestFlight 0.1.0 (59), source `b6afe34`, retains its [processing/access evidence](https://github.com/RonildoBraga/lauder/pull/326#issuecomment-7292934225). The scene-sprite extension in [PR #328](https://github.com/RonildoBraga/lauder/pull/328) remains an unmerged comparison. [PR #331](https://github.com/RonildoBraga/lauder/pull/331), tracked in [#329](https://github.com/RonildoBraga/lauder/issues/329), makes Blender the level source and adds saved floor-browsing presets. The [plan](docs/prototype-plan.md#verification-status) owns current review gates; the [follow-up report](docs/reviews/blender-floor-collections.md) retains source-bound evidence.
 
-The [prototype plan](docs/prototype-plan.md) holds current scope, verification and next gates. [Issue #310](https://github.com/RonildoBraga/lauder/issues/310) tracks removal of misleading old-project references. The retired bridge/squad/shooting game is preserved as [history](docs/history/README.md); its story and combat designs are not current implementation instructions.
+The [#339 task](https://github.com/RonildoBraga/lauder/issues/339) extended the accepted dark room lighting to a playable full-house phone preview: sunset outside, candles on each indoor floor, native 3D surfaces and the existing animated mannequin rigs. It retains the sprite comparisons, gameplay and current cutaway/interior-concealment rules. The [plan](docs/prototype-plan.md#verification-status) and [full-house report](docs/reviews/playable-house-lighting.md) own current checks and delivery status.
 
-**Integrated colour correction ([#304](https://github.com/RonildoBraga/lauder/issues/304), [PR #313](https://github.com/RonildoBraga/lauder/pull/313)).** The shared hero/workshop +0.63-stop correction and reviewed single-hero icon were integrated through [PR #320](https://github.com/RonildoBraga/lauder/pull/320). #313 is closed as integrated, not independently merged, and #304 is closed with the adopted scope recorded. The [colour report](docs/reviews/sprite-colour-calibration.md) and original PR retain their source-bound bake, review and delivery evidence. Integration publishes no new binary; build 57 remains the earlier control.
+The assigned [#337 shell migration](https://github.com/RonildoBraga/lauder/issues/337) simplifies full-house construction in Blender: shared footprint/stair references and an explicit update generate the connected walls, slabs and roof while retaining separate cutaway owners. The [authoring guide](blender/levels/house/README.md#update-the-connected-shell) defines the supported controls; the [migration report](docs/reviews/house-shell-authoring.md) records parity and review gates. Its generated house is included in TestFlight 60.
 
-**Accepted cutaway direction ([#318](https://github.com/RonildoBraga/lauder/issues/318), [PR #320](https://github.com/RonildoBraga/lauder/pull/320)).** Sealed exterior sections reveal outdoor footing and actors while rooms remain concealed. Simulation-owned doorway membership prevents threshold/jamb flicker and concealed contact blockades. The maintainer tested cable preview 0.1.0 (58.4), source `cacee35`, and reports “it worked”; subsequent contact-edge corrections and merge verification are recorded on the PR. Tall/passage fixtures remain Debug comparisons. Phone acceptance is distinct from sustained performance or a new TestFlight delivery.
+The assigned [upstairs recovery detour #343](https://github.com/RonildoBraga/lauder/issues/343) separates optional upstairs medicine from the cellar package, giving an injured player a route choice. It preserves the house shell, two guards and free traversal. The [plan](docs/prototype-plan.md#verification-status) tracks its validation and review; it is not included in TestFlight 60.
+
+The [aligned-house/candle diagnostic](docs/reviews/candle-lighting-phone.md) and [corrected static room phone comparison](docs/reviews/room-lighting-phone.md) preserve earlier results and their limitations. The latter identified RealityView's default image light as the cause of the bright result; the maintainer accepted the corrected darker appearance. The full-house preview is a separate assigned step, with native Release adoption now selected in [ADR 0037](docs/decisions/0037-native-house-rendering.md) and implementation review still open.
+
+Swift/RealityKit retains movement, collision, elevation, navigation and visibility. The Blender level and saved animation sources supply authored content; generated data and fixed-camera images supply the candidate app's content. The camera stays orthographic at 35° pitch / 45° yaw. See the [architecture](docs/architecture.md) and canonical [asset pipeline](docs/sprite-asset-pipeline.md) for ownership and rendering limits.
 
 ## Play and contribute
 
-Use Xcode 27.2 with an iOS 27 or later iPhone Simulator. Read [CONTRIBUTING.md](CONTRIBUTING.md) for setup, capture, asset regeneration and TestFlight procedures.
+Use Xcode 27.2 and an iOS 27 or later iPhone Simulator. Follow [CONTRIBUTING.md](CONTRIBUTING.md) for setup, checks, authoring commands and releases.
 
 ```sh
 ./scripts/check
 ./apple/scripts/play
-./apple/scripts/play --sprite-pilot --house-textures
-./apple/scripts/playtest --sprite-pilot --house-textures
+./apple/scripts/play --sprite-pilot
+./apple/scripts/play --house-lighting
+./apple/scripts/playtest --sprite-pilot
 ```
 
-Debug keeps the 3D control unless the comparison flags are supplied; the Release phone preview loads the sprite hero and baked workshop by default. Simulator keyboard/pointer iteration is the everyday testing path. Live controller forwarding has not worked in the tested Simulator setup; enumeration alone is not input evidence.
-
-| Action | Keyboard | PS5 / Xbox | Touch |
-| --- | --- | --- | --- |
-| Move | WASD | Left stick | Movement stick |
-| Attack | F | R1 / RB | Attack |
-| Sprint | Hold Shift | Toggle L3 / left stick click | Run / Walk toggle |
-| Guard | Hold Q | Hold L1 / LB | Hold Guard |
-| Dodge | Space | Circle / B | Dodge |
-| Focus / unfocus | Tab | R3 / right stick click | Focus / Unfocus |
-| Pause / resume | Escape | Options / Menu | Pause / Resume |
-| Menu confirm / Retry | E | Cross / A | Dedicated button |
-
-See the [input contract](docs/prototype-plan.md#input-and-interaction-contract) for priority, neutral-release and lifecycle behaviour. Focus lets the hero retreat while facing an opponent; sprint temporarily faces travel. Accepted attacks and dodges commit their direction. Touch and controller comfort, sustained device performance and enjoyment need actual phone evidence.
+Debug retains a 3D control; `--sprite-pilot` selects the scene-sprite candidate. The maintainer selected the native sunset/candle house for normal Release builds ([ADR 0037](docs/decisions/0037-native-house-rendering.md)). Debug comparisons remain available, while their textures/maps and capture controls stay out of Release. This source decision alone does not update the delivered TestFlight build. Use WASD, F Attack, Q Guard, Space Dodge, Tab Focus, Shift Sprint and Escape Pause in Simulator; the complete controller/touch mapping is in the [input contract](docs/prototype-plan.md#input-and-interaction-contract). Simulator controller enumeration does not prove live input forwarding.
 
 ## Project structure
 
@@ -48,37 +40,41 @@ See the [input contract](docs/prototype-plan.md#input-and-interaction-contract) 
 apple/
   sources/
     app/                 App entry and stable world lifetime
-    gameplay/            Session, layout, navigation and value-only combat rules
-    interface/           Shared input, touch capture and SwiftUI HUD
-    world/               Collision, camera, presentation and Debug scenarios
-    content/             Checked mannequin poses and generated combat sounds
-      environment/       Canonical workshop texture and manifest
-  tests/                 Combat, input, lifecycle, projection and collision tests
-  scripts/               Simulator, verification and TestFlight tools
+    gameplay/            Level loading, session, navigation and combat rules
+    interface/           Shared input, touch capture and HUD
+    world/               Camera, collision and scene/image presentation
+    content/             Generated level/pose JSON, sounds and retained controls
+  tests/                 Swift Testing
+  scripts/               Checks, Simulator and release tools
 blender/
-  animations/mannequin/  Saved body rig, Actions, provenance and pose export
-  environments/          Workshop presentation bake and validation
-  scripts/               Shared authoring privacy helper
-sprites/                 Capture recipe, sampler, baker and offline validators
-  atlas/                 Canonical hero atlas pages and manifest, packaged by the app
+  levels/house/          Saved house, shell controls and level exporter
+  lighting/              Profile validation and session preview
+  animations/mannequin/  Saved body rig, Actions and pose export
+  environments/          Retained workshop comparison tooling
+sprites/
+  scripts/               Shared capture, packing and validation tools
+  atlas/                 Generated images/manifests packaged once
+    enemies/sentry/      Shared sentry appearance
+    environment/house/   Independently visible house parts
+    pilots/candle/      Bounded neutral idle-lighting diagnostic
+  environment/           House capture recipe
 sounds/                  Downloaded CC0/CC BY sound library, manifest and validator, not yet packaged
-docs/                    Current contracts, research, decisions and review evidence
-  history/               Entry point to preserved project and delivery history
-scripts/check            Shared full verification command
+docs/                    Architecture, current plan, decisions and evidence
+scripts/check            Standard verification command
 ```
 
-Keep one app/module and one hosted Swift Testing target. Shared input produces intents; fixed-step rules own outcomes; presentation consumes resolved state. No custom ECS or generic combat framework is needed. Editable asset sources stay outside the app resource tree; generated runtime outputs have one canonical location.
+The implemented level-authoring migration is tracked in #329; its remaining validation/review gates are in the plan. Keep one app/module and one hosted test target. Authoring sources and scratch output never join app resources.
 
 ## Project documents
 
-- [Gameplay walkthrough](docs/gameplay-script.md): the current house route and player choices.
-- [Architecture](docs/architecture.md), [decisions](docs/decisions/README.md) and [prototype plan](docs/prototype-plan.md): current boundaries, constraints and verification.
-- [Sprite pipeline](docs/sprite-asset-pipeline.md), [capture tools](sprites/README.md) and [visual direction](docs/visual-direction.md): current presentation and asset ownership.
-- [Touch controls](docs/touch-controls.md): capture, source selection and interruptions.
-- [Eitr research](docs/research/eitr-gameplay-and-reset-proposal.md): dated evidence, limitations and proposals.
-- [History](docs/history/README.md): retired story/combat designs, checkpoints and source-bound release records.
-- [AGENTS.md](AGENTS.md): contributor and cross-review workflow.
+- [Architecture](docs/architecture.md): software responsibilities and interactions.
+- [Asset pipeline](docs/sprite-asset-pipeline.md): level/animation/image sources, generated outputs and validation.
+- [Prototype plan](docs/prototype-plan.md): scope, input contract, current status and next gates.
+- [Decisions](docs/decisions/README.md): accepted choices and scoped supersessions.
+- [Touch controls](docs/touch-controls.md): finger capture and lifecycle behaviour.
+- [History](docs/history/README.md): retired bridge/squad story, checkpoints and original release evidence.
+- [AGENTS.md](AGENTS.md): agent workflow and GitHub cross-review.
 
 ## Licence
 
-MIT for the project. Preserve the separate provenance and licences of contributed assets, including when recovering historical files; see [historical art](https://github.com/RonildoBraga/lauder/blob/0b596ad9a1cf46007bbfec9379f62a29fff637de/art/README.md) and [Blender provenance](https://github.com/RonildoBraga/lauder/blob/0b596ad9a1cf46007bbfec9379f62a29fff637de/blender/assets/README.md).
+MIT for original project contributions. Preserve contributed assets' provenance and separate terms; [historical art](https://github.com/RonildoBraga/lauder/blob/0b596ad9a1cf46007bbfec9379f62a29fff637de/art/README.md) and [Blender provenance](https://github.com/RonildoBraga/lauder/blob/0b596ad9a1cf46007bbfec9379f62a29fff637de/blender/assets/README.md) remain at the immutable checkpoint.

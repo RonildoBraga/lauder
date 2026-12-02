@@ -12,10 +12,17 @@ import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-#: The shared sprite atlas folder. Xcode copies every file in it into the app.
+#: The shared sprite atlas folder. Debug copies every registered file; Release excludes comparisons.
 SPRITE_ATLAS = "sprites/atlas"
 #: The app target's folder-synchronised groups, relative to the project's apple/ folder.
 APP_FOLDERS = ["sources", "../" + SPRITE_ATLAS]
+#: Each generated family has one manifest and globally unique Bundle resource basenames.
+SPRITE_MANIFESTS = (
+    "sprites/atlas/mannequin-atlas.json",
+    "sprites/atlas/enemies/sentry/sentry-atlas.json",
+    "sprites/atlas/environment/house/house-sprites.json",
+    "sprites/atlas/pilots/candle/candle-pilot-atlas.json",
+)
 
 
 def assignment(root, path, name):
@@ -116,18 +123,49 @@ def problems(root=ROOT):
 
     content = root / "apple/sources/content"
     packaged = [str(path.relative_to(root)) for path in (root / "apple/sources").rglob("*")
-                if path.is_file() and (path.suffix in (".usdz", ".wav", ".png")
+                if path.is_file() and (path.suffix in (".usdz", ".wav", ".png", ".rgba16f")
                     or (path.suffix == ".json" and path.is_relative_to(content)))]
-    # Every file in the shared atlas folder is packaged, so it may hold registered payloads only.
+    # The Debug atlas folder holds registered payloads only; Release absence is checked by startup tests.
     packaged += [str(path.relative_to(root)) for path in (root / SPRITE_ATLAS).rglob("*") if path.is_file()]
     same("Preflight assets versus packaged resources",
          literal(root, "apple/scripts/preflight.py", "ASSETS"), packaged)
 
-    atlas = root / SPRITE_ATLAS / "mannequin-atlas.json"
-    if atlas.exists():
-        pages = json.loads(atlas.read_text())["pages"]
-        same("Sprite manifest pages versus PNG resources", [page["file"] for page in pages],
+    sprite_files = []
+    for name in SPRITE_MANIFESTS:
+        atlas = root / name
+        sprite_files.append(name)
+        if not atlas.is_file():
+            failures.append(f"Sprite manifest is missing: {name}.")
+            continue
+        try:
+            data = json.loads(atlas.read_text())
+            pages = data.get("pages") if isinstance(data, dict) else None
+        except (OSError, ValueError) as error:
+            failures.append(f"Sprite manifest is unreadable: {name}: {error}.")
+            continue
+        if not isinstance(pages, list) or not pages:
+            failures.append(f"Sprite manifest pages must be a nonempty list: {name}.")
+            continue
+        filenames = []
+        for index, page in enumerate(pages):
+            filename = page.get("file") if isinstance(page, dict) else None
+            expected = f"{atlas.stem}-{index}.png"
+            if not isinstance(filename, str) or filename != expected:
+                failures.append(f"Sprite manifest page identity: {name}: expected {expected}.")
+            if isinstance(filename, str) and Path(filename).name == filename and "\\" not in filename:
+                filenames.append(filename)
+                sprite_files.append(str((atlas.parent / filename).relative_to(root)))
+        same(f"Sprite manifest pages versus PNG resources ({name})", filenames,
              [path.name for path in atlas.parent.glob("*.png")])
+    same("Sprite atlas generated files", sprite_files,
+         [str(path.relative_to(root)) for path in (root / SPRITE_ATLAS).rglob("*") if path.is_file()])
+
+    basenames = {}
+    for name in packaged:
+        basenames.setdefault(Path(name).name.casefold(), []).append(name)
+    for name, paths in sorted(basenames.items()):
+        if len(paths) > 1:
+            failures.append(f"Packaged Bundle basename collision ({name}): {sorted(paths)}.")
 
     wavs = [path.stem for path in (content / "sounds").glob("*.wav")]
     same("CombatSound raw names versus WAV resources",

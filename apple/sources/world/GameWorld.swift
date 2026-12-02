@@ -16,7 +16,7 @@ final class GameWorld {
   private(set) var retries = 0
   private(set) var hasReceivedInput = false
 
-  @ObservationIgnored private let camera = WorldCamera()
+  @ObservationIgnored private let camera: WorldCamera
   @ObservationIgnored private let stage: DuelStage
   @ObservationIgnored private var subscription: EventSubscription?
   @ObservationIgnored private var applicationActive = false
@@ -32,14 +32,45 @@ final class GameWorld {
   var spriteEnabled: Bool { stage.spriteEnabled }
   var spriteUnsupported: [String] { stage.spriteUnsupported }
   private(set) var houseTexturesEnabled = false
+  private(set) var sceneSpritesEnabled = false
+  private(set) var houseLightingEnabled = false
+  #if DEBUG
+    var houseLightingSnapshot: [String: Any] { stage.houseLightingSnapshot }
+    var houseLightingValidationErrors: [String] { stage.houseLightingValidationErrors }
+  #endif
+  private static func wantsHouseLighting(_ defaults: UserDefaults) -> Bool {
+    #if DEBUG
+      return defaults.bool(forKey: "LauderHouseLighting")
+    #else
+      return true
+    #endif
+  }
   #if DEBUG
     @ObservationIgnored private(set) var playtest: PlaytestRunner?
     @ObservationIgnored private(set) var spriteProbe: SpriteProbe?
     @ObservationIgnored private var spriteViewport: [Float] = [0, 0, 0, 0]
     @ObservationIgnored private var spriteDisplayScale: Float = 1
     @ObservationIgnored private var houseComparison: HouseTextureComparison?
+    @ObservationIgnored private var candleComparison: CandleLightingPilot?
+    private var roomComparison: RoomLightingComparison?
+    @ObservationIgnored private var houseLightingCapture: HouseLightingCapture?
+    var lightingComparisonLabel: String? {
+      roomComparison?.label ?? candleComparison?.label
+        ?? (houseLightingEnabled && houseComparison != nil
+          ? "House lighting comparison · movement disabled" : nil)
+    }
     var spritePresentation: SpritePresentation? { stage.spritePresentation }
-    var isSpriteCapture: Bool { spriteProbe != nil || houseComparison != nil }
+    var sceneSpritePieceCount: Int { stage.sceneSpritePieceCount }
+    var sceneSpriteRGBABytes: Int { stage.sceneSpriteRGBABytes }
+    var visibleEnemySpritesValid: Bool {
+      stage.visibleEnemySpritesValid(for: run.visibleEnemies)
+    }
+    var sentryResourceFamilyCount: Int { stage.sentryResourceFamilyCount }
+    var isSpriteCapture: Bool {
+      (houseLightingEnabled && houseComparison != nil)
+        || spriteProbe != nil || houseComparison != nil || candleComparison != nil
+        || roomComparison != nil
+    }
 
     func setSpriteViewport(rect: CGRect, displayScale: CGFloat) {
       spriteViewport = [Float(rect.minX), Float(rect.minY), Float(rect.width), Float(rect.height)]
@@ -56,10 +87,19 @@ final class GameWorld {
 
   #endif
 
-  func prepareSpritePilot(load: (@MainActor () async throws -> Void)? = nil) async {
+  func prepareSpritePilot(
+    load: (@MainActor () async throws -> Void)? = nil, defaults: UserDefaults = .standard
+  ) async {
     #if DEBUG
-      let name = UserDefaults.standard.string(forKey: "LauderSpriteProbe")
-      guard load != nil || UserDefaults.standard.bool(forKey: "LauderSpritePilot") || name != nil
+      let name = defaults.string(forKey: "LauderSpriteProbe")
+      let candleView =
+        defaults.bool(forKey: "LauderCandlePilot")
+        ? defaults.string(forKey: "LauderCandleView") ?? "inside" : nil
+      let roomView = defaults.string(forKey: "LauderRoomLightingView")
+      let wantsHouseLighting = Self.wantsHouseLighting(defaults)
+      guard
+        load != nil || defaults.bool(forKey: "LauderSpritePilot") || name != nil
+          || candleView != nil || roomView != nil || wantsHouseLighting
       else {
         return
       }
@@ -76,26 +116,77 @@ final class GameWorld {
       if let load {
         try await load()
       } else {
-        try await stage.enableSpritePilot()
+        #if DEBUG
+          // Frozen hero/room calibration controls remain separate from ordinary candidate play.
+          if wantsHouseLighting {
+            try await stage.enableHouseLighting()
+            camera.setExposure(stage.houseLightingExposure)
+            stage.setHouseLightingControls(
+              sun: !defaults.bool(forKey: "LauderHouseSunOff"),
+              candles: !defaults.bool(forKey: "LauderHouseCandlesOff"),
+              blockers: !defaults.bool(forKey: "LauderHouseBlockersOff"))
+          } else if let roomView {
+            if session.mode != .paused { session.togglePause() }
+            cancelPending()
+            roomComparison = try await RoomLightingComparison(
+              view: roomView,
+              token: defaults.string(forKey: "LauderRoomCaptureToken") ?? "",
+              stage: stage, camera: camera, owner: root)
+          } else if let candleView {
+            if session.mode != .paused { session.togglePause() }
+            cancelPending()
+            candleComparison = try await CandleLightingPilot(
+              view: candleView,
+              token: defaults.string(forKey: "LauderCandleCaptureToken") ?? "",
+              stage: stage, camera: camera, owner: root, ruleClock: simulation.elapsed)
+          } else if name != nil || defaults.string(forKey: "LauderHouseView") != nil
+            || (defaults.bool(forKey: "LauderHouseTextures")
+              && !defaults.bool(forKey: "LauderSceneSprites"))
+          {
+            if defaults.bool(forKey: "LauderSceneSprites") {
+              try await stage.enableSceneSprites()
+            } else {
+              try await stage.enableSpritePilot()
+              if defaults.bool(forKey: "LauderHouseTextures") {
+                try await stage.enableHouseTextures()
+              }
+            }
+          } else {
+            try await stage.enableSceneSprites()
+          }
+        #else
+          try await stage.enableHouseLighting()
+          camera.setExposure(stage.houseLightingExposure)
+        #endif
       }
-      #if DEBUG
-        if UserDefaults.standard.bool(forKey: "LauderHouseTextures") {
-          try await stage.enableHouseTextures()
-        }
-      #else
-        try await stage.enableHouseTextures()
-      #endif
+      sceneSpritesEnabled = stage.sceneSpritesEnabled
       houseTexturesEnabled = stage.houseTexturesEnabled
       spriteFailure = nil
       #if DEBUG
-        if let name {
+        if wantsHouseLighting {
+          if let view = defaults.string(forKey: "LauderHouseView") {
+            if session.mode != .paused { session.togglePause() }
+            cancelPending()
+            houseComparison = try HouseTextureComparison(
+              view: view, stage: stage, camera: camera, ruleClock: simulation.elapsed)
+          } else {
+            stage.present(run, deltaTime: 0, projection: camera.projection(aspect: 1))
+          }
+          houseLightingCapture = HouseLightingCapture(
+            view: defaults.string(forKey: "LauderHouseView") ?? "gameplay",
+            token: defaults.string(forKey: "LauderHouseLightingToken") ?? "",
+            initialClock: simulation.elapsed, isStatic: houseComparison != nil)
+          houseLightingEnabled = true
+        } else if candleComparison != nil || roomComparison != nil {
+          // The lighting proof owns only render fixtures; its tick never advances the run.
+        } else if let name {
           if session.mode != .paused { session.togglePause() }
           cancelPending()
           spriteProbe = try SpriteProbe(
             name: name,
             documents: FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0],
             stage: stage, camera: camera, owner: root, ruleClock: simulation.elapsed)
-        } else if let view = UserDefaults.standard.string(forKey: "LauderHouseView") {
+        } else if let view = defaults.string(forKey: "LauderHouseView") {
           if session.mode != .paused { session.togglePause() }
           cancelPending()
           houseComparison = try HouseTextureComparison(
@@ -106,11 +197,16 @@ final class GameWorld {
         }
       #else
         stage.present(run, deltaTime: 0, projection: camera.projection(aspect: 1))
+        houseLightingEnabled = stage.houseLightingEnabled
       #endif
     } catch {
-      spriteFailure = "Scene assets could not load. Please close and reopen Lauder."
+      spriteFailure = Game.assetFailureMessage
       #if DEBUG
-        if UserDefaults.standard.bool(forKey: "LauderHouseTextures") {
+        if Self.wantsHouseLighting(defaults) {
+          spriteFailure = "House lighting preview failed: \(error)"
+        } else if defaults.string(forKey: "LauderRoomLightingView") != nil {
+          spriteFailure = "Room lighting comparison failed: \(error)"
+        } else if defaults.bool(forKey: "LauderHouseTextures") {
           spriteFailure = "House texture comparison failed: \(error)"
         }
       #endif
@@ -125,7 +221,23 @@ final class GameWorld {
   var visualStyle: MannequinStyle { stage.visualStyle }
 
   init(style: MannequinStyle = .current) {
+    if Self.wantsHouseLighting(.standard) {
+      camera = WorldCamera(
+        orthographicHeight: WorldCamera.orthographicHeight(forPitch: 35),
+        offset: WorldCamera.offset(forPitch: 35))
+    } else {
+      #if DEBUG
+        if UserDefaults.standard.string(forKey: "LauderRoomLightingView") != nil {
+          camera = WorldCamera(orthographicHeight: 9, offset: WorldCamera.offset(forPitch: 35))
+        } else {
+          camera = WorldCamera()
+        }
+      #else
+        camera = WorldCamera()
+      #endif
+    }
     stage = DuelStage(style: style)
+
     root.name = "dungeon"
     root.addChild(stage.root)
     camera.attach(to: root)
@@ -134,6 +246,15 @@ final class GameWorld {
       isFocused: run.isFocused, heroElevation: run.heroElevation,
       enemyElevation: run.enemyElevation)
     stage.present(run, deltaTime: 0, projection: camera.projection(aspect: 1))
+    #if DEBUG
+      if UserDefaults.standard.bool(forKey: "LauderSceneSpriteExport") {
+        let file = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+          .appending(path: "house-sprite-geometry.json")
+        do { try stage.exportHouseSpriteSnapshot(to: file) } catch {
+          spriteFailure = "Scene sprite geometry export failed: \(error)"
+        }
+      }
+    #endif
   }
 
   func projection(aspect: Float) -> CameraProjection { camera.projection(aspect: aspect) }
@@ -205,11 +326,25 @@ final class GameWorld {
   func step(deltaTime: TimeInterval) {
     guard isActive else { return }
     #if DEBUG
+      if let roomComparison {
+        roomComparison.tick(
+          viewport: spriteViewport, displayScale: spriteDisplayScale, ruleClock: simulation.elapsed)
+        return
+      }
+      if let candleComparison {
+        candleComparison.tick(
+          camera: camera, ruleClock: simulation.elapsed,
+          viewport: spriteViewport, displayScale: spriteDisplayScale)
+        return
+      }
       if let houseComparison {
         houseComparison.tick(
           stage: stage, camera: camera,
           aspect: spriteViewport[3] > 0 ? spriteViewport[2] / spriteViewport[3] : 1,
           ruleClock: simulation.elapsed)
+        houseLightingCapture?.tick(
+          snapshot: { stage.houseLightingSnapshot }, viewport: spriteViewport,
+          displayScale: spriteDisplayScale, ruleClock: simulation.elapsed)
         return
       }
       if let spriteProbe {
@@ -245,6 +380,11 @@ final class GameWorld {
   func update(
     with input: InputRules.Input, sampledIn mode: GameSession.Mode, deltaTime: Float
   ) {
+    #if DEBUG
+      guard roomComparison == nil && !(houseLightingEnabled && houseComparison != nil) else {
+        return
+      }
+    #endif
     guard !spriteLoading, spriteFailure == nil else { return }
     guard deltaTime.isFinite, deltaTime > 0 else { return }
     if lastGeneration != controls.touchGeneration {
@@ -323,6 +463,11 @@ final class GameWorld {
       enemyElevation: run.enemyElevation, deltaTime: min(deltaTime, 1 / 15))
     stage.present(
       run, deltaTime: min(deltaTime, 1 / 15), projection: camera.projection(aspect: 1))
+    #if DEBUG
+      houseLightingCapture?.tick(
+        snapshot: { stage.houseLightingSnapshot }, viewport: spriteViewport,
+        displayScale: spriteDisplayScale, ruleClock: simulation.elapsed)
+    #endif
     if isActive {
       stage.play(
         events.compactMap { event in

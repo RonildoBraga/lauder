@@ -45,6 +45,15 @@ class RecordingTests(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, "sprite pilot requires"):
                 playtest.presentation_arguments(pitch, projection, style, sprite_pilot=True)
 
+    def test_house_lighting_keeps_the_proven_fixed_camera_and_native_renderers(self):
+        self.assertEqual(playtest.presentation_arguments(house_lighting=True), [
+            "-LauderCameraPitch", "35", "-LauderCameraProjection", "orthographic",
+            "-LauderHouseLighting", "YES"])
+        for options in ({"pitch": "40"}, {"projection": "perspective"},
+                        {"style": "continuous"}, {"sprite_pilot": True}, {"house_textures": True}):
+            with self.assertRaisesRegex(SystemExit, "House lighting"):
+                playtest.presentation_arguments(house_lighting=True, **options)
+
     def test_completed_play_collects_summary_and_both_traces(self):
         scenario = "outdoor-pressure"
         expected_summary = {"scenario": scenario, "passed": True}
