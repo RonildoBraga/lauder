@@ -21,7 +21,7 @@ Blender remains the editable source for the house, its aligned floors and stairs
 
 ## Shadows and limits
 
-Unlit images do not automatically receive dynamic light shadows. An occlusion-material overlay failed the empty-caster floor control. Grounding shadows were not demonstrated in the bounded virtual Simulator fixture, including lit and floating-caster controls. Neither result establishes hardware-wide API support or its absence.
+Unlit images do not automatically receive dynamic light shadows. An occlusion-material overlay failed the empty-caster floor control. Initial grounding controls had no positive result; later near-contact controls show a thin shadow on a lit floor but none on the tested unlit floor. These bounded Simulator results establish neither production sprite reception nor hardware-wide API support or absence. The [follow-up](../reviews/sprite-only-migration.md#near-contact-shadow-follow-up) records the distinction.
 
 Validate a bounded actor contact/shadow presenter separately. Do not silently replace cast shadows with a decal, reintroduce the retired native renderer, or claim directional sun/candle shadows or physical-device support without evidence. The shadow investigation does not require preserving a native fallback.
 
