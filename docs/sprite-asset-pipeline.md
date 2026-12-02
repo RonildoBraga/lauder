@@ -50,6 +50,8 @@ Capture unlit caps, context strips and cues with pure Emission surfaces. Verify 
 
 Pages remain straight RGBA8 PNG with no mipmaps and maximum dimension 2048. Preserve fixed capture scale, padding, transparent RGB bleed, packing borders and runtime-surviving alpha bounds. Deterministic packing/exact deduplication may reduce allocation; it must not rescale or drop animation states.
 
+Production packing keeps its eight-page limit per family. The existing offline 256-tier quality export can use additional bounded-size pages; it cannot publish or become a runtime payload. Keep its comparison allocation separate from the shipped budgets below.
+
 | Family | Logical RGBA ceiling |
 | --- | ---: |
 | Hero | 32 MiB |

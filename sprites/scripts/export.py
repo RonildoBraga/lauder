@@ -121,14 +121,14 @@ def rectangles(frames, canvas, maximum):
     return ([[math.ceil(page[key]/4)*4 for key in ('width', 'height')] for page in pages], positions)
 
 
-def layout(frames, canvas, maximum):
+def layout(frames, canvas, maximum, max_pages=8):
     # Both retain every pixel, crop and pivot. Select by allocated bytes, never by resizing.
     limits = sorted({maximum} | {n for n in range(1024, maximum+1, 128)
                                 if n >= max(max(v) for v in canvas.values())})
     choices = [pack(frames, canvas, limit) for limit in limits for pack in (shelves, rectangles)]
-    choices = [result for result in choices if len(result[0]) <= 8]
+    choices = [result for result in choices if max_pages is None or len(result[0]) <= max_pages]
     if not choices:
-        raise ValueError("Fixed-scale captures require more than eight atlas pages")
+        raise ValueError(f"Fixed-scale captures require more than {max_pages} atlas pages")
     return min(choices, key=lambda result: (sum(w*h for w, h in result[0]), len(result[0])))
 
 
@@ -249,7 +249,9 @@ def main():
         crop = crops[frame["id"]]
         images[frame["id"]] = (*crop[2:], bleed(*crop[2:], crop_pixels(pixels, w, crop), recipe["colourBleedPixels"]))
     unique, aliases = identical_pixels(frames, images)
-    sizes, positions = layout(unique, {key: value[2:] for key, value in crops.items()}, recipe["maximumPageDimension"])
+    sizes, positions = layout(unique, {key: value[2:] for key, value in crops.items()},
+                              recipe["maximumPageDimension"],
+                              max_pages=8 if args.tier == recipe["runtimeTier"] else None)
     positions = {frame["id"]: positions[aliases[frame["id"]]] for frame in frames}
     allocation = sum(w * h * 4 for w, h in sizes)
     if args.tier == recipe["runtimeTier"] and allocation > recipe["maximumRuntimeRGBABytes"]:

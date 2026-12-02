@@ -142,6 +142,28 @@ class PackingTests(unittest.TestCase):
         sizes[frames[0]["id"]] = [17, 7]
         with self.assertRaises(ValueError): packing.layout(frames, sizes, 16)
 
+    def test_offline_comparison_can_exceed_runtime_page_limit_without_dropping_frames(self):
+        frames=[{"id":f"comparison.{i:02}","clip":"run","direction":0,"sample":i} for i in range(16)]
+        sizes={frame["id"]:[16,16] for frame in frames}
+        with self.assertRaisesRegex(ValueError,"more than 8"):
+            packing.layout(frames,sizes,16)
+        pages,placed=packing.layout(frames,sizes,16,max_pages=None)
+        self.assertEqual(pages,[[16,16]]*16)
+        self.assertEqual(set(placed),set(sizes))
+        self.assertEqual({page for page,rect in placed.values()},set(range(16)))
+        self.assertTrue(all(rect==[0,0,16,16] for page,rect in placed.values()))
+
+    def test_runtime128_eight_heading_crop_fixture_retains_exact_layout(self):
+        # Existing128-tier run sample3 crops; pin the established default packing, not a rescaled fixture.
+        frames=[{"id":f"run.d{i}.s3","clip":"run","direction":i,"sample":3} for i in range(8)]
+        sizes={f["id"]:size for f,size in zip(frames,([90,127],[129,122],[183,115],[164,147],
+                                                     [90,175],[129,154],[183,124],[164,125]))}
+        pages,placed=packing.layout(frames,sizes,2048)
+        self.assertEqual(pages,[[1132,176]])
+        expected=[[383,0,90,127],[820,0,129,122],[949,0,183,115],[219,0,164,147],
+                  [0,0,90,175],[90,0,129,154],[637,0,183,124],[473,0,164,125]]
+        self.assertEqual(placed,{f["id"]:(0,rect) for f,rect in zip(frames,expected)})
+
     def test_first_fit_reuses_an_earlier_shelf_instead_of_allocating_another_page(self):
         frames = [{"id": f"walk.d0.s{i}", "clip": "walk", "direction": 0, "sample": i}
                   for i in range(4)]
