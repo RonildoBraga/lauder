@@ -48,7 +48,7 @@ Share house pixels only after proving equality. Keep every instance's transform,
 
 Capture unlit caps, context strips and cues with pure Emission, Standard view transform, no exposure offset and no denoising. This retains declared sRGB colours; a denoiser can corrupt tiny constant-colour cues. Verify lights-on/off pixel equality so a sealing image cannot reflect interior candle patterns. Lit surfaces retain AgX, the resolved exposure and denoising; record both actual pipelines.
 
-Cutaway wall-base tops and doorway jambs use authored architectural colour for camera rays, keeping their original physical surface for other rays. Derive those owners from the exported wall/doorway relationships; do not maintain building-specific ID exceptions. Physical neighbours continue to block light. This deliberate section treatment makes exposed cut faces readable without baking a particular runtime cut state or revealing an interior.
+Cutaway wall-base tops and doorway jambs use authored architectural colour through the lit transform for camera rays, keeping their original physical surface for other rays. Their output is not the literal declared sRGB colour. Derive those owners from the exported wall/doorway relationships; do not maintain building-specific ID exceptions. Physical neighbours continue to block light. This deliberate section treatment makes exposed cut faces readable without baking a particular runtime cut state or revealing an interior.
 
 ## Packing budgets and provenance
 

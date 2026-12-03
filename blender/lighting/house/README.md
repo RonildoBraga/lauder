@@ -10,7 +10,7 @@ Production uses baked house images, neutral actor images and a small RGB tint fi
 
 The authored sunset SUNs have shadows off for the retained source preview. The **derived Cycles bake enables their physical shadows**, without changing the saved source, to prevent sunlight passing through a closed roof or wall. The receipt records both settings. Candle shadows and bounce use the same saved light positions and colours. Fresh images are captured in their actual world placement, not as independently lit cubes at the origin. Identical pixel payloads may share atlas rectangles; visibility and depth ownership remain per instance.
 
-Lit captures keep AgX and the resolved exposure. Unlit caps/context/cues use Standard, zero exposure and no denoising to preserve declared sRGB colours. Cutaway base tops and doorway jambs use camera-only authored section colour; their non-camera surface and every physical blocker remain. Both colour pipelines and derived section owners are checked in the capture receipt.
+Lit captures keep AgX and the resolved exposure. Unlit caps/context/cues use Standard, zero exposure and no denoising to preserve declared sRGB colours. Cutaway base tops and doorway jambs use camera-only authored section colour through the lit transform, rather than literal declared sRGB colour; their non-camera surface and every physical blocker remain. Both colour pipelines and derived section owners are checked in the capture receipt.
 
 ## Actor tint field
 
