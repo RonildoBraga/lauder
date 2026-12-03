@@ -40,6 +40,7 @@ class HouseTests(unittest.TestCase):
         sources=house.build_sources(root)
         record={'geometryProducer':'current-source-debug-build','buildSourceSHA256':sources,
             'geometrySHA256':house.sha(path),'codeProvenance':{name:sources[name] for name in house.CODE},
+            'contentSHA256':{'apple/sources/content/house-level.json':house.sha(root/'apple/sources/content/house-level.json')},
             'suppliedCodeSHA256':{'Lauder':'a'*64},'installedCodeSHA256':{'Lauder':'a'*64},
             'capturePayloads':['Lauder']}
         (path.parent/'input-binding.json').write_bytes(house.canonical(record))
@@ -169,6 +170,10 @@ class HouseTests(unittest.TestCase):
             self.assertEqual(house.geometry_binding(path,root),baseline['codeProvenance'])
             mutations=[lambda r:r.update(geometryProducer='prebuilt-app'),
                 lambda r:r.update(geometrySHA256='0'*64),
+                lambda r:r.pop('contentSHA256'),
+                lambda r:r.update(contentSHA256=[]),
+                lambda r:r['contentSHA256'].clear(),
+                lambda r:r['contentSHA256'].update({'apple/sources/content/house-level.json':'0'*64}),
                 lambda r:r['buildSourceSHA256'].pop('apple/sources/world/GameWorld.swift'),
                 lambda r:r['buildSourceSHA256'].update({'apple/sources/world/EnvironmentSprites.swift':'0'*64}),
                 lambda r:r['codeProvenance'].update({'apple/sources/world/GameWorld.swift':'0'*64}),
@@ -188,6 +193,22 @@ class HouseTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'build sources changed'):house.geometry_binding(path,root)
             receipt.unlink()
             with self.assertRaisesRegex(ValueError,'input-binding.json'):house.geometry_binding(path,root)
+
+    def test_changed_level_is_rejected_before_capture_without_changing_code_or_geometry(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);path,record=self.geometry_fixture(root)
+            level=root/'apple/sources/content/house-level.json'
+            data=json.loads(level.read_text())
+            data['layout']['doorways'][0]['centre'][0] += .25
+            level.write_bytes(house.canonical(data))
+            self.assertEqual(house.build_sources(root),record['buildSourceSHA256'])
+            self.assertEqual(house.sha(path),record['geometrySHA256'])
+            output=root/'.local/stale-capture'
+            with patch.object(export.house,'ROOT',root),patch.object(export.subprocess,'run') as run,\
+                 patch.object(sys,'argv',['house-export','--layout',str(path),'--output',str(output)]):
+                with self.assertRaisesRegex(ValueError,'geometry level content changed'):export.main()
+                run.assert_not_called()
+            self.assertFalse(output.exists())
 
     def test_geometry_export_rejects_prebuilt_app_before_any_simulator_work(self):
         result=subprocess.run([sys.executable,'-I','-B',str(house.ROOT/'apple/scripts/house-pilot'),

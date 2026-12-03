@@ -67,6 +67,9 @@ def geometry_binding(path, root=ROOT):
     require(record.get('geometryProducer') == 'current-source-debug-build'
             and record.get('buildSourceSHA256') == build_sources(root), 'geometry build sources changed')
     require(record.get('geometrySHA256') == sha(path), 'geometry differs from its build receipt')
+    level = 'apple/sources/content/house-level.json'
+    require(isinstance(record.get('contentSHA256'),dict)
+            and record['contentSHA256'].get(level) == sha(Path(root)/level), 'geometry level content changed')
     code = record.get('suppliedCodeSHA256')
     require(isinstance(code,dict) and code and record.get('installedCodeSHA256') == code
             and all(isinstance(name,str) and isinstance(value,str) and re.fullmatch('[0-9a-f]{64}',value)

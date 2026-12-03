@@ -1,6 +1,6 @@
 # Sprite candidate phone validation
 
-**Codex — implementer / device checks, 3 December 2026.** The maintainer authorised shadow and performance checks on the connected, unlocked baseline iPhone. This report measures signed normal optimized Release source `837eb1bb5856db90ed0b7610b976669b09ea0faf`, before the subsequent review fixes. It is not validation of a later atlas or a new TestFlight upload.
+**Codex — implementer / device checks, 3 December 2026.** The maintainer authorised these checks: “My phone is connected and unlocked. Go ahead and run the shadow and performance checks, and check CI and Claude’s latest feedback on PR #356.” (project chat, 3 December 2026; no public permalink). This report measures signed normal optimized Release source `837eb1bb5856db90ed0b7610b976669b09ea0faf`, before the subsequent review fixes. It is not validation of a later atlas or a new TestFlight upload.
 
 ## Installed candidate and data
 

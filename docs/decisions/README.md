@@ -2,7 +2,7 @@
 
 [ADR 0038 — baked sprites](0038-sprite-only-presentation.md) owns current presentation. The [architecture](../architecture.md), [asset pipeline](../sprite-asset-pipeline.md) and [prototype plan](../prototype-plan.md) own runtime boundaries, production and live verification respectively.
 
-Keep decision numbers and paths stable, and preserve original assignments, alternatives and evidence. The maintainer's documentation cleanup changes the former rule that all original text stays in place: a superseded record may be a concise stub only when it links its complete original at an immutable checkpoint. In-place amendments must name the superseding decision. This preserves recovery and review history without retaining obsolete active instructions.
+Keep decision numbers and paths stable, and preserve original assignments, alternatives and evidence. [PR #356](https://github.com/RonildoBraga/lauder/pull/356)'s implementation under ADR 0038 changed the former rule that all original text stays in place: a superseded record may be a concise stub only when it links its complete original at an immutable checkpoint. In-place amendments must name the superseding decision. This preserves recovery and review history without retaining obsolete active instructions.
 
 ## Current foundations
 
