@@ -185,6 +185,71 @@ class HouseShellTests(unittest.TestCase):
                 with self.assertRaises(ValueError):read_scene()
                 self.rejected_update_preserves_generated_and_editor_state()
 
+    def test_dissolved_base_seam_is_rejected_despite_unchanged_manifold_volume(self):
+        obj = self.control(wall_shell.SOURCE)
+        bm = bmesh.new()
+        try:
+            bm.from_mesh(obj.data)
+            seams = [edge for edge in bm.edges if all(abs(v.co.z-.28)<.00001 for v in edge.verts)
+                     and len(edge.link_faces)==2 and all(abs(face.normal.z)<.01 for face in edge.link_faces)]
+            self.assertTrue(seams)
+            bmesh.ops.dissolve_edges(bm,edges=seams,use_verts=False,use_face_split=False)
+            spanning = [face for face in bm.faces if min(v.co.z for v in face.verts)<.28-.00002
+                        and max(v.co.z for v in face.verts)>.28+.00002]
+            self.assertTrue(spanning)
+            for face in spanning:
+                face.material_index = 1
+            bm.to_mesh(obj.data);obj.data.update()
+        finally:
+            bm.free()
+        # This deliberately preserves the orthogonal closed volume and uses the
+        # upper material the previous max-height-only policy accepted. The new
+        # rejection must be the missing material seam, not malformed geometry.
+        _,_,volume = wall_shell.evaluated_surface(obj)
+        self.assertAlmostEqual(volume,45.378,places=3)
+        assignments = tuple(p.material_index for p in obj.data.polygons)
+        receipt = self.scene[wall_shell.RECEIPT]
+        with self.assertRaisesRegex(ValueError,"split faces at the base material boundary"):
+            read_scene()
+        self.rejected_update_preserves_generated_and_editor_state()
+        self.assertEqual(tuple(p.material_index for p in obj.data.polygons),assignments)
+        self.assertEqual(self.scene[wall_shell.RECEIPT],receipt)
+
+    def test_evaluated_delivery_displacement_is_rejected_before_export_or_update(self):
+        target = self.control("visual.environment.environment.shell.upper.20")
+        modifier = target.modifiers.new("Unauthorized evaluated wall shift","DISPLACE")
+        modifier.direction="X";modifier.mid_level=0;modifier.strength=.4
+        with complete_scene():
+            raw = [v.co.x for v in target.data.vertices]
+            evaluated = [v.co.x for v in target.evaluated_get(bpy.context.evaluated_depsgraph_get()).data.vertices]
+            self.assertAlmostEqual(min(evaluated)-min(raw),.4,places=5)
+            self.assertEqual(len(raw),len(evaluated))
+        receipt = self.scene[wall_shell.RECEIPT]
+        with self.assertRaisesRegex(ValueError,"modifiers or constraints"):
+            read_scene()
+        self.rejected_update_preserves_generated_and_editor_state()
+        self.assertEqual(self.scene[wall_shell.RECEIPT],receipt)
+        self.assertEqual(len(target.modifiers),1)
+        self.assertAlmostEqual(modifier.strength,.4,places=5)
+        target.modifiers.remove(modifier)
+        self.assertEqual(canonical(read_scene()),BASELINE.read_bytes())
+        shell.update_shell(self.scene)
+        self.assertEqual(canonical(read_scene()),BASELINE.read_bytes())
+
+    def test_generated_cut_markers_and_window_helpers_reject_constraints(self):
+        for identity in ("generated.exterior.cut.20",
+                         "visual.environment.environment.section.house.opening.window-rear"):
+            self.load()
+            target = self.control(identity)
+            constraint = target.constraints.new("LIMIT_LOCATION")
+            with self.subTest(identity=identity):
+                with self.assertRaisesRegex(ValueError,"modifiers or constraints"):
+                    read_scene()
+                self.rejected_update_preserves_generated_and_editor_state()
+                self.assertEqual(len(target.constraints),1)
+                target.constraints.remove(constraint)
+                self.assertEqual(canonical(read_scene()),BASELINE.read_bytes())
+
     def rejected_update_preserves_generated_and_editor_state(self):
         before = self.snapshot()
         state = editor_state(self.scene)

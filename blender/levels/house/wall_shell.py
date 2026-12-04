@@ -158,7 +158,9 @@ def decompose(scene):
     # The source has one primitive material per explicit base/upper region. Slots
     # are shared with derived boxes, so recolouring cannot silently diverge.
     for polygon,face in zip(obj.data.polygons,faces):
-        expected = 0 if max(vertices[v][1] for v in face) <= BASE+EPS else 1
+        low,high = min(vertices[v][1] for v in face),max(vertices[v][1] for v in face)
+        require(not (low < BASE-EPS and high > BASE+EPS), "split faces at the base material boundary before Update house shell")
+        expected = 0 if high <= BASE+EPS else 1
         require(polygon.material_index == expected, "retain base/upper face material ownership; split faces at the cut height")
     profiles = {}
     voids = set()
@@ -210,6 +212,7 @@ def decompose(scene):
 
 
 def object_state(obj):
+    require(not obj.modifiers and not obj.constraints, "generated owners must not have modifiers or constraints: "+obj.name)
     from shell import state
     value = state(obj)
     value["material"] = [mat.name if mat else None for mat in obj.data.materials] if obj.type == "MESH" else []

@@ -47,6 +47,8 @@ sills at least 0.9 m and heads at most 2.3 m. Preserve the two shared primitive
 material slots and base/upper face assignments at the 0.28 m cut height. Changing
 their colours updates the same materials used by delivery boxes. Larger topology,
 material-layout or footprint changes require a deliberate contract migration.
+Faces must retain the split at that material boundary; dissolving the seam would
+make the source surface disagree with the two delivered material regions.
 
 `wall_shell.py` classifies occupied grid cells from evaluated mesh intersections
 and merges neighbouring columns with matching solid-height profiles. It checks
@@ -55,6 +57,8 @@ projection before replacing generated boxes, cutaway references and window seals
 Export rejects stale source/producer receipts and edited delivery geometry,
 identity or materials; it never silently repairs them. Camera-only window seals
 live in **Presentation helpers**, separate from physical geometry and navigation.
+Generated boxes, cut markers and window helpers must have no modifiers or
+constraints: evaluated deformation or transform changes cannot bypass source parity.
 Props and lights retain their ordinary source authoring paths.
 
 Preserve stable `ld_id`/sprite identities, parents, transforms and ownership.
