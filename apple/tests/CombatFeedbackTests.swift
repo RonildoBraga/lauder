@@ -65,4 +65,54 @@ struct CombatFeedbackTests {
       #expect(!duel.takeEvents().contains(.prepared(kind)))
     }
   }
+
+  @Test func aDeniedResumeHintAllowsFreshIntentOnlyAfterSuccessfulActivation() async {
+    var submitted: [CombatSound] = []
+    var attempts = 0
+    var permitActivation = false
+    let feedback = CombatFeedback(
+      play: { submitted.append($0) }, stop: {},
+      activate: {
+        attempts += 1
+        return permitActivation
+      })
+    feedback.sessionInterrupted()
+    #expect(
+      feedback.resumeAfterUserInput() == nil, "a live interruption cannot be cleared by input")
+    #expect(attempts == 0)
+    feedback.sessionMayResume(false)
+    feedback.play([.hit(.hero)])
+    #expect(submitted.isEmpty && attempts == 0, "the recommendation itself resumes nothing")
+    await feedback.resumeAfterUserInput()?.value
+    feedback.play([.blocked])
+    #expect(attempts == 1 && submitted.isEmpty, "failed activation retains the gate")
+    permitActivation = true
+    await feedback.resumeAfterUserInput()?.value
+    #expect(attempts == 2 && submitted.isEmpty, "success still replays no earlier event")
+    feedback.play([.hit(.enemy)])
+    #expect(submitted == [.strikeBody])
+  }
+
+  @Test func pauseInvalidatesAnOutstandingActivationWithoutReplayingItsEvents() async throws {
+    var submitted: [CombatSound] = []
+    var completion: CheckedContinuation<Bool, Never>?
+    let feedback = CombatFeedback(
+      play: { submitted.append($0) }, stop: {},
+      activate: { await withCheckedContinuation { completion = $0 } })
+    feedback.sessionInterrupted()
+    feedback.sessionMayResume(false)
+    let task = try #require(feedback.resumeAfterUserInput())
+    while completion == nil { await Task.yield() }
+    #expect(feedback.resumeAfterUserInput() == nil, "only one activation is in flight")
+    feedback.play([.prepared(.thrust)])
+    feedback.stop()
+    completion?.resume(returning: true)
+    await task.value
+    feedback.play([.hit(.enemy)])
+    #expect(submitted.isEmpty, "a late activation result cannot reopen a cancelled generation")
+    feedback.sessionBecameActive()
+    #expect(submitted.isEmpty, "actual system activation does not replay clips either")
+    feedback.play([.blocked])
+    #expect(submitted == [.strikeBlock])
+  }
 }

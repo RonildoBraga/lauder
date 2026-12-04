@@ -235,6 +235,7 @@ final class GameWorld {
       session.togglePause()
       controls.requireNeutralInput()
       cancelPending()
+      if session.mode == .exploring, isActive { stage.resumeFeedbackForUserInput() }
       return
     }
     if mode == .paused {
@@ -247,6 +248,7 @@ final class GameWorld {
           session.togglePause()
           controls.requireNeutralInput()
           cancelPending()
+          if isActive { stage.resumeFeedbackForUserInput() }
         }
       } else {
         session.movePauseChoice(by: input.menuMove)
@@ -267,6 +269,9 @@ final class GameWorld {
       return
     }
     wasReady = true
+    if isActive, input.attackPressed || input.dodgePressed || input.focusPressed {
+      stage.resumeFeedbackForUserInput()
+    }
     if input.focusPressed {
       pendingFocus = true
       pendingAttack = false

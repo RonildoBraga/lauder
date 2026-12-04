@@ -715,6 +715,8 @@ final class DuelStage {
 
   func play(_ events: [DuelEvent]) { feedback.play(events) }
 
+  func resumeFeedbackForUserInput() { feedback.resumeAfterUserInput() }
+
   func stopFeedback() {
     for visual in enemies.values {
       hideWarning(visual)

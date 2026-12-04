@@ -6,7 +6,10 @@ import Foundation
 final class CombatFeedback {
   private let submit: (CombatSound) -> Void
   private let stopPlayers: () -> Void
-  private var interrupted = false
+  private enum SessionState { case ready, interrupted, awaitingUser, activating }
+  private var state = SessionState.ready
+  private var generation = 0
+  private let activate: () async -> Bool
   private var observers: [NotificationCenter.ObservationToken] = []
 
   convenience init() {
@@ -37,7 +40,8 @@ final class CombatFeedback {
           player.stop()
           player.currentTime = 0
         }
-      })
+      },
+      activate: { (try? await AVAudioSession.sharedInstance().activate()) == true })
     let center = NotificationCenter.default
     observers = [
       center.addObserver(of: AVAudioSession.self, for: .didBecomeInactive) { [weak self] message in
@@ -47,6 +51,9 @@ final class CombatFeedback {
         @unknown default: self?.sessionInterrupted()
         }
       },
+      center.addObserver(of: AVAudioSession.self, for: .didBecomeActive) { [weak self] _ in
+        self?.sessionBecameActive()
+      },
       center.addObserver(of: AVAudioSession.self, for: .resumptionRecommendation) {
         [weak self] message in
         self?.sessionMayResume(message.recommendation == .shouldResume)
@@ -55,9 +62,13 @@ final class CombatFeedback {
   }
 
   /// Tests inject immediate playback without changing the shared system audio session.
-  init(play: @escaping (CombatSound) -> Void, stop: @escaping () -> Void) {
+  init(
+    play: @escaping (CombatSound) -> Void, stop: @escaping () -> Void,
+    activate: @escaping () async -> Bool = { true }
+  ) {
     submit = play
     stopPlayers = stop
+    self.activate = activate
   }
 
   isolated deinit {
@@ -66,7 +77,7 @@ final class CombatFeedback {
   }
 
   func play(_ events: [DuelEvent]) {
-    guard !interrupted else { return }
+    guard state == .ready else { return }
     // Same-cue contacts in one fixed-step batch share one voice; no escalating voice pool.
     var submitted = Set<CombatSound>()
     for event in events {
@@ -74,15 +85,40 @@ final class CombatFeedback {
     }
   }
 
-  func stop() { stopPlayers() }
+  func stop() {
+    generation += 1
+    if state == .activating { state = .awaitingUser }
+    stopPlayers()
+  }
 
   func sessionInterrupted() {
-    interrupted = true
+    state = .interrupted
     stop()
   }
 
   func sessionMayResume(_ allowed: Bool) {
-    interrupted = !allowed
+    generation += 1
+    state = allowed ? .ready : .awaitingUser
     // Dropped events/clips are never replayed. Only a subsequent fresh event may sound.
+  }
+
+  func sessionBecameActive() {
+    generation += 1
+    state = .ready
+  }
+
+  /// A negative recommendation suspends automatic playback, not all future player intent.
+  /// Activation must actually succeed; foregrounding alone never clears a live interruption.
+  @discardableResult
+  func resumeAfterUserInput() -> Task<Void, Never>? {
+    guard state == .awaitingUser else { return nil }
+    state = .activating
+    let accepted = generation
+    return Task { [weak self] in
+      guard let self else { return }
+      let active = await activate()
+      guard generation == accepted else { return }
+      state = active ? .ready : .awaitingUser
+    }
   }
 }
