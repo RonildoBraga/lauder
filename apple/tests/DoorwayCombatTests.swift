@@ -51,7 +51,14 @@ struct DoorwayCombatTests {
       if duel.enemy.action?.phase == .windup { windupObserved = true }
       if firstHit == nil, duel.hitsTaken > 0 {
         firstHit = duel.elapsed
-        #expect(space.canContact(from: duel.enemy, to: duel.hero))
+        let touching =
+          simd_distance(duel.enemy.position, duel.hero.position)
+          <= 2 * DuelArena.radius + PartyMotion.skin + 0.0001
+        // Contact may use a clear thin segment between touching bodies; it need not
+        // provide clearance to move another whole body around the rounded corner.
+        #expect(duel.canEngage(duel.enemy))
+        #expect(motion.hasClearSegment(from: duel.enemy.position, to: duel.hero.position))
+        #expect(space.canContact(from: duel.enemy, to: duel.hero) || touching)
       }
       #expect(simd_distance(duel.hero.position, duel.enemy.position) >= DuelArena.radius * 2)
     }
