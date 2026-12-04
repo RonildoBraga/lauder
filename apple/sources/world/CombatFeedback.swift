@@ -13,6 +13,14 @@ final class CombatFeedback {
   private var observers: [NotificationCenter.ObservationToken] = []
 
   convenience init() {
+    // Ambient respects Silent mode and allows the player's other audio to keep playing.
+    // If category configuration fails, keep the game playable without taking over that audio.
+    let sessionReady: Bool
+    do {
+      let session = AVAudioSession.sharedInstance()
+      if session.category != .ambient { try session.setCategory(.ambient) }
+      sessionReady = true
+    } catch { sessionReady = false }
     var players: [CombatSound: AVAudioPlayer] = [:]
     for cue in CombatSound.allCases {
       guard let url = Bundle.main.url(forResource: cue.rawValue, withExtension: "wav"),
@@ -22,13 +30,6 @@ final class CombatFeedback {
       player.prepareToPlay()
       players[cue] = player
     }
-    // Ambient respects Silent mode and allows the player's other audio to keep playing.
-    // If category configuration fails, keep the game playable without taking over that audio.
-    let sessionReady: Bool
-    do {
-      try AVAudioSession.sharedInstance().setCategory(.ambient)
-      sessionReady = true
-    } catch { sessionReady = false }
     self.init(
       play: { cue in
         guard sessionReady, let player = players[cue] else { return }
