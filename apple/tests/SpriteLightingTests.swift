@@ -11,11 +11,10 @@ struct SpriteLightingTests {
     .init(
       version: 1, outsideColour: [1, 0.8, 0.6], minimum: 0.1,
       floors: DungeonLayout.levels.map { floor in
-        let level = floor.id
-          .init(
-            level: level.rawValue, origin: origin, cellSize: 1, width: size, height: size,
-            colours: colours ?? Array(repeating: [0.4, 0.5, 0.6], count: size * size),
-            valid: valid ?? Array(repeating: true, count: size * size))
+        SpriteLighting.Floor(
+          level: floor.id.rawValue, origin: origin, cellSize: 1, width: size, height: size,
+          colours: colours ?? Array(repeating: [0.4, 0.5, 0.6], count: size * size),
+          valid: valid ?? Array(repeating: true, count: size * size))
       })
   }
 
