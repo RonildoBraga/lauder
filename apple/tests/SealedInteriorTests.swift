@@ -4,6 +4,27 @@ import simd
 @testable import Lauder
 
 struct SealedInteriorTests {
+  @Test(arguments: [Float(-3.25), -15.25])
+  func aWindowDoesNotGrantPassageFocusOrCombatThroughItsSill(x: Float) throws {
+    var duel = DuelSimulation(
+      heroPosition: [x, -7.8], heroYaw: Movement.yaw(towards: [0, 1]),
+      enemyEnabled: false, endsOnEnemyDefeat: false)
+    duel.useHouse(shortcutOpen: false)
+    duel.beginEncounter(at: [x, -6.4], leash: 5.5, firstAttack: .sweep, id: 17)
+    let guardFighter = try #require(duel.opponents.first?.fighter)
+    #expect(!duel.heroInsideBuilding && !duel.canEngage(guardFighter))
+    #expect(!duel.hasClearPath(to: guardFighter.position) && !duel.canFocusEnemy)
+    #expect(!DungeonLayout.isExposedAtExteriorDoor(guardFighter.position, level: .ground))
+    duel.step(.init(focusPressed: true), deltaTime: DuelSimulation.fixedStep)
+    #expect(!duel.isFocused)
+    duel.step(.init(attackPressed: true), deltaTime: DuelSimulation.fixedStep)
+    for _ in 0..<60 {
+      duel.step(.neutral, deltaTime: DuelSimulation.fixedStep)
+    }
+    #expect(duel.hero.health == DuelSimulation.heroMaxHealth && duel.hitsTaken == 0)
+    #expect(duel.enemy.health == guardFighter.health && duel.hitsLanded == 0)
+  }
+
   @Test func anUnalertedGuardStaysConcealedAcrossAnOpenDoorSightline() throws {
     var run = DungeonRun()
     for point: SIMD2<Float> in [[3.2, 5.2], [3.2, 1.2]] {

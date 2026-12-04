@@ -188,8 +188,11 @@ struct DungeonStageTests {
     #expect(stage.environmentRoofVisible)
     #expect(stage.root.findEntity(named: "environment.floor.upper") == nil)
     #expect(stage.root.findEntity(named: "environment.floor.cellar") == nil)
-    let wall = try #require(stage.root.findEntity(named: "environment.wall-top.ground.5"))
-    #expect(wall.isEnabledInHierarchy && wall.components[OpacityComponent.self] == nil)
+    let walls = try HousePresentationFixture.tops(for: 5, in: stage.root)
+    #expect(
+      walls.allSatisfy {
+        $0.isEnabledInHierarchy && $0.components[OpacityComponent.self] == nil
+      })
   }
 
   @Test

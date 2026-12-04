@@ -63,13 +63,14 @@ final class SealedSectionPresentation {
   }
 
   func register(
-    entity: Entity, role: Role, minimum: SIMD3<Float>, maximum: SIMD3<Float>, storey: Float
+    entity: Entity, role: Role, minimum: SIMD3<Float>, maximum: SIMD3<Float>, storey: Float,
+    exposesForThreats: Bool = false
   ) {
     guard !pieces.contains(where: { $0.entity === entity }) else {
       duplicateNames.append(entity.name)
       return
     }
-    if role == .opening { openings.append(pieces.count) }
+    if role == .opening && exposesForThreats { openings.append(pieces.count) }
     pieces.append(
       .init(entity: entity, role: role, minimum: minimum, maximum: maximum, storey: storey))
     key = nil

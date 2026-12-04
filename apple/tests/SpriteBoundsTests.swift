@@ -32,14 +32,12 @@
             orthographicHeight: WorldCamera.orthographicHeight
           ).projection(aspect: 19.5 / 9)
           stage.presentSpriteFixtureContext(fighter, projection: projection)
-          let wall = try #require(
-            stage.root.findEntity(named: "environment.wall-top.ground.\(index)"))
-          let boundary = try #require(
-            stage.root.findEntity(named: "environment.wall-top.ground.\(perimeter)"))
+          let walls = try HousePresentationFixture.tops(for: index, in: stage.root)
+          let boundary = try HousePresentationFixture.tops(for: perimeter, in: stage.root)
           let cap = try #require(stage.root.findEntity(named: "environment.section.house.cap"))
-          if wall.isEnabledInHierarchy == cutaway
-            || !boundary.isEnabledInHierarchy
-            || wall.components[OpacityComponent.self] != nil
+          if walls.contains(where: { $0.isEnabledInHierarchy == cutaway })
+            || boundary.contains(where: { !$0.isEnabledInHierarchy })
+            || walls.contains(where: { $0.components[OpacityComponent.self] != nil })
             || stage.interiorVisible || cap.isEnabledInHierarchy != cutaway
             || (stage.cutawayLevels["house"] != nil) != cutaway
           {
@@ -68,8 +66,7 @@
           offset: WorldCamera.offset, fieldOfView: WorldCamera.fieldOfView, over: position,
           orthographicHeight: WorldCamera.orthographicHeight
         ).projection(aspect: 19.5 / 9)
-        let wall = try #require(
-          stage.root.findEntity(named: "environment.wall-top.ground.\(index)"))
+        let walls = try HousePresentationFixture.tops(for: index, in: stage.root)
         var failed: [String] = []
         for frame in pilot.resources.atlas.frames {
           let fighter = DuelFighter(
@@ -77,7 +74,8 @@
           stage.presentSpriteFixture(fighter, frame: frame)
           stage.presentSpriteFixtureContext(fighter, projection: projection)
           if !stage.interiorVisible || !stage.cutawayLevels.isEmpty
-            || !wall.isEnabledInHierarchy || wall.components[OpacityComponent.self] != nil
+            || walls.contains(where: { !$0.isEnabledInHierarchy })
+            || walls.contains(where: { $0.components[OpacityComponent.self] != nil })
           {
             failed.append(frame.id)
           }
@@ -101,7 +99,7 @@
         }
         try #require(simd_distance(run.hero.position, target) < 0.055)
       }
-      let wall = try #require(stage.root.findEntity(named: "environment.wall-top.ground.6"))
+      let walls = try HousePresentationFixture.tops(for: 6, in: stage.root)
       let contact =
         DungeonLayout.groundWalls[6].bounds.maximum.x + DuelArena.radius + PartyMotion.skin
       var contactFrames = 0
@@ -121,8 +119,9 @@
           try #require(run.activeEncounter == nil && run.hero.position.x > 2.3)
           if abs(run.hero.position.x - contact) < 0.005 { contactFrames += 1 }
           let opaque =
-            wall.isEnabledInHierarchy
-            && (wall.components[OpacityComponent.self]?.opacity ?? 1) == 1
+            walls.allSatisfy {
+              $0.isEnabledInHierarchy && ($0.components[OpacityComponent.self]?.opacity ?? 1) == 1
+            }
             && stage.environmentRoofVisible
           if !opaque { unstableFrames += 1 }
           if let previous, previous != opaque { changes += 1 }
@@ -156,9 +155,8 @@
             maximum: [wall.bounds.maximum.x, wall.height, wall.bounds.maximum.y],
             points: points, projection: projection))
         stage.presentSpriteFixtureContext(fighter, projection: projection)
-        let top = try #require(
-          stage.root.findEntity(named: "environment.wall-top.ground.\(index)"))
-        #expect(top.isEnabledInHierarchy)
+        let tops = try HousePresentationFixture.tops(for: index, in: stage.root)
+        #expect(tops.allSatisfy(\.isEnabledInHierarchy))
       }
     }
 
@@ -192,9 +190,8 @@
               body: .init(at: [position.x, 0, position.y]), projection: projection),
             "Wall \(index) is clear of the outside body at \(position)")
           stage.presentSpriteFixtureContext(fighter, projection: projection)
-          let entity = try #require(
-            stage.root.findEntity(named: "environment.wall-top.ground.\(index)"))
-          #expect(entity.isEnabledInHierarchy)
+          let entities = try HousePresentationFixture.tops(for: index, in: stage.root)
+          #expect(entities.allSatisfy(\.isEnabledInHierarchy))
         }
       }
     }
@@ -208,13 +205,15 @@
         for _ in 0..<30 { stage.present(run, deltaTime: 1 / 60) }
       }
       func wall(_ index: Int, visible: Bool) throws {
-        let top = try #require(
-          stage.root.findEntity(named: "environment.wall-top.ground.\(index)"))
-        let base = try #require(
-          stage.root.findEntity(named: "environment.wall-base.ground.\(index)"))
-        #expect(top.isEnabledInHierarchy == visible)
-        #expect(base.isEnabledInHierarchy)
-        #expect(top.components[OpacityComponent.self] == nil, "settled tops are opaque or disabled")
+        let tops = try HousePresentationFixture.tops(for: index, in: stage.root)
+        #expect(tops.allSatisfy { $0.isEnabledInHierarchy == visible })
+        if DungeonLayout.groundWalls[index].role == .shell {
+          let bases = try HousePresentationFixture.bases(for: index, in: stage.root)
+          #expect(bases.allSatisfy(\.isEnabledInHierarchy))
+        }
+        #expect(
+          tops.allSatisfy { $0.components[OpacityComponent.self] == nil },
+          "settled tops are opaque or disabled")
       }
       settle()
       try wall(1, visible: true)
@@ -271,14 +270,14 @@
           minimum: low, maximum: high,
           body: .init(at: [fighter.position.x, 0, fighter.position.y]), projection: projection))
       stage.presentSpriteFixtureContext(fighter, projection: projection)
-      let wall = try #require(stage.root.findEntity(named: "environment.wall-top.ground.12"))
-      #expect(!wall.isEnabledInHierarchy)
+      let walls = try HousePresentationFixture.tops(for: 12, in: stage.root)
+      #expect(walls.allSatisfy { !$0.isEnabledInHierarchy })
       // The white 3D control hides the sprite. Its cutaway inputs must remain identical.
       pilot.root.isEnabled = false
       #expect(pilot.visualPoints(relativeTo: stage.root).isEmpty)
       #expect(pilot.visualPoints(relativeTo: stage.root, includingHidden: true) == points)
       stage.presentSpriteFixtureContext(fighter, projection: projection)
-      #expect(!wall.isEnabledInHierarchy)
+      #expect(walls.allSatisfy { !$0.isEnabledInHierarchy })
     }
 
     private func raysObstruct(
