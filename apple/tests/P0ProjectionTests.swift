@@ -8,7 +8,7 @@
   @MainActor
   struct P0ProjectionTests {
     @Test
-    func presentationStylesKeepTheSameRouteCameraAndFootAnchorAcrossStoreysAndRetry() throws {
+    func presentationStylesKeepTheSameGroundRouteCameraAndFootAnchorAcrossRetry() throws {
       let continuous = GameWorld(style: .continuous)
       let held = GameWorld(style: .held)
       let route = try #require(PlaytestRunner(scenario: "outdoor-shortcut"))
@@ -50,7 +50,7 @@
       let candidate = try #require(comparison.summary)
       #expect(control.passed, "\(control.failures)")
       #expect(candidate.passed, "\(candidate.failures)")
-      #expect(control.levelsVisited == [-1, 0, 1] && candidate.levelsVisited == [-1, 0, 1])
+      #expect(control.levelsVisited == [0] && candidate.levelsVisited == [0])
       #expect(control.retries == 1 && candidate.retries == 1)
       #expect(control.outcome == "won" && candidate.outcome == "won")
       #expect(sawFocus && sawIntermediateStairHeight)

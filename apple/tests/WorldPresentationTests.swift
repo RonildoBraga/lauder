@@ -252,8 +252,8 @@ struct WorldPresentationTests {
   @MainActor @Test func actualImportedSceneKeepsSealedOwnershipAndSpriteCoverage() throws {
     let data = try JSONSerialization.data(withJSONObject: document(), options: [.sortedKeys])
     let definition = try WorldPresentationDefinition.load(data: data)
-    #expect(Set(definition.environment.floors.map(\.level)) == [-1, 0, 1])
-    #expect(Set(definition.environment.walls.map(\.level)) == [-1, 0, 1])
+    #expect(Set(definition.environment.floors.map(\.level)) == [0])
+    #expect(Set(definition.environment.walls.map(\.level)) == [0])
     #expect(Set(definition.environment.stairs.map(\.id)) == Set(DungeonLayout.stairs.map(\.id)))
     #if DEBUG
       let stage = DuelStage()
