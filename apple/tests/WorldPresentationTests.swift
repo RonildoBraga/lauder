@@ -278,7 +278,8 @@ struct WorldPresentationTests {
         (window.minimum[2] + window.maximum[2]) / 2)
       #expect(!DungeonLayout.isExposedAtExteriorDoor(centre, level: .ground))
       let node = try #require(data.nodes.first { $0.id == window.node })
-      #expect(node.box == nil)
+      let seal = try #require(node.box)
+      #expect(seal.unlit && !node.enabled && node.spriteID == nil)
     }
   }
   @Test func rotatedOpeningAndGateOwnersCannotReachTheAxisAlignedClipper() throws {

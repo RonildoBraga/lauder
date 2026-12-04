@@ -99,9 +99,14 @@
         }
         try #require(simd_distance(run.hero.position, target) < 0.055)
       }
-      let walls = try HousePresentationFixture.tops(for: 6, in: stage.root)
+      let wallIndex = try #require(
+        DungeonLayout.groundWalls.firstIndex {
+          $0.role == .shell && $0.bounds.minimum.x >= DungeonLayout.buildingBounds.maximum.x - 0.001
+            && $0.bounds.minimum.y < -2 && $0.bounds.maximum.y > -2
+        })
+      let walls = try HousePresentationFixture.tops(for: wallIndex, in: stage.root)
       let contact =
-        DungeonLayout.groundWalls[6].bounds.maximum.x + DuelArena.radius + PartyMotion.skin
+        DungeonLayout.groundWalls[wallIndex].bounds.maximum.x + DuelArena.radius + PartyMotion.skin
       var contactFrames = 0
       var unstableFrames = 0
       var changes = 0

@@ -9,7 +9,7 @@ enum HousePresentationFixture {
   static func tops(for index: Int, in root: Entity) throws -> [Entity] {
     let data = WorldPresentationDefinition.shared.environment
     return try entities(
-      data.wallTops.filter { contains($0.minimum, $0.maximum, wall: index) }.map(\.node),
+      data.wallTops.filter { overlaps($0.minimum, $0.maximum, wall: index) }.map(\.node),
       in: root)
   }
 
@@ -18,14 +18,14 @@ enum HousePresentationFixture {
     return try entities(
       data.section.pieces.filter {
         $0.role == "exterior" && $0.minimum[1] >= -0.001 && $0.maximum[1] <= 0.281
-          && contains($0.minimum, $0.maximum, wall: index)
+          && overlaps($0.minimum, $0.maximum, wall: index)
       }.map(\.node), in: root)
   }
 
-  private static func contains(_ low: [Float], _ high: [Float], wall index: Int) -> Bool {
+  private static func overlaps(_ low: [Float], _ high: [Float], wall index: Int) -> Bool {
     let wall = DungeonLayout.groundWalls[index].bounds
-    return low[0] >= wall.minimum.x - 0.001 && high[0] <= wall.maximum.x + 0.001
-      && low[2] >= wall.minimum.y - 0.001 && high[2] <= wall.maximum.y + 0.001
+    return min(high[0], wall.maximum.x) - max(low[0], wall.minimum.x) > 0.0001
+      && min(high[2], wall.maximum.y) - max(low[2], wall.minimum.y) > 0.0001
   }
 
   private static func entities(_ ids: [String], in root: Entity) throws -> [Entity] {
