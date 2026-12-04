@@ -14,7 +14,6 @@
       let route = try #require(PlaytestRunner(scenario: "outdoor-shortcut"))
       let comparison = try #require(PlaytestRunner(scenario: "outdoor-shortcut"))
       var sawFocus = false
-      var sawIntermediateStairHeight = false
       var liveContactSamples = 0
       var frames = 0
       while !route.isFinished && frames < 60 * 185 {
@@ -38,10 +37,7 @@
           #expect(angleGap(shown.weaponYaw, enemy.yaw + (enemy.action?.bladeAngle ?? 0)) < 0.00001)
         }
         sawFocus = sawFocus || continuous.run.isFocused
-        let elevation = continuous.run.heroElevation
-        sawIntermediateStairHeight =
-          sawIntermediateStairHeight
-          || (continuous.run.isOnStairs && abs(elevation) > 0.01 && abs(elevation) < 2.99)
+        #expect(continuous.run.heroElevation == 0 && !continuous.run.isOnStairs)
         route.record(world: continuous, deltaTime: 1 / 60, milliseconds: 0)
         comparison.record(world: held, deltaTime: 1 / 60, milliseconds: 0)
         frames += 1
@@ -53,7 +49,7 @@
       #expect(control.levelsVisited == [0] && candidate.levelsVisited == [0])
       #expect(control.retries == 1 && candidate.retries == 1)
       #expect(control.outcome == "won" && candidate.outcome == "won")
-      #expect(sawFocus && sawIntermediateStairHeight)
+      #expect(sawFocus)
       #expect(liveContactSamples > 100)
     }
 
