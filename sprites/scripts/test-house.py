@@ -252,7 +252,8 @@ class HouseTests(unittest.TestCase):
         children=[{'id':b['id'],'spriteID':b['id'],'parent':'door-group',
                    'position':b['position'],'box':{'unlit':b['unlit']}} for b in boxes[2:]]
         world={'presentation':{'environment':{'nodes':nodes,'section':{'pieces':[{'node':n['id']} for n in nodes]},
-            'wallTops':[{'node':'higher-node','building':True,'minimum':[-1,.28,-.15],'maximum':[1,2.8,.15]}]},
+            'wallTops':[{'node':'higher-node','building':True,'minimum':[-1,.28,-.15],'maximum':[1,2.8,.15],
+                          'cut':{'levels':[.28]}}]},
             'stage':{'doorways':['door-group'],'nodes':children}}}
         return world,boxes
 
@@ -272,7 +273,22 @@ class HouseTests(unittest.TestCase):
                     'id':'extra-low-node','spriteID':'extra-low-owner','parent':'wall-group'})
                 world['presentation']['environment']['section']['pieces'].append({'node':'extra-low-node'})
             else:boxes.pop(0)
-            with self.assertRaisesRegex(ValueError,'requires one section base'):
+            with self.assertRaisesRegex(ValueError,'requires one base'):
+                house.section_appearance(world,boxes)
+
+    def test_floating_headers_keep_their_real_apertures_without_a_synthetic_base(self):
+        for bottom in (1.9,2.2):
+            world,boxes=self.section_fixture()
+            environment=world['presentation']['environment']
+            environment['wallTops'][0]['minimum'][1]=bottom
+            boxes[1]['size'][1]=2.8-bottom
+            boxes[1]['position'][1]=(bottom+2.8)/2
+            value=house.section_appearance(world,boxes)
+            self.assertEqual(value['wallBaseUpFaces'],[])
+            # An invented support closing the aperture must not become a cut-colour owner.
+            boxes[0]['size'][1]=bottom
+            boxes[0]['position'][1]=bottom/2
+            with self.assertRaisesRegex(ValueError,'floating header'):
                 house.section_appearance(world,boxes)
 
 

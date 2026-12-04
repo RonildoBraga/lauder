@@ -12,6 +12,7 @@ FIELD = 'apple/sources/content/sprite-lighting.json'
 RECEIPT = 'blender/lighting/house/manifest.json'
 INPUTS = [SOURCE, HOUSE, WORLD, 'blender/levels/house/manifest.json',
           'blender/levels/house/export.py', 'blender/levels/house/level.py',
+          'blender/levels/house/shell.py', 'blender/levels/house/wall_shell.py',
           'blender/lighting/profile.py', 'blender/lighting/house/source.py']
 
 
