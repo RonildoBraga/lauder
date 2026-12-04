@@ -51,4 +51,4 @@ Run the [standard check](../CONTRIBUTING.md#validation), actual optimized Releas
 
 Logical atlas bytes are not GPU residency or battery cost. Record actual physical-device appearance, affected controls, sustained frame/GPU timing, memory and thermal conditions before claiming support or efficiency. The maintainer removed native retention as a cleanup gate; this does not turn unmeasured sprite performance into a pass.
 
-Downloaded CC0 sounds chosen for later use sit unpackaged in the [sound library](../sounds/README.md), checked against its manifest. [History](history/README.md) preserves retired experiments and source-bound delivery evidence; it is not current implementation guidance.
+Downloaded CC0/CC BY sounds chosen for later audition sit unpackaged in the [sound library](../sounds/README.md), checked against its manifest. [History](history/README.md) preserves retired experiments and source-bound delivery evidence; it is not current implementation guidance.

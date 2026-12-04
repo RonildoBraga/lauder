@@ -323,7 +323,7 @@ final class GameWorld {
         observation =
           run.enemies.count > 1
           ? "More enemies alerted. Keep space and an escape route."
-          : "Enemy alerted. It can follow through rooms and stairs."
+          : "Enemy alerted. It can follow through the rooms."
       case .encounterCleared: observation = "Passage clear. Explore before moving on."
       case .healed: observation = "Medical reserve used. Health recovered for this attempt."
       case .suppliesRecovered:
