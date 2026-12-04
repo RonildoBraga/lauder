@@ -4,6 +4,22 @@ import Testing
 
 @MainActor
 struct CombatFeedbackTests {
+  @Test func sessionConfigurationFailureDoesNotPreparePlayers() {
+    enum ConfigurationFailure: Error { case denied }
+    var calls: [String] = []
+    let failed = CombatFeedback.prepareAudio(
+      configure: {
+        calls.append("configure")
+        throw ConfigurationFailure.denied
+      },
+      prepare: { calls.append("prepare") })
+    #expect(!failed && calls == ["configure"], "preparation can activate audio even before play")
+    calls.removeAll()
+    let ready = CombatFeedback.prepareAudio(
+      configure: { calls.append("configure") }, prepare: { calls.append("prepare") })
+    #expect(ready && calls == ["configure", "prepare"])
+  }
+
   @Test func preparationAndContactsHaveDifferentImmediateCues() {
     var submitted: [CombatSound] = []
     let feedback = CombatFeedback(play: { submitted.append($0) }, stop: {})

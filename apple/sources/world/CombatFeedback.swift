@@ -15,21 +15,22 @@ final class CombatFeedback {
   convenience init() {
     // Ambient respects Silent mode and allows the player's other audio to keep playing.
     // If category configuration fails, keep the game playable without taking over that audio.
-    let sessionReady: Bool
-    do {
-      let session = AVAudioSession.sharedInstance()
-      if session.category != .ambient { try session.setCategory(.ambient) }
-      sessionReady = true
-    } catch { sessionReady = false }
     var players: [CombatSound: AVAudioPlayer] = [:]
-    for cue in CombatSound.allCases {
-      guard let url = Bundle.main.url(forResource: cue.rawValue, withExtension: "wav"),
-        let player = try? AVAudioPlayer(contentsOf: url)
-      else { preconditionFailure("A checked combat sound could not load: \(cue.rawValue)") }
-      player.volume = cue == .prepareSweep || cue == .prepareThrust ? 0.25 : 0.35
-      player.prepareToPlay()
-      players[cue] = player
-    }
+    let sessionReady = Self.prepareAudio(
+      configure: {
+        let session = AVAudioSession.sharedInstance()
+        if session.category != .ambient { try session.setCategory(.ambient) }
+      },
+      prepare: {
+        for cue in CombatSound.allCases {
+          guard let url = Bundle.main.url(forResource: cue.rawValue, withExtension: "wav"),
+            let player = try? AVAudioPlayer(contentsOf: url)
+          else { preconditionFailure("A checked combat sound could not load: \(cue.rawValue)") }
+          player.volume = cue == .prepareSweep || cue == .prepareThrust ? 0.25 : 0.35
+          player.prepareToPlay()
+          players[cue] = player
+        }
+      })
     self.init(
       play: { cue in
         guard sessionReady, let player = players[cue] else { return }
@@ -42,7 +43,10 @@ final class CombatFeedback {
           player.currentTime = 0
         }
       },
-      activate: { (try? await AVAudioSession.sharedInstance().activate()) == true })
+      activate: {
+        guard sessionReady else { return false }
+        return (try? await AVAudioSession.sharedInstance().activate()) == true
+      })
     let center = NotificationCenter.default
     observers = [
       center.addObserver(of: AVAudioSession.self, for: .didBecomeInactive) { [weak self] message in
@@ -60,6 +64,13 @@ final class CombatFeedback {
         self?.sessionMayResume(message.recommendation == .shouldResume)
       },
     ]
+  }
+
+  /// Player preparation may activate the session, so it must share the configuration gate.
+  static func prepareAudio(configure: () throws -> Void, prepare: () -> Void) -> Bool {
+    do { try configure() } catch { return false }
+    prepare()
+    return true
   }
 
   /// Tests inject immediate playback without changing the shared system audio session.
