@@ -114,6 +114,7 @@
       let maximumActiveEnemies: Int
       let attackingEnemyIDs: [Int]
       let roomPursuerIDs: [Int]
+      let roomAttackIDs: [Int]
     }
 
     let name: String
@@ -140,6 +141,7 @@
     private var maximumActiveEnemies = 0
     private var attackingEnemyIDs: Set<Int> = []
     private var roomPursuerIDs: Set<Int> = []
+    private var roomAttackIDs: Set<Int> = []
     private var windupsObserved = 0
     private var windupsWarned = 0
     private var folder: URL?
@@ -567,9 +569,11 @@
         }
         completed = 3
         mark("hero reaches rear room with both guards still alerted")
+        roomPursuerIDs.removeAll()
+        roomAttackIDs.removeAll()
         advance()
       case 3:
-        if roomPursuerIDs == [0, 1], attackingEnemyIDs == [0, 1] {
+        if roomPursuerIDs == [0, 1], roomAttackIDs == [0, 1] {
           mark("both guards follow and independently attack")
           advance()
         } else if stageSeconds > 25 {
@@ -1362,9 +1366,17 @@
       }
       maximumActiveEnemies = max(maximumActiveEnemies, world.run.enemies.count)
       attackingEnemyIDs.formUnion(world.simulation.opponentAttackCounts.keys)
-      for opponent in world.run.enemies {
-        if opponent.fighter.position.x < -11.4 && opponent.fighter.location.stair == nil {
-          roomPursuerIDs.insert(opponent.id)
+      // Only arrival and active attacks after the actual escape count as pursuit evidence.
+      // The rear guard's home is already in this room; spawning or attacking there is not enough.
+      if route == .pressure, stage == 3 {
+        for opponent in world.run.enemies {
+          let fighter = opponent.fighter
+          if fighter.location == world.run.hero.location,
+            simd_distance(fighter.position, world.run.hero.position) <= 2.4
+          {
+            roomPursuerIDs.insert(opponent.id)
+            if fighter.action?.phase == .active { roomAttackIDs.insert(opponent.id) }
+          }
         }
       }
       let visibleIDs = Set(world.enemyPresentations.filter { $0.presentation.enabled }.map(\.id))
@@ -1514,7 +1526,7 @@
         heroEnabledFrames: heroEnabledFrames,
         naturalGripGatePassed: maximumRightGripGap <= 0.001 && maximumLeftGripGap <= 0.001,
         maximumActiveEnemies: maximumActiveEnemies, attackingEnemyIDs: attackingEnemyIDs.sorted(),
-        roomPursuerIDs: roomPursuerIDs.sorted())
+        roomPursuerIDs: roomPursuerIDs.sorted(), roomAttackIDs: roomAttackIDs.sorted())
       if let folder, let summary {
         do {
           try JSONEncoder().encode(summary).write(

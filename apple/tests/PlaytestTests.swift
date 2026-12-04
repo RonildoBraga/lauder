@@ -122,7 +122,9 @@
           })
       case "outdoor-pressure":
         #expect(summary.maximumActiveEnemies == 2 && summary.attackingEnemyIDs == [0, 1])
-        #expect(summary.roomPursuerIDs == [0, 1] && summary.retries == 1)
+        #expect(
+          summary.roomPursuerIDs == [0, 1] && summary.roomAttackIDs == [0, 1]
+            && summary.retries == 1)
         #expect(summary.heroHealth == 100 && summary.outcome == "fighting")
         #expect(
           summary.marks.contains {
@@ -185,7 +187,9 @@
       let summary = try #require(runner.summary)
       #expect(summary.passed, "\(summary.failures)")
       #expect(summary.maximumActiveEnemies == 2 && summary.attackingEnemyIDs == [0, 1])
-      #expect(summary.roomPursuerIDs == [0, 1] && summary.retries == 1)
+      #expect(
+        summary.roomPursuerIDs == [0, 1] && summary.roomAttackIDs == [0, 1]
+          && summary.retries == 1)
     }
   }
 #endif
