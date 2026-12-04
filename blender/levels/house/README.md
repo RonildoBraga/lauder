@@ -15,20 +15,47 @@ collision, interior, mission and cutaway markers. **House controls** is authorin
 Collection visibility is for editing; the exporter reads complete geometry and
 restores editor flags. Do not use `hide_render` or deletion as an inspection preset.
 
-Walls, slab and roof remain independently owned meshes because gameplay cutaways
-must hide selected pieces while leaving solid collision and sealed exterior
-interiors. One complete ground slab fills the former stair opening. Four outdoor
-patches surround it without overlaps. Simple connected-shell controls keep shared
-wall and doorway coordinates consistent; this is not one joined decorative mesh.
+**House | connected exterior walls** (`authoring.house.exterior-shell`) is the sole
+editable exterior-wall volume: one welded, closed, manifold mesh surrounding the
+hollow interior, with two doorway holes, lintels and two north-facing windows.
+The interior measures 20 × 9 metres; exterior walls are 0.3 m thick and 2.8 m tall.
+The two existing doors retain 2.2 m clearance. The windows occupy runtime
+X = −16…−14.5 m and −4…−2.5 m, with sill/head heights of 1.1/1.9 m. They admit
+baked light but remain blocked for movement. Floors, roof, internal partitions
+and props keep their independent authoring owners. One complete ground slab and
+four nonoverlapping outdoor patches provide the walking surface.
+
+The hidden **Exterior shell - generated delivery** Collection holds locked exact
+boxes derived from the actual evaluated wall surface, not another editable wall
+layout. The source mesh is visible and renderable but has a nonvisual runtime
+role; the delivery Collection is hidden in both viewport and ordinary renders.
+Export/capture intentionally read those boxes into their own delivery context.
+The game retains small independent render/cutaway owners, including floating
+window headers and door lintels, while Blender exposes one continuous wall mesh.
 
 Open `edit.py` in Blender's Text Editor and run it once per session. The **Lauder →
 House shell** panel exposes **Internal partition height** (0.8–2.8 m) and **Hall
 opening width** (1.2–3.5 m). Change a property, then press **Update house shell** in
 Object Mode. The explicit, undoable update changes linked collision and cutaway
-markers together; it never saves, exports, bakes or starts play. Direct generated
-mesh edits, changed fixed references or stale controls are rejected. Footprint and
-new openings require a separately assigned generator change. Props and lights
-retain their ordinary source authoring paths.
+markers together; it never saves, exports, bakes or starts play.
+
+For exterior changes, edit the connected mesh itself, finish Edit Mode, then press
+the same **Update house shell** button. The bounded pilot supports orthogonal
+faces and edges, the fixed footprint/height/thickness and both existing door
+shapes. Its two rectangular north windows may be resized to 0.5–3 m wide, with
+sills at least 0.9 m and heads at most 2.3 m. Preserve the two shared primitive
+material slots and base/upper face assignments at the 0.28 m cut height. Changing
+their colours updates the same materials used by delivery boxes. Larger topology,
+material-layout or footprint changes require a deliberate contract migration.
+
+`wall_shell.py` classifies occupied grid cells from evaluated mesh intersections
+and merges neighbouring columns with matching solid-height profiles. It checks
+connectivity, closed winding, volume, real apertures and the fixed collision
+projection before replacing generated boxes, cutaway references and window seals.
+Export rejects stale source/producer receipts and edited delivery geometry,
+identity or materials; it never silently repairs them. Camera-only window seals
+live in **Presentation helpers**, separate from physical geometry and navigation.
+Props and lights retain their ordinary source authoring paths.
 
 Preserve stable `ld_id`/sprite identities, parents, transforms and ownership.
 Do not edit the same saved source concurrently with another agent or replace the
@@ -67,11 +94,16 @@ with `manifest.json`; it never repairs stale geometry or saves the source. The
 source structure stores references, not a duplicate editable layout. Saved-source
 and shell tests use disposable copies, verify real mesh coverage, opening clearance,
 identity/section ownership, atomic rejection and edit/revert, and leave sources unchanged.
+Independent saved-source tests also check manifold connectivity and oblique-ray
+occupancy against the delivered box union, preserving doorway/window voids and
+full-thickness corners. A vertex-level window edit, explicit update and exact
+revert establish that the source mesh drives delivery.
 
 Runtime coordinates in metres are `(x,y,z) = (-BlenderX, BlenderZ, BlenderY)`.
 Spatial export uses a micrometre grid; rotations/materials retain Float32 precision.
-Supported visual primitives are exact closed boxes with positive unit scale,
-explicit opaque primitive materials and no shear. Collision/room footprints remain
+Delivered visual primitives are exact closed boxes with positive unit scale,
+explicit opaque primitive materials and no shear. The authored connected wall is
+validated separately before decomposition. Collision/room footprints remain
 axis-aligned. Shell owner parents are flattened from runtime hierarchy. The schema
 can validate explicitly linked storeys/stairs in isolated fixtures; the current
 saved house exports only ground floor and zero stairs.

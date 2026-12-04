@@ -21,7 +21,7 @@ class LevelTests(unittest.TestCase):
 
     def test_structural_box_cannot_lose_sprite_identity_and_fall_back_to_native(self):
         data=json.loads((ROOT/OUTPUT).read_text())
-        node=next(n for n in data['presentation']['environment']['nodes'] if n['id']=='environment.wall-top.ground.6')
+        node=next(n for n in data['presentation']['environment']['nodes'] if n['id']=='environment.shell.upper.20')
         node['spriteID']=None
         with self.assertRaises(ValueError):validate(data)
 
@@ -29,7 +29,7 @@ class LevelTests(unittest.TestCase):
         proof = verify()
         self.assertEqual(proof["levels"], 1)
         self.assertEqual(proof["stairs"], 0)
-        self.assertEqual(proof["visualNodes"], 108)
+        self.assertEqual(proof["visualNodes"], 122)
 
     def test_medicine_and_package_have_distinct_supported_floor_ownership(self):
         layout = self.baseline["layout"]
@@ -63,7 +63,7 @@ class LevelTests(unittest.TestCase):
         self.assertAlmostEqual(roof["position"][1], 2.9, places=5)
         self.assertEqual(roof["box"]["size"], [20,.2,9])
         self.assertNotIn("cellarContext",env)
-        self.assertFalse(any("upper" in n["id"] or "cellar" in n["id"] for n in env["nodes"]))
+        self.assertFalse(any(".floor.upper" in n["id"] or ".wall-top.upper" in n["id"] or "cellar" in n["id"] for n in env["nodes"]))
 
     def stair_fixture(self):
         """Reusable schema still checks a future explicit second floor, without shipping it."""
@@ -129,7 +129,7 @@ class LevelTests(unittest.TestCase):
             env = data["presentation"]["environment"]
             pieces = env["section"]["pieces"]
             if mode == "missing-wall-top":
-                pieces[:] = [p for p in pieces if p["node"] != "environment.wall-top.ground.6"]
+                pieces[:] = [p for p in pieces if p["node"] != "environment.shell.upper.20"]
             elif mode == "duplicate-owner":
                 pieces.append(copy.deepcopy(pieces[0]))
             with self.subTest(mode=mode), self.assertRaisesRegex(ValueError, "section owner|must be a box"):
@@ -190,7 +190,7 @@ class LevelTests(unittest.TestCase):
                     target = root / name
                     target.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copyfile(ROOT/name,target)
-                self.assertEqual(verify(root)["visualNodes"],108)
+                self.assertEqual(verify(root)["visualNodes"],122)
                 with (root/mutation).open("ab") as stream: stream.write(b"changed")
                 with self.assertRaises(ValueError): verify(root)
 

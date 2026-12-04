@@ -42,11 +42,14 @@ scene=bpy.context.scene
 checks=[]
 world=scene.collection.children['World visual meshes']
 assert set(scene.collection.children.keys())=={'World visual meshes','Semantic markers - wire','Lighting','House controls'}
-assert set(world.children.keys())=={'Outdoors','Ground floor','Roof','Presentation helpers'}
+assert set(world.children.keys())=={'Outdoors','Ground floor','Roof','Presentation helpers','Exterior shell - generated delivery'}
 assert all(not world.children[name].children for name in ('Outdoors','Ground floor','Roof','Presentation helpers'))
 assert scene.collection.children['Semantic markers - wire'].hide_viewport
 assert world.children['Presentation helpers'].hide_viewport
-checks.append('saved floor Collections and hidden helper groups match authoring contract')
+assert world.children['Exterior shell - generated delivery'].hide_viewport
+assert world.children['Exterior shell - generated delivery'].hide_render
+assert find('authoring.house.exterior-shell').visible_get() and not find('authoring.house.exterior-shell').hide_render
+checks.append('saved floor Collections, visible authored shell and hidden delivery groups match authoring contract')
 footprint=baseline['layout']['buildingBounds']
 assert all(volume['bounds']==footprint for volume in baseline['layout']['interiorVolumes'])
 assert not any(obj.get('ld_id') in ('visual.environment.environment.roof.part1','visual.environment.environment.roof.part2') for obj in scene.objects)
@@ -87,7 +90,7 @@ assert lit['lighting']!=baseline['lighting']
 assert {k:v for k,v in lit.items() if k!='lighting'}=={k:v for k,v in baseline.items() if k!='lighting'}
 checks.append('actual lamp edits change only exported lighting')
 load()
-base=find('visual.environment.environment.wall-base.ground.6')
+base=find('visual.environment.environment.shell.base.19')
 shader=next(n for n in base.data.materials[0].node_tree.nodes if n.type=='BSDF_PRINCIPLED')
 shader.inputs['Base Color'].default_value[0]=0.25
 bpy.context.view_layer.update()
@@ -103,7 +106,7 @@ for domain in ('environment','stage'):
   assert {k:v for k,v in a.items() if k!='box'}=={k:v for k,v in b.items() if k!='box'}
   if a['box'] is not None:
    assert {k:v for k,v in a['box'].items() if k!='colour'}=={k:v for k,v in b['box'].items() if k!='colour'}
-colour=next(n for n in actual['presentation']['environment']['nodes'] if n['id']=='environment.wall-base.ground.6')['box']['colour'][0]
+colour=next(n for n in actual['presentation']['environment']['nodes'] if n['id']=='environment.shell.base.19')['box']['colour'][0]
 assert abs(colour-0.53709873)<0.00001
 (folder/'edited-level.json').write_bytes(canonical(actual))
 checks+=['saved material edit preserves generated geometry and ownership','shader edit changes exported material RGB']
@@ -135,8 +138,8 @@ def extra_lamp():
  data=bpy.data.lights.new('extra','SUN');obj=bpy.data.objects.new('extra',data)
  obj['ld_id']='lighting.extra';obj['ld_kind']='light';bpy.context.scene.collection.objects.link(obj)
 refuse('extra source lamp rejected',extra_lamp)
-refuse('nonunit scale rejected',lambda:setattr(find('visual.environment.environment.wall-base.ground.6'),'scale',(1.2,1,1)))
-refuse('nonrectangular mesh rejected',lambda:setattr(find('visual.environment.environment.wall-base.ground.6').data.vertices[0].co,'x',0.01))
+refuse('nonunit scale rejected',lambda:setattr(find('visual.environment.environment.shell.base.19'),'scale',(1.2,1,1)))
+refuse('nonrectangular mesh rejected',lambda:setattr(find('visual.environment.environment.shell.base.19').data.vertices[0].co,'x',0.01))
 refuse('rotated collision box rejected',lambda:setattr(find('marker.collision.wall.ground.6'),'rotation_euler',(0,0,0.1)))
 refuse('wall vertical offset rejected',lambda:setattr(find('owner.wall.ground.6').location,'z',0.1))
 def embedded():
@@ -144,7 +147,7 @@ def embedded():
 refuse('embedded bootstrap geometry rejected',embedded)
 def section_owner(mode):
  scene=bpy.context.scene;doc=json.loads(scene['ld_structure']);env=doc['presentation']['environment'];pieces=env['section']['pieces']
- if mode=='missing':pieces[:]=[p for p in pieces if p['node']!='environment.wall-top.ground.6']
+ if mode=='missing':pieces[:]=[p for p in pieces if p['node']!='environment.shell.upper.20']
  elif mode=='duplicate':pieces.append(dict(pieces[0]))
  else:
   group=env['roof']
@@ -155,7 +158,7 @@ refuse('missing wall-top section owner rejected',lambda:section_owner('missing')
 refuse('duplicate section owner rejected',lambda:section_owner('duplicate'))
 refuse('overlapping roof and child owners rejected',lambda:section_owner('overlap'))
 def unsupported_material(socket,value):
- node=next(n for n in find('visual.environment.environment.wall-base.ground.6').data.materials[0].node_tree.nodes if n.type=='BSDF_PRINCIPLED')
+ node=next(n for n in find('visual.environment.environment.shell.base.19').data.materials[0].node_tree.nodes if n.type=='BSDF_PRINCIPLED')
  node.inputs[socket].default_value=value
 refuse('unexported transmission rejected',lambda:unsupported_material('Transmission Weight',1))
 refuse('unexported coat rejected',lambda:unsupported_material('Coat Weight',1))

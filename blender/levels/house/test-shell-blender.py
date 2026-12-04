@@ -7,12 +7,15 @@ from pathlib import Path
 import sys
 import unittest
 
+import bmesh
 import bpy
-from mathutils import Matrix
+from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import shell
+import wall_shell
 from export import complete_scene, read_scene
 from level import canonical
 
@@ -20,7 +23,7 @@ C = Matrix(((-1, 0, 0, 0), (0, 0, 1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
 LEVEL_NAMES = {0: "ground", 1: "upper", -1: "cellar"}
 # The #355 sprite migration removes the retired tracked-node list. Structural
 # geometry, sprite identities and cutaway ownership remain independently pinned below.
-BASELINE_SHA256 = "f7b0046c871bd2a772423c0c1d418fd02726a40f7060207d89a709c5596b4658"
+BASELINE_SHA256 = "d50796fdaa0f9e0a1edd515f4df9b28d50db8e2cf04a8f38d46fc5ad8f7a1b41"
 SOURCE, BASELINE, OUTPUT = (Path(value) for value in sys.argv[sys.argv.index("--") + 1:])
 EPSILON = 0.00005
 
@@ -73,6 +76,115 @@ class HouseShellTests(unittest.TestCase):
         self.assertEqual(len(found), 1, identity)
         return found[0]
 
+    def test_connected_authoring_volume_matches_delivery_without_filled_apertures(self):
+        obj = self.control("authoring.house.exterior-shell")
+        self.assertEqual(obj.get("ld_kind"), "wall-shell")
+        self.assertNotIn("ld_sprite_id", obj)
+        self.assertFalse(obj.hide_render)
+        self.assertTrue(obj.visible_get())
+        collection = bpy.data.collections["Exterior shell - generated delivery"]
+        self.assertTrue(collection.hide_viewport)
+        self.assertTrue(collection.hide_render)
+        self.assertTrue(all(o.hide_select for o in collection.objects))
+        bm = bmesh.new()
+        try:
+            bm.from_mesh(obj.data)
+            self.assertTrue(all(e.is_manifold and e.is_contiguous for e in bm.edges))
+            pending = [next(iter(bm.verts))]
+            visited = set(pending)
+            while pending:
+                for edge in pending.pop().link_edges:
+                    for vertex in edge.verts:
+                        if vertex not in visited:
+                            visited.add(vertex); pending.append(vertex)
+            self.assertEqual(len(visited), len(bm.verts))
+            self.assertAlmostEqual(bm.calc_volume(signed=True), 45.378, places=3)
+        finally:
+            bm.free()
+        vertices = [C @ obj.matrix_world @ vertex.co for vertex in obj.data.vertices]
+        tree = BVHTree.FromPolygons(vertices, [list(face.vertices) for face in obj.data.polygons])
+        # Independent first-crossing normal test with an oblique ray, rather than
+        # the producer's axis ray parity or its grid/decomposition helpers.
+        direction = Vector((.37,.61,.73)).normalized()
+        def inside(point):
+            hit,normal,_,_ = tree.ray_cast(Vector(point),direction)
+            return hit is not None and normal.dot(direction) > 0
+        boxes = [physical_bounds(o) for o in self.scene.objects
+                 if o.get(wall_shell.GENERATED) and o.get("ld_sprite_id")]
+        self.assertEqual(len(boxes), 22)
+        self.assertAlmostEqual(sum((b[0]-a[0])*(b[1]-a[1])*(b[2]-a[2]) for a,b in boxes),45.378,places=3)
+        axes = [sorted({round(p[a],5) for p in vertices}) for a in range(3)]
+        samples = [[(a+b)/2 for a,b in zip(axis,axis[1:])] for axis in axes]
+        for point in itertools.product(*samples):
+            self.assertEqual(sum(contains(low,high,point) for low,high in boxes),int(inside(point)),point)
+        for point in ((2.15,1.3,.75),(-18.15,1.3,-3),(-3.25,1.5,-7.15),(-15.25,1.5,-7.15)):
+            self.assertFalse(inside(point),point)
+        for point in ((2.15,2.5,.75),(-18.15,2.5,-3),(-3.25,.7,-7.15),(-15.25,2.5,-7.15),
+                      (-18.15,1,-7.15),(2.15,1,2.15)):
+            self.assertTrue(inside(point),point)
+
+    def test_exterior_window_vertex_edit_updates_actual_geometry_and_reverts_exactly(self):
+        before = self.snapshot()
+        obj = self.control(wall_shell.SOURCE)
+        for vertex in obj.data.vertices:
+            if abs(vertex.co.x-4) < .00001:
+                vertex.co.x = 4.3
+        obj.data.update()
+        stale = self.snapshot()
+        with self.assertRaisesRegex(ValueError,"Update house shell"):
+            read_scene()
+        self.assertEqual(self.snapshot(),stale)
+        shell.update_shell(self.scene)
+        actual = read_scene()
+        self.assertEqual(actual["layout"],self.baseline["layout"])
+        environment = actual["presentation"]["environment"]
+        window = next(p for p in environment["section"]["pieces"] if p["node"].endswith("window-workshop"))
+        self.assertAlmostEqual(window["minimum"][0],-4.3,places=5)
+        self.assertEqual(window["role"],"opening")
+        self.assertNotIn(window["node"],{p["shroud"] for p in environment["openings"]})
+        self.assertEqual(len(environment["section"]["definition"]["occluders"]),23)
+        self.assertTrue(all(top["node"] in {p["node"] for p in environment["section"]["pieces"]}
+                            for top in environment["wallTops"] if top["building"]))
+        for vertex in obj.data.vertices:
+            if abs(vertex.co.x-4.3) < .00001:
+                vertex.co.x = 4
+        obj.data.update()
+        shell.update_shell(self.scene)
+        self.assertEqual(canonical(read_scene()),BASELINE.read_bytes())
+        self.assertEqual(self.snapshot(),before)
+
+    def test_exterior_producer_drift_requires_explicit_update(self):
+        before = self.snapshot()
+        receipt = json.loads(self.scene[wall_shell.RECEIPT])
+        receipt["producer"] = "0"*64
+        self.scene[wall_shell.RECEIPT] = json.dumps(receipt)
+        with self.assertRaisesRegex(ValueError,"producer changed"):
+            read_scene()
+        self.assertEqual(self.snapshot(),before)
+        shell.update_shell(self.scene)
+        self.assertEqual(canonical(read_scene()),BASELINE.read_bytes())
+        self.assertEqual(self.snapshot(),before)
+
+    def test_invalid_authored_wall_or_tampered_delivery_is_rejected_atomically(self):
+        def remove_face(obj):
+            vertices=[tuple(v.co) for v in obj.data.vertices]
+            faces=[list(f.vertices) for f in obj.data.polygons][:-1]
+            obj.data.clear_geometry();obj.data.from_pydata(vertices,[],faces);obj.data.update()
+        cases = (
+            lambda: remove_face(self.control(wall_shell.SOURCE)),
+            lambda: setattr(self.control(wall_shell.SOURCE).data.vertices[0].co,"x",17.7),
+            lambda: setattr(self.control(wall_shell.SOURCE),"hide_render",True),
+            lambda: setattr(self.control(wall_shell.SOURCE).data.polygons[0],"material_index",1),
+            lambda: setattr(self.control("visual.environment.environment.shell.upper.20").location,"x",-.2),
+            lambda: setattr(self.control("visual.environment.environment.shell.upper.20"),"hide_select",False),
+            lambda: self.control("visual.environment.environment.shell.upper.20").data.materials.clear(),
+        )
+        for mutate in cases:
+            self.load();mutate()
+            with self.subTest(mutation=mutate):
+                with self.assertRaises(ValueError):read_scene()
+                self.rejected_update_preserves_generated_and_editor_state()
+
     def rejected_update_preserves_generated_and_editor_state(self):
         before = self.snapshot()
         state = editor_state(self.scene)
@@ -101,8 +213,9 @@ class HouseShellTests(unittest.TestCase):
         suffix = "." + LEVEL_NAMES[level] + "."
         return [physical_bounds(obj) for obj in self.scene.objects
                 if obj.type == "MESH" and obj.get("ld_kind") == "visual"
-                and any((prefix + suffix) in obj.get("ld_runtime_id", "")
-                        for prefix in ("environment.wall-base", "environment.wall-top"))]
+                and (any((prefix + suffix) in obj.get("ld_runtime_id", "")
+                         for prefix in ("environment.wall-base", "environment.wall-top"))
+                     or obj.get("ld_runtime_id", "").startswith("environment.shell."))]
 
     def floor_boxes(self, level):
         prefix = "environment.ground." if level == 0 else "environment.floor." + LEVEL_NAMES[level] + "."
@@ -113,7 +226,7 @@ class HouseShellTests(unittest.TestCase):
     def assert_wall_coverage(self, data):
         # Probe actual meshes against independently authored collision rectangles.
         # Samples avoid shared face boundaries and include the four doorway voids.
-        xs = (-18.15, -17.85, -11.15, -10.85, -10.55, -6.45, -6.15, -5.85, 1.85, 2.15)
+        xs = (-18.15, -17.85, -15.25, -3.25, -11.15, -10.85, -10.55, -6.45, -6.15, -5.85, 1.85, 2.15)
         zs = (-7.15, -6.8, -4.8, -4.0, -3.25, -2.0, -1.0, -.25, 1.0, 2.15)
         for level in data["layout"]["levels"]:
             boxes = self.wall_boxes(level["id"])
@@ -122,6 +235,10 @@ class HouseShellTests(unittest.TestCase):
                 y = level["elevation"] + relative_y
                 expected = sum(rect_contains(wall["bounds"], x, z) and relative_y < wall["height"]
                                for wall in level["walls"])
+                if -7.3 < z < -7 and (-16 < x < -14.5 or -4 < x < -2.5) and 1.1 < y < 1.9:
+                    expected = 0
+                if 2.2 < y < 2.8 and ((2 < x < 2.3 and -.5 < z < 2) or (-18.3 < x < -18 and -4.5 < z < -1.5)):
+                    expected = 1
                 actual = sum(contains(low, high, (x, y, z)) for low, high in boxes)
                 self.assertEqual(actual, expected, (level["id"], x, y, z))
 
@@ -133,6 +250,10 @@ class HouseShellTests(unittest.TestCase):
             for x, z in itertools.product((-23.75 + i * .5 for i in range(69)),
                                            (-11.75 + i * .5 for i in range(52))):
                 expected = sum(rect_contains(rect, x, z) for rect in level["floors"])
+                if -7.3 < z < -7 and (-16 < x < -14.5 or -4 < x < -2.5) and 1.1 < y < 1.9:
+                    expected = 0
+                if 2.2 < y < 2.8 and ((2 < x < 2.3 and -.5 < z < 2) or (-18.3 < x < -18 and -4.5 < z < -1.5)):
+                    expected = 1
                 actual = sum(contains(low, high, (x, y, z)) for low, high in boxes)
                 self.assertEqual(actual, expected, (level["id"], x, y, z))
         levels = {row["id"]: row for row in data["layout"]["levels"]}
@@ -170,16 +291,12 @@ class HouseShellTests(unittest.TestCase):
         levels = {LEVEL_NAMES[level["id"]]: level for level in data["layout"]["levels"]}
         sections = {row["node"]: row for row in environment["section"]["pieces"]}
         for top in environment["wallTops"]:
-            _, _, name, index = top["node"].split(".")
-            level = levels[name]
-            wall = level["walls"][int(index)]
-            x0, z0, x1, z1 = wall["bounds"]
-            bottom, high = level["elevation"], level["elevation"] + wall["height"]
-            for actual, expected in zip(top["minimum"] + top["maximum"],
-                                        [x0, bottom + .28, z0, x1, high, z1]):
+            obj = self.control("visual.environment."+top["node"])
+            low, high = physical_bounds(obj)
+            for actual, expected in zip(top["minimum"]+top["maximum"], low+high):
                 self.assertAlmostEqual(actual, expected, places=5, msg=top["node"])
-            for actual, expected in zip(top["cut"]["minimum"] + top["cut"]["maximum"],
-                                        [x0, bottom, z0, x1, high, z1]):
+            expected_cut = [low[0],0,low[2],high[0],high[1],high[2]]
+            for actual, expected in zip(top["cut"]["minimum"]+top["cut"]["maximum"], expected_cut):
                 self.assertAlmostEqual(actual, expected, places=5, msg=top["node"])
             self.assertEqual(top["node"] in sections, top["building"])
             if top["building"]:
@@ -399,7 +516,7 @@ class HouseShellTests(unittest.TestCase):
                 self.rejected_update_preserves_generated_and_editor_state()
 
     def test_managed_floor_collection_changes_are_refused_atomically(self):
-        target = self.control("visual.environment.environment.wall-top.ground.4")
+        target = self.control("visual.environment.environment.wall-top.ground.9")
         for collection in list(target.users_collection):
             collection.objects.unlink(target)
         bpy.data.collections["Outdoors"].objects.link(target)
@@ -480,7 +597,7 @@ class HouseShellTests(unittest.TestCase):
     def test_explicit_update_restores_missing_floor_roof_and_wall_with_stable_ownership(self):
         for identity in ("visual.environment.environment.ground.0.inside",
                          "visual.environment.environment.roof.part0",
-                         "visual.environment.environment.wall-top.ground.5"):
+                         "visual.environment.environment.wall-top.ground.9"):
             with self.subTest(identity=identity):
                 self.load()
                 before = self.snapshot()
@@ -494,7 +611,7 @@ class HouseShellTests(unittest.TestCase):
     def test_rebuild_restores_every_managed_box_and_the_single_floor_from_shared_references(self):
         before = self.snapshot()
         managed = json.loads(self.scene[shell.RECEIPT])["bindings"]
-        self.assertGreater(len(managed), 50)
+        self.assertGreater(len(managed), 30)
         for identity in managed:
             bpy.data.objects.remove(self.control(identity), do_unlink=True)
         with self.assertRaises(ValueError):
