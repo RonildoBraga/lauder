@@ -1,4 +1,3 @@
-import AVFAudio
 import RealityKit
 import UIKit
 import simd
@@ -7,6 +6,19 @@ enum CombatSound: String, CaseIterable {
   case swordSwing = "sword-swing"
   case strikeBody = "strike-body"
   case strikeBlock = "strike-block"
+  case prepareSweep = "prepare-sweep"
+  case prepareThrust = "prepare-thrust"
+
+  static func cue(for event: DuelEvent) -> CombatSound? {
+    switch event {
+    case .prepared(.sweep): .prepareSweep
+    case .prepared(.thrust): .prepareThrust
+    case .swung: .swordSwing
+    case .hit: .strikeBody
+    case .blocked, .guardBroken: .strikeBlock
+    default: nil
+    }
+  }
 }
 
 /// Plain geometry and sound consume authoritative phases/events; they never award a hit.
@@ -416,7 +428,7 @@ final class DuelStage {
       return kind == .sweep ? "sweep" : "thrust"
     }
   }
-  private var players: [CombatSound: AVAudioPlayer] = [:]
+  private let feedback = CombatFeedback()
 
   init(style: MannequinStyle = .current) {
     hero = Self.figure(
@@ -445,16 +457,6 @@ final class DuelStage {
     let lighting = WorldDefinition.shared.lighting
     addLight(lighting.key, role: "key")
     addLight(lighting.fill, role: "fill")
-    for sound in CombatSound.allCases {
-      guard let url = Bundle.main.url(forResource: sound.rawValue, withExtension: "wav"),
-        let player = try? AVAudioPlayer(contentsOf: url)
-      else {
-        preconditionFailure("A checked combat sound could not load: \(sound.rawValue)")
-      }
-      player.volume = 0.35
-      player.prepareToPlay()
-      players[sound] = player
-    }
   }
 
   private func addLight(_ specification: WorldDefinition.Lighting.Light, role: String) {
@@ -711,30 +713,14 @@ final class DuelStage {
     }
   }
 
-  func play(_ events: [DuelEvent]) {
-    for event in events {
-      let sound: CombatSound?
-      switch event {
-      case .swung: sound = .swordSwing
-      case .hit: sound = .strikeBody
-      case .blocked, .guardBroken: sound = .strikeBlock
-      default: sound = nil
-      }
-      guard let sound, let player = players[sound] else { continue }
-      player.currentTime = 0
-      player.play()
-    }
-  }
+  func play(_ events: [DuelEvent]) { feedback.play(events) }
 
   func stopFeedback() {
     for visual in enemies.values {
       hideWarning(visual)
       visual.key = nil
     }
-    for player in players.values {
-      player.stop()
-      player.currentTime = 0
-    }
+    feedback.stop()
   }
 
   private func presentWarning(_ fighter: DuelFighter, fighting: Bool, visual: EnemyVisual) {

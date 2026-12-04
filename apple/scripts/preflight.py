@@ -30,6 +30,8 @@ ASSETS = (
     "sprites/atlas/environment/house/house-sprites-1.png",
     "sprites/atlas/environment/house/house-sprites-2.png",
     "sprites/atlas/environment/house/house-sprites-3.png",
+    "apple/sources/content/sounds/prepare-sweep.wav",
+    "apple/sources/content/sounds/prepare-thrust.wav",
     "apple/sources/content/sounds/strike-block.wav",
     "apple/sources/content/sounds/strike-body.wav",
     "apple/sources/content/sounds/sword-swing.wav",
