@@ -4,74 +4,55 @@ import simd
 @testable import Lauder
 
 struct MissionRulesTests {
-  @Test func upstairsOpensTheExistingRearDoorOnceWithoutChangingFloorAuthority() throws {
+  @Test func groundControlOpensTheRearDoorOnceWithoutAwardingEitherPickup() throws {
     var run = try MissionTestRoute.unlockedRun()
-    #expect(run.shortcutOpen && run.currentLevel == .upper && !run.isOnStairs)
+    #expect(run.shortcutOpen && run.currentLevel == .ground && !run.isOnStairs)
     #expect(!run.suppliesRecovered && !run.healingUsed && run.clearedEncounters == [0])
     #expect(run.takeEvents().filter { $0 == .shortcutOpened }.count == 1)
-    let westShell = try #require(
-      DungeonLayout.level(.upper).walls.filter { $0.role == .shell }.min {
-        $0.bounds.minimum.x < $1.bounds.minimum.x
-      })
-    let beyondUpperWall = SIMD2<Float>(
-      westShell.bounds.minimum.x - DuelArena.radius, run.hero.position.y)
-    #expect(!run.simulation.hasClearPath(to: beyondUpperWall), "upper walls remain solid")
     for _ in 0..<60 { run.step(.neutral, deltaTime: DuelSimulation.fixedStep) }
     #expect(!run.takeEvents().contains(.shortcutOpened))
     try MissionTestRoute.enterRearService(&run)
     #expect(run.currentLevel == .ground && run.activeEncounter == nil)
-    #expect(run.clearedEncounters == [0], "the optional detour avoids the living-room fight")
+    #expect(run.clearedEncounters == [0], "the optional control avoids the living-room fight")
   }
 
-  @Test func aFullHealthPackagePickupIsOnceOnlyAndLeavesTheMedicalSupplyAvailable() throws {
+  @Test func aFullHealthPackagePickupIsOnceOnlyAndLeavesMedicineAvailable() throws {
     var run = try MissionTestRoute.unlockedRun()
     _ = run.takeEvents()
     try MissionTestRoute.recoverSupplies(&run)
     #expect(run.suppliesRecovered && !run.healingUsed && run.hero.health == 100)
-    #expect(run.currentLevel == .cellar && run.activeEncounter == nil)
+    #expect(run.currentLevel == .ground && run.activeEncounter == nil)
     let pickup = run.takeEvents()
     #expect(pickup.filter { $0 == .suppliesRecovered }.count == 1)
     #expect(!pickup.contains { if case .healed = $0 { true } else { false } })
-    try MissionTestRoute.walk(&run, to: [-12.5, -5.65], avoidingCombat: true)
+    try MissionTestRoute.walk(&run, to: [-17, -1.2], avoidingCombat: true)
     try MissionTestRoute.walk(&run, to: DungeonLayout.suppliesPosition, avoidingCombat: true)
     #expect(run.takeEvents().isEmpty)
     #expect(!run.healingUsed && run.hero.health == 100)
   }
 
-  @Test func upstairsMedicineAtFullHealthDoesNotConsumeItOrRecoverCellarSupplies() throws {
+  @Test func fullHealthMedicineDoesNotConsumeItOrAwardTheSeparatePackage() throws {
     var run = try MissionTestRoute.unlockedRun()
     _ = run.takeEvents()
     try MissionTestRoute.walk(&run, to: DungeonLayout.healingPosition, avoidingCombat: true)
-    #expect(run.currentLevel == .upper && !run.healingUsed && !run.suppliesRecovered)
+    #expect(run.currentLevel == .ground && !run.healingUsed && !run.suppliesRecovered)
     #expect(run.hero.health == 100 && run.takeEvents().isEmpty)
   }
 
-  @Test func anInjuredPlayerMustReachTheUpperFloorForTheOneUseRecovery() throws {
+  @Test func groundMedicineHealsOneRealInjuryOnlyOnceAndResetsOnRetry() throws {
     var run = DungeonRun()
-    for point: SIMD2<Float> in [[3.2, 5.2], [3.2, 1.2], DungeonLayout.firstEntry] {
-      try MissionTestRoute.walk(&run, to: point)
-    }
+    try MissionTestRoute.enterWorkshop(&run)
     for _ in 0..<1800 where run.simulation.hitsTaken == 0 {
       run.step(.neutral, deltaTime: DuelSimulation.fixedStep)
     }
     try #require(run.hero.health == 60)
     try MissionTestRoute.defeatActiveEnemy(&run)
     let injured = run.hero.health
-    for point: SIMD2<Float> in [[-4, -1.8], [-8.5, -1.8], DungeonLayout.healingPosition] {
+    _ = run.takeEvents()
+    for point: SIMD2<Float> in [[-4, -1.8], [-8, -1.8], DungeonLayout.healingPosition] {
       try MissionTestRoute.walk(&run, to: point, avoidingCombat: true)
     }
-    _ = run.takeEvents()
-    for _ in 0..<60 { run.step(.neutral, deltaTime: DuelSimulation.fixedStep) }
-    #expect(run.currentLevel == .ground && run.hero.health == injured && !run.healingUsed)
-    #expect(
-      !run.suppliesRecovered && run.takeEvents().isEmpty, "no recovery through the upper slab")
-    for point: SIMD2<Float> in [[-8.5, -1.8], [-4, -1.8]] {
-      try MissionTestRoute.walk(&run, to: point, avoidingCombat: true)
-    }
-    try MissionTestRoute.enterUpper(&run)
-    _ = run.takeEvents()
-    try MissionTestRoute.walk(&run, to: DungeonLayout.healingPosition, avoidingCombat: true)
-    #expect(run.currentLevel == .upper && run.healingUsed && !run.suppliesRecovered)
+    #expect(run.currentLevel == .ground && run.healingUsed && !run.suppliesRecovered)
     #expect(run.hero.health == min(100, injured + 40))
     #expect(run.takeEvents().filter { if case .healed = $0 { true } else { false } }.count == 1)
     for _ in 0..<90 { run.step(.neutral, deltaTime: DuelSimulation.fixedStep) }
@@ -80,7 +61,7 @@ struct MissionRulesTests {
     #expect(!run.healingUsed && !run.suppliesRecovered && run.hero.health == 100)
   }
 
-  @Test func anEmptyHandedExitCannotWinAndTheClosedRearDoorRemainsSolid() throws {
+  @Test func emptyHandedExitCannotWinAndClosedRearDoorRemainsSolid() throws {
     var run = DungeonRun()
     for point: SIMD2<Float> in [[5, 5], [-22, 5], DungeonLayout.exitPosition, [-20, -3]] {
       try MissionTestRoute.walk(&run, to: point, avoidingCombat: true)
@@ -93,7 +74,7 @@ struct MissionRulesTests {
     #expect(run.activeEncounter == nil && !run.shortcutOpen)
   }
 
-  @Test func rearApproachPreviewsAndAlertsTheLocalGuardWithoutAForcedEncounterOrder() throws {
+  @Test func rearApproachAlertsItsLocalGuardWithoutAForcedEncounterOrder() throws {
     var run = try MissionTestRoute.unlockedRun()
     run.retry()
     try MissionTestRoute.enterRearService(&run)
@@ -106,17 +87,12 @@ struct MissionRulesTests {
     #expect(run.activeEncounter == 1 && run.clearedEncounters.isEmpty)
     #expect(run.takeEvents().filter { $0 == .encounterStarted(1) }.count == 1)
     try MissionTestRoute.walk(&run, to: [-15, 0.4], sprinting: true)
-    for _ in 0..<30 {
-      run.step(.init(movement: [0, -1]), deltaTime: DuelSimulation.fixedStep)
-    }
-    #expect(run.activeEncounter == 1 && run.isOnStairs && run.currentLevel == .ground)
-    #expect(run.hero.position.y < -0.2 + DuelArena.radius)
+    #expect(run.activeEncounter == 1 && !run.isOnStairs && run.currentLevel == .ground)
   }
 
-  @Test func deathRetryRetainsTheDoorAndAllowsAZeroKillMissionWithoutTheUpperChecklist() throws {
+  @Test func deathRetryRetainsOnlyTheShortcutAndSupportsAZeroKillReturn() throws {
     var run = try MissionTestRoute.unlockedRun()
     try MissionTestRoute.recoverSupplies(&run)
-    try MissionTestRoute.returnFromCellar(&run)
     try MissionTestRoute.walk(&run, to: [-15, 1.2], avoidingCombat: true)
     try MissionTestRoute.walk(&run, to: [-13, 1.2], avoidingCombat: true)
     try MissionTestRoute.walk(&run, to: [-13, 0.4])
@@ -129,7 +105,7 @@ struct MissionRulesTests {
     #expect(!run.suppliesRecovered && !run.healingUsed && run.shortcutOpen)
     #expect(run.clearedEncounters.isEmpty && run.visitedLevels == [.ground])
     try MissionTestRoute.recoverSupplies(&run)
-    #expect(run.clearedEncounters.isEmpty && run.visitedLevels == [.ground, .cellar])
+    #expect(run.clearedEncounters.isEmpty && run.visitedLevels == [.ground])
     #expect(run.hero.health == 100 && run.suppliesRecovered && !run.healingUsed)
     try MissionTestRoute.returnOutside(&run)
     #expect(run.outcome == .won && run.clearedEncounters.isEmpty)
@@ -138,13 +114,12 @@ struct MissionRulesTests {
     #expect(run.currentLevel == .ground && run.visitedLevels == [.ground])
   }
 
-  @Test func collectingThePackageDoesNotConsumeHealingNeededAfterALaterInjury() throws {
+  @Test func packagePickupLeavesMedicineAvailableForALaterInjury() throws {
     var run = try MissionTestRoute.unlockedRun()
     run.retry()
     try MissionTestRoute.recoverSupplies(&run)
-    try MissionTestRoute.returnFromCellar(&run)
     for point: SIMD2<Float> in [
-      [-17, 0.4], [-17, -3], [-20, -3], [-20, 5.2], [3.2, 5.2], [3.2, 1.2],
+      [-17, -1.2], [-17, -3], [-20, -3], [-20, 5.2], [3.2, 5.2], [3.2, 1.2],
       DungeonLayout.firstEntry,
     ] {
       try MissionTestRoute.walk(&run, to: point)
@@ -152,90 +127,65 @@ struct MissionRulesTests {
     for _ in 0..<1800 where run.simulation.hitsTaken == 0 {
       run.step(.neutral, deltaTime: DuelSimulation.fixedStep)
     }
-    try #require(run.hero.health == 60, "the workshop sweep supplies a real injury")
+    try #require(run.hero.health == 60)
     try MissionTestRoute.defeatActiveEnemy(&run)
-    try #require(run.activeEncounter == nil && run.outcome == .fighting)
     let injured = run.hero.health
     #expect(run.suppliesRecovered && !run.healingUsed && run.clearedEncounters == [0])
-    try MissionTestRoute.enterUpper(&run)
     _ = run.takeEvents()
-    try MissionTestRoute.walk(&run, to: DungeonLayout.healingPosition, avoidingCombat: true)
+    for point: SIMD2<Float> in [[-4, -1.8], [-8, -1.8], DungeonLayout.healingPosition] {
+      try MissionTestRoute.walk(&run, to: point, avoidingCombat: true)
+    }
     #expect(run.suppliesRecovered && run.healingUsed && run.hero.health == min(100, injured + 40))
     let events = run.takeEvents()
     #expect(!events.contains(.suppliesRecovered))
     #expect(events.filter { if case .healed = $0 { true } else { false } }.count == 1)
-    for _ in 0..<90 { run.step(.neutral, deltaTime: DuelSimulation.fixedStep) }
-    #expect(run.takeEvents().isEmpty)
   }
-
 }
 
-/// Shared rule/renderer fixtures use the actual mission routes and ordinary input only.
+/// Shared rule/renderer fixtures use the real mission route and ordinary input only.
 enum MissionTestRoute {
-  static func enterUpper(_ run: inout DungeonRun) throws {
-    try #require(run.currentLevel == .ground && run.activeEncounter == nil && !run.isOnStairs)
-    for point: SIMD2<Float> in [[0.8, 0.1], [0.8, -4.55], [-3.5, -4.55]] {
-      try walk(&run, to: point, avoidingCombat: true)
+  static func enterWorkshop(_ run: inout DungeonRun) throws {
+    for point: SIMD2<Float> in [[3.2, 5.2], [3.2, 1.2], DungeonLayout.firstEntry] {
+      try walk(&run, to: point)
     }
-    try #require(run.currentLevel == .upper && !run.isOnStairs)
   }
 
   static func unlockedRun() throws -> DungeonRun {
     var run = DungeonRun()
-    for point: SIMD2<Float> in [[3.2, 5.2], [3.2, 1.2], DungeonLayout.firstEntry] {
-      try walk(&run, to: point)
-    }
+    try enterWorkshop(&run)
     try defeatActiveEnemy(&run)
     for _ in 0..<90 { run.step(.neutral, deltaTime: DuelSimulation.fixedStep) }
-    for point: SIMD2<Float> in [[0.8, 0.1], [0.8, -4.55], [-3.5, -4.55]] {
+    for point: SIMD2<Float> in [[-4, -1.8], [-8, -1.8]] {
       try walk(&run, to: point, avoidingCombat: true)
     }
     _ = run.takeEvents()
-    try walk(&run, to: DungeonLayout.upperDiscovery, avoidingCombat: true)
-    try #require(run.shortcutOpen && run.currentLevel == .upper && run.hero.health == 100)
+    try walk(&run, to: DungeonLayout.shortcutControl, avoidingCombat: true)
+    try #require(run.shortcutOpen && run.currentLevel == .ground && run.hero.health == 100)
     return run
   }
 
   static func enterRearService(_ run: inout DungeonRun) throws {
-    try #require(run.shortcutOpen)
-    if run.currentLevel == .upper {
-      for point: SIMD2<Float> in [
-        [-3.5, -4.55], [0.8, -4.55], [0.8, 0.1], [0.8, 1.2], [3.2, 1.2], [3.2, 5.2],
-      ] {
+    try #require(run.shortcutOpen && run.currentLevel == .ground && run.activeEncounter == nil)
+    if run.heroInsideBuilding {
+      for point: SIMD2<Float> in [[-8, -1.8], [-4, -1.8], [0.8, 1.2], [3.2, 1.2], [3.2, 5.2]] {
         try walk(&run, to: point, avoidingCombat: true)
       }
     } else {
-      try #require(run.currentLevel == .ground && run.activeEncounter == nil)
       try walk(&run, to: [5, 5.2], avoidingCombat: true)
     }
-    for point: SIMD2<Float> in [[-20, 5.2], [-20, -3], [-17, -3], [-17, 0.4], [-15, 0.4]] {
+    for point: SIMD2<Float> in [[-20, 5.2], [-20, -3], [-17, -3], [-15.5, -1.2]] {
       try walk(&run, to: point, avoidingCombat: true)
     }
-  }
-
-  static func enterCellar(_ run: inout DungeonRun) throws {
-    try enterRearService(&run)
-    try walk(&run, to: [-15, -5.65], avoidingCombat: true)
-    try walk(&run, to: [-12.5, -5.65], avoidingCombat: true)
-    try #require(run.currentLevel == .cellar)
   }
 
   static func recoverSupplies(_ run: inout DungeonRun) throws {
-    try enterCellar(&run)
+    try enterRearService(&run)
     try walk(&run, to: DungeonLayout.suppliesPosition, avoidingCombat: true)
-    try #require(run.suppliesRecovered && run.currentLevel == .cellar)
-  }
-
-  static func returnFromCellar(_ run: inout DungeonRun) throws {
-    for point: SIMD2<Float> in [[-12.5, -5.65], [-15, -5.65], [-15, 0.4]] {
-      try walk(&run, to: point, avoidingCombat: true)
-    }
-    try #require(run.currentLevel == .ground && run.activeEncounter == nil)
+    try #require(run.suppliesRecovered && run.currentLevel == .ground)
   }
 
   static func returnOutside(_ run: inout DungeonRun) throws {
-    try returnFromCellar(&run)
-    for point: SIMD2<Float> in [[-17, 0.4], [-17, -3], [-20, -3]] {
+    for point: SIMD2<Float> in [[-17, -1.2], [-17, -3], [-20, -3]] {
       try walk(&run, to: point, avoidingCombat: true)
     }
     for _ in 0..<2400 where run.outcome == .fighting {

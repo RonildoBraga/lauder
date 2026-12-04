@@ -20,23 +20,18 @@ struct WorldDefinitionTests {
   @Test func exportedHouseRetainsReviewedLayoutAndExistingAccessors() throws {
     let world = try WorldDefinition.load(url: resource())
     #expect(world.version == 2 && world.id == "house")
-    #expect(world.layout.levels.map(\.id) == [0, 1, -1])
-    #expect(world.layout.levels.count == 3 && world.layout.stairs.count == 2)
+    #expect(world.layout.levels.map(\.id) == [0])
+    #expect(world.layout.levels.count == 1 && world.layout.stairs.isEmpty)
     #expect(world.layout.doorways.count == 4 && world.layout.encounters.count == 2)
     // These are migration receipts for the reviewed house, not runtime fallback coordinates.
     #expect(DungeonLayout.heroSpawn == [5, 9])
     #expect(DungeonLayout.level(.ground).elevation == 0)
-    #expect(DungeonLayout.level(.upper).elevation == 3)
-    #expect(DungeonLayout.level(.cellar).elevation == -3)
-    #expect(DungeonLayout.suppliesPosition == [-12.5, -4])
-    #expect(DungeonLayout.suppliesLevel == .cellar)
-    #expect(DungeonLayout.healingPosition == [-10, -4])
-    #expect(DungeonLayout.healingLevel == .upper)
+    #expect(DungeonLayout.suppliesPosition == [-15.5, 0])
+    #expect(DungeonLayout.suppliesLevel == .ground)
+    #expect(DungeonLayout.healingPosition == [-8, -5.5])
+    #expect(DungeonLayout.healingLevel == .ground)
     #expect(DungeonLayout.exitPosition == [-22.5, -9.5])
-    #expect(
-      DungeonLayout.stairs[0].start == [0.8, -0.5] && DungeonLayout.stairs[0].end == [0.8, -4])
-    #expect(
-      DungeonLayout.stairs[1].start == [-15, -0.2] && DungeonLayout.stairs[1].end == [-15, -5])
+    #expect(DungeonLayout.shortcutControl == [-8, -5])
     #expect(DungeonLayout.groundWalls.count == 13)
     for raw in world.layout.levels {
       let level = try #require(DungeonLayout.Level(rawValue: raw.id))
@@ -54,57 +49,34 @@ struct WorldDefinitionTests {
     }
   }
 
-  @Test func importedDoorAndStairRulesKeepTheirExistingBehaviour() throws {
+  @Test func importedDoorRulesAndGroundOnlyMembershipKeepTheirExistingBehaviour() throws {
     _ = try WorldDefinition.load(url: resource())
     #expect(!DungeonLayout.interiorContains([5, 9], level: .ground))
     #expect(DungeonLayout.interiorContains([-2, 1.2], level: .ground))
-    #expect(DungeonLayout.interiorContains([-12.5, -4], level: .cellar))
+    #expect(!DungeonLayout.interiorContains([-2, 1.2], level: .cellar))
+    #expect(!DungeonLayout.interiorContains([-2, 1.2], level: .upper))
     #expect(DungeonLayout.isExposedAtExteriorDoor([1.62, 0.75], level: .ground))
     #expect(!DungeonLayout.isExposedAtExteriorDoor([1.3, 0.75], level: .ground))
-    let up = DungeonLayout.stairs[0]
-    #expect(up.entry(from: .ground, at: up.start, movement: [0, -1]))
-    #expect(!up.entry(from: .ground, at: up.start, movement: [0, 1]))
-    #expect(abs(up.elevation(at: (up.start + up.end) / 2) - 1.5) < 0.00001)
-    let down = DungeonLayout.stairs[1]
-    #expect(abs(down.elevation(at: (down.start + down.end) / 2) + 1.5) < 0.00001)
+    #expect(DungeonLayout.stairs.isEmpty)
     #expect(
       DungeonLayout.obstacles(shortcutOpen: false).count
         == DungeonLayout.obstacles(shortcutOpen: true).count + 1)
   }
 
-  @Test func alignedStoreysShareAnExteriorFootprintAndKeepStairOpenings() throws {
+  @Test func oneContinuousGroundFloorFillsBothRetiredStairOpenings() throws {
     let world = try WorldDefinition.load(url: resource())
-    let bounds = world.layout.buildingBounds
-    #expect(world.layout.interiorVolumes.allSatisfy { $0.bounds == bounds })
-    let area = (bounds[2] - bounds[0]) * (bounds[3] - bounds[1])
-    let upper = try #require(world.layout.levels.first { $0.id == 1 })
-    let cellar = try #require(world.layout.levels.first { $0.id == -1 })
-    let ground = try #require(world.layout.levels.first { $0.id == 0 })
-    let north = try #require(ground.walls.first { $0.bounds[3] == bounds[1] })
-    let south = try #require(ground.walls.first { $0.bounds[1] == bounds[3] })
-    let west = try #require(ground.walls.first { $0.bounds[2] == bounds[0] })
-    let east = try #require(ground.walls.first { $0.bounds[0] == bounds[2] })
-    let expectedShell = [
-      north.bounds, south.bounds,
-      [west.bounds[0], north.bounds[1], bounds[0], south.bounds[3]],
-      [bounds[2], north.bounds[1], east.bounds[2], south.bounds[3]],
-    ]
-    let upperStair = try #require(world.layout.stairs.first { $0.to == 1 })
-    let hole = upperStair.width * abs(upperStair.end[1] - upperStair.start[1])
-    func floorArea(_ level: WorldDefinition.Storey) -> Float {
-      level.floors.reduce(0) { $0 + ($1[2] - $1[0]) * ($1[3] - $1[1]) }
-    }
-    #expect(abs(floorArea(upper) - (area - hole)) < 0.0001)
-    #expect(abs(floorArea(cellar) - area) < 0.0001)
-    for storey in [upper, cellar] {
-      let walls = storey.walls.filter { $0.role == "shell" }.map(\.bounds)
-      #expect(walls.count == 4)
-      for expected in expectedShell {
-        #expect(
-          walls.contains { actual in
-            zip(actual, expected).allSatisfy { abs($0 - $1) < 0.00002 }
-          })
-      }
+    let ground = try #require(world.layout.levels.first)
+    #expect(world.layout.levels.count == 1 && ground.id == 0 && ground.elevation == 0)
+    #expect(world.layout.interiorVolumes.count == 1)
+    #expect(world.layout.interiorVolumes.first?.bounds == world.layout.buildingBounds)
+    let site = world.layout.siteBounds
+    let area = (site[2] - site[0]) * (site[3] - site[1])
+    let floorArea = ground.floors.reduce(Float(0)) { $0 + ($1[2] - $1[0]) * ($1[3] - $1[1]) }
+    #expect(abs(floorArea - area) < 0.001)
+    let space = DuelSpace.house(shortcutOpen: true)
+    for z: Float in [-1, -2, -3] {
+      #expect(space.collision(at: .init()).canTraverse(from: [-0.5, z], to: [1.4, z]))
+      #expect(space.collision(at: .init()).canTraverse(from: [-16.5, z], to: [-13.5, z]))
     }
   }
 
@@ -121,7 +93,7 @@ struct WorldDefinitionTests {
       { data in
         var layout = data["layout"] as! [String: Any]
         var levels = layout["levels"] as! [[String: Any]]
-        levels[1]["id"] = 0
+        levels.append(levels[0])
         layout["levels"] = levels
         data["layout"] = layout
       },
@@ -134,22 +106,23 @@ struct WorldDefinitionTests {
       },
       { data in
         var layout = data["layout"] as! [String: Any]
-        var stairs = layout["stairs"] as! [[String: Any]]
-        stairs[0]["end"] = [1.1, -4]
-        layout["stairs"] = stairs
+        layout["stairs"] = [
+          [
+            "id": 0, "from": 0, "to": 1, "start": [0.8, -0.5],
+            "end": [0.8, -4], "width": 1.8,
+          ]
+        ]
         data["layout"] = layout
       },
       { data in
         var layout = data["layout"] as! [String: Any]
-        var stairs = layout["stairs"] as! [[String: Any]]
-        stairs[0]["id"] = 4
-        layout["stairs"] = stairs
+        layout["levels"] = []
         data["layout"] = layout
       },
       { data in
         var layout = data["layout"] as! [String: Any]
         var levels = layout["levels"] as! [[String: Any]]
-        levels[0]["floors"] = [layout["siteBounds"]!]
+        levels[0]["floors"] = [[-30, -12, 10, 14]]
         layout["levels"] = levels
         data["layout"] = layout
       },
@@ -192,8 +165,8 @@ struct WorldDefinitionTests {
         var layout = data["layout"] as! [String: Any]
         var anchors = layout["anchors"] as! [String: Any]
         var areas = layout["areas"] as! [String: Any]
-        anchors["healingPosition"] = [0.8, -2]
-        areas["healingArea"] = [0.2, -2.6, 1.4, -1.4]
+        anchors["healingPosition"] = [-6.15, -5]
+        areas["healingArea"] = [-6.5, -5.5, -5.8, -4.5]
         layout["anchors"] = anchors
         layout["areas"] = areas
         data["layout"] = layout

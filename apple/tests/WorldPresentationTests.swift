@@ -184,10 +184,10 @@ struct WorldPresentationTests {
       },
       environment { env in
         var groups = env["floors"] as! [[String: Any]]
-        groups[1]["node"] = groups[0]["node"]
+        groups.append(groups[0])
         env["floors"] = groups
       },
-      environment { env in env["roof"] = env["cellarContext"] },
+      environment { env in env["roof"] = (env["floors"] as! [[String: Any]])[0]["node"] },
       environment { env in
         var openings = env["openings"] as! [[String: Any]]
         openings[0]["floor"] = env["roof"]

@@ -6,18 +6,17 @@
 
   @MainActor
   struct HouseSectionTests {
-    @Test func staticStairViewUsesALegalLitGroundLanding() async throws {
+    @Test func staticWorkshopViewUsesLegalLitGround() async throws {
       let stage = DuelStage()
       try await stage.enableSceneSprites()
       _ = try HouseTextureComparison(
-        view: "stairs", stage: stage, camera: WorldCamera(), ruleClock: 0)
+        view: "workshop", stage: stage, camera: WorldCamera(), ruleClock: 0)
       let body = try #require(stage.root.findEntity(named: "duel.hero"))
       let position = body.position(relativeTo: stage.root)
       let point = SIMD2(position.x, position.z)
       #expect(
         DuelSpace.house(shortcutOpen: false).collision(at: .init()).canTraverse(
           from: point, to: point))
-      #expect(point != DungeonLayout.stairs[0].start)
       let lighting = try SpriteLighting.load()
       let tint = lighting.sample(at: point, level: .ground, shortcutOpen: false)
       #expect(max(tint.x, max(tint.y, tint.z)) > lighting.minimum)
@@ -62,19 +61,13 @@
       #expect(stage.root.findEntity(named: "environment.section.house.cap") != nil)
     }
 
-    @Test func cellarComparisonHidesGroundGateAndRestoresItOnReturn() throws {
+    @Test func removedStoreysAndStairsHaveNoPresentationOwners() {
       let stage = DuelStage()
-      let gate = try #require(stage.root.findEntity(named: "dungeon.shortcut.closed"))
-      for level: DungeonLayout.Level in [.cellar, .ground] {
-        let fighter = DuelFighter(
-          position: DungeonLayout.suppliesPosition, location: .init(level: level), yaw: 0,
-          health: 100)
-        let projection = CameraRig(
-          offset: WorldCamera.offset, fieldOfView: WorldCamera.fieldOfView,
-          over: fighter.position, orthographicHeight: WorldCamera.orthographicHeight
-        ).projection(aspect: 2)
-        stage.presentSpriteFixtureContext(fighter, projection: projection)
-        #expect(gate.isEnabledInHierarchy == (level != .cellar))
+      for name in [
+        "environment.floor.upper", "environment.floor.cellar", "environment.stair-group.0",
+        "environment.stair-group.1", "environment.cellar-context",
+      ] {
+        #expect(stage.root.findEntity(named: name) == nil)
       }
     }
 

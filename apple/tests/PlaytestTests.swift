@@ -29,30 +29,18 @@
           {
             #expect(
               visible.contains(opponent.id),
-              "a reachable landing threat and its owed action must stay visible")
+              "a reachable threat and its owed action must stay visible")
             let entityName = opponent.id == 0 ? "duel.enemy" : "duel.enemy.\(opponent.id)"
             #expect(world.root.findEntity(named: entityName)?.isEnabledInHierarchy == true)
-            if world.run.isOnStairs, opponent.fighter.location.stair == nil,
-              DungeonLayout.level(opponent.fighter.location.level).elevation
-                > world.run.heroElevation + 0.02
-            {
-              let floor = try #require(
-                world.root.findEntity(
-                  named: "environment.floor.\(opponent.fighter.location.level)"))
-              #expect(floor.isEnabledInHierarchy, "the visible threat retains a supporting slab")
-              #expect(
-                (floor.components[OpacityComponent.self]?.opacity ?? 1) <= 0.22001,
-                "an overhead support cannot conceal the controlled actor")
-            }
+
           }
           if !world.run.simulation.canEngage(opponent.fighter) {
             #expect(!visible.contains(opponent.id), "A sealed room cannot grant x-ray visibility")
           }
         }
-        if world.run.currentLevel == .upper, !world.run.isOnStairs {
-          let floor = try #require(world.root.findEntity(named: "environment.floor.upper"))
-          #expect(floor.isEnabledInHierarchy, "the occupied upstairs floor cannot cut itself away")
-        }
+        #expect(world.run.currentLevel == .ground && !world.run.isOnStairs)
+        #expect(world.run.heroElevation == 0)
+
         frames += 1
       }
       let summary = try #require(runner.summary)
@@ -75,28 +63,28 @@
         #expect(summary.encountersCleared == [0, 1])
         #expect(summary.shortcutOpen && !summary.healingUsed && summary.suppliesRecovered)
         #expect(summary.retries == 0)
-        #expect(summary.levelsVisited == [-1, 0])
-        #expect(summary.minimumElevation < -2.99 && summary.maximumElevation == 0)
+        #expect(summary.levelsVisited == [0])
+        #expect(summary.minimumElevation == 0 && summary.maximumElevation == 0)
         #expect(summary.roofHiddenFrames > 0 && summary.cutawayFrames > 0)
       case "outdoor-recovery-detour":
         #expect(summary.outcome == "won" && summary.heroHealth == DuelSimulation.heroMaxHealth)
         #expect(summary.encountersCleared == [0])
         #expect(summary.shortcutOpen && summary.healingUsed && summary.suppliesRecovered)
-        #expect(summary.retries == 0 && summary.levelsVisited == [-1, 0, 1])
-        #expect(summary.minimumElevation < -2.99 && summary.maximumElevation > 2.99)
+        #expect(summary.retries == 0 && summary.levelsVisited == [0])
+        #expect(summary.minimumElevation == 0 && summary.maximumElevation == 0)
         #expect(
-          summary.marks.contains { $0.name == "real injury leaves an upstairs recovery choice" })
+          summary.marks.contains { $0.name == "real injury leaves a hall recovery choice" })
         #expect(
           summary.marks.contains {
-            $0.name == "upstairs medicine heals and optional control opens rear route"
+            $0.name == "hall medicine heals and optional control opens rear route"
           })
       case "outdoor-shortcut":
         #expect(summary.outcome == "won" && summary.heroHealth == 100)
         #expect(summary.encountersCleared.isEmpty && summary.heroHits == 0)
         #expect(summary.shortcutOpen && summary.suppliesRecovered && !summary.healingUsed)
         #expect(summary.retries == 1)
-        #expect(summary.levelsVisited == [-1, 0, 1])
-        #expect(summary.minimumElevation < -2.99 && summary.maximumElevation > 2.99)
+        #expect(summary.levelsVisited == [0])
+        #expect(summary.minimumElevation == 0 && summary.maximumElevation == 0)
         #expect(summary.roofHiddenFrames > 0 && summary.cutawayFrames > 0)
         #expect(summary.marks.contains { $0.name == "real combat death after earning shortcut" })
       case "outdoor-sprint":
@@ -127,12 +115,14 @@
       case "outdoor-pursuit":
         #expect(summary.outcome == "fighting" && summary.heroHealth > 0 && summary.heroHits == 0)
         #expect(summary.encountersCleared.isEmpty && summary.retries == 0)
-        #expect(summary.levelsVisited == [0, 1] && summary.maximumElevation > 2.99)
+        #expect(summary.levelsVisited == [0] && summary.maximumElevation == 0)
         #expect(
-          summary.marks.contains { $0.name == "same guard walks upstairs and continues pursuit" })
+          summary.marks.contains {
+            $0.name == "same guard crosses hall doorway and continues pursuit"
+          })
       case "outdoor-pressure":
         #expect(summary.maximumActiveEnemies == 2 && summary.attackingEnemyIDs == [0, 1])
-        #expect(summary.cellarPursuerIDs == [0, 1] && summary.retries == 1)
+        #expect(summary.roomPursuerIDs == [0, 1] && summary.retries == 1)
         #expect(summary.heroHealth == 100 && summary.outcome == "fighting")
         #expect(
           summary.marks.contains {
@@ -195,7 +185,7 @@
       let summary = try #require(runner.summary)
       #expect(summary.passed, "\(summary.failures)")
       #expect(summary.maximumActiveEnemies == 2 && summary.attackingEnemyIDs == [0, 1])
-      #expect(summary.cellarPursuerIDs == [0, 1] && summary.retries == 1)
+      #expect(summary.roomPursuerIDs == [0, 1] && summary.retries == 1)
     }
   }
 #endif
