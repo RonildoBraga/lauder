@@ -1,6 +1,6 @@
 # ADR 0039 — One-floor gameplay slice
 
-Status: maintainer-assigned, 4 December 2026; implementation and validation tracked in [#360](https://github.com/RonildoBraga/lauder/issues/360).
+Status: maintainer-assigned, 4 December 2026; implemented and locally validated in [PR #361](https://github.com/RonildoBraga/lauder/pull/361); review/merge tracked in [#360](https://github.com/RonildoBraga/lauder/issues/360).
 
 The maintainer requested “a simple one floor so no undergound and no uper level” while approving the focused combat-feedback recommendation. This supersedes the multistorey playable scope in ADRs [0024](0024-outdoor-house-prototype.md) and [0036](0036-house-shell-authoring.md), while retaining their source, shell, collision and visibility boundaries. It does not change [0038](0038-sprite-only-presentation.md)'s renderer.
 
