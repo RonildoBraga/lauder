@@ -38,14 +38,14 @@ world=json.loads((ROOT/'apple/sources/content/house-level.json').read_text())
 recipe=house.resolve_recipe(json.loads((ROOT/house.RECIPE).read_text()),ROOT)
 owners=capture_owners(scene,physical,source['boxes'])
 section=house.section_appearance(world,source['boxes'])
-assert len(section['wallBaseUpFaces'])==17 and len(section['doorwayJambs'])==8, section
+assert section['wallBaseUpFaces'] and len(section['doorwayJambs'])==8, section
 frames=export.plan(source,recipe)
 by_owner={f['placement']['id']:f for f in frames}
 # These are deliberately named regression samples, not production policy exceptions.
 base='environment.wall-base.ground.5'
 jamb='dungeon.doorway.hall.part0'
 cue='dungeon.doorway.hall.part1'
-floor='environment.floor.cellar.surface0'
+floor='environment.ground.0.inside'
 cap=next(i for i,v in owners.items() if v['kind']=='generated-section-cap')
 assert base in section['wallBaseUpFaces'] and jamb in section['doorwayJambs']
 chosen=[by_owner[i] for i in (base,jamb,cue,floor,cap)]

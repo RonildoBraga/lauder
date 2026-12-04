@@ -88,11 +88,11 @@ struct InteriorMembershipTests {
       #expect(!membership.inside, "Solid-wall contact cannot inherit doorway room eligibility")
     }
     var membership = InteriorMembership(position: [-2, -1], level: .upper)
-    #expect(membership.inside)
+    #expect(!membership.inside, "No upper-floor room exists in the current house")
     membership.update(position: [4, 4], level: .upper)
     #expect(!membership.inside, "An outdoor upper terrace is not an interior")
     membership.update(position: [-14, -4], level: .cellar)
-    #expect(membership.inside)
+    #expect(!membership.inside, "No cellar room exists in the current house")
     membership.update(position: [2.1, 0.75], level: .cellar)
     #expect(!membership.inside, "Ground door links cannot expose a cellar")
   }

@@ -25,9 +25,9 @@ Use Swift 6 language mode and the selected toolchain's `swift format` with `appl
 
 ## Rules and presentation
 
-Input is sampled once into the shared rules. Accepted commands and the fixed-step simulation determine action timing, movement, stamina, contacts and progression. Presentation consumes the resulting state/events; rendered pixels, warnings and animation frames cannot award damage. Both sentries share resources while retaining independent state. Attack warnings are clipped to valid floors/scenery and cached; sound consumes drained events once.
+Input is sampled once into the shared rules. Accepted commands and the fixed-step simulation determine action timing, movement, stamina, contacts and progression. Presentation consumes the resulting state/events; rendered pixels, warnings and animation frames cannot award damage. Both sentries share resources while retaining independent state. Attack warnings are clipped to valid floors/scenery and cached; sound consumes drained events once. Accepted enemy preparations emit their profile-specific cue once, before the swing. A small immediate audio consumer retains a bounded voice per cue, mixes with other audio and drops interrupted sounds rather than queuing or replaying them.
 
-The saved house supplies aligned cellar/ground/upper geometry, stairs and section metadata. Runtime movement, navigation, interior membership and camera-cutaway algorithms consume that checked data. Keep floors and routes freely traversable; danger comes from pursuing enemies, not artificial combat gates. The [walkthrough](gameplay-script.md) owns the playable route.
+The saved house supplies one ground floor, connected rooms, a roof and section metadata. The reusable level schema can describe ramps and additional floors, but the playable source has neither; navigation indexes only authored floors. Runtime movement, navigation, interior membership and camera-cutaway algorithms consume that checked data. Keep floors and routes freely traversable; danger comes from pursuing enemies, not artificial combat gates. The [walkthrough](gameplay-script.md) owns the playable route.
 
 ## Rendering and asset ownership
 
@@ -51,4 +51,4 @@ Run the [standard check](../CONTRIBUTING.md#validation), actual optimized Releas
 
 Logical atlas bytes are not GPU residency or battery cost. Record actual physical-device appearance, affected controls, sustained frame/GPU timing, memory and thermal conditions before claiming support or efficiency. The maintainer removed native retention as a cleanup gate; this does not turn unmeasured sprite performance into a pass.
 
-Downloaded CC0 sounds chosen for later use sit unpackaged in the [sound library](../sounds/README.md), checked against its manifest. [History](history/README.md) preserves retired experiments and source-bound delivery evidence; it is not current implementation guidance.
+Downloaded CC0/CC BY sounds chosen for later audition sit unpackaged in the [sound library](../sounds/README.md), checked against its manifest. [History](history/README.md) preserves retired experiments and source-bound delivery evidence; it is not current implementation guidance.

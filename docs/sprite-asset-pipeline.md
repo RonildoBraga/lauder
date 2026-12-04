@@ -14,7 +14,7 @@ Keep the existing top-level responsibilities: `blender/` holds editable sources/
 
 ## Level authoring
 
-Edit the saved house through its [authoring guide](../blender/levels/house/README.md). Preserve aligned cellar, ground and upper footprints, stairs, openings, section IDs and independent wall/floor/roof owners. Floor-isolation presets affect inspection only; export must evaluate the complete source and restore editor flags. Use a separate headless process or scratch copy; do not save the open artist document as an export side effect.
+Edit the saved house through its [authoring guide](../blender/levels/house/README.md). Preserve the single ground-floor footprint, clear openings, section IDs and independent wall/floor/roof owners. Additional floors and stairs are absent from the current saved world. Floor-isolation presets affect inspection only; export must evaluate the complete source and restore editor flags. Use a separate headless process or scratch copy; do not save the open artist document as an export side effect.
 
 The world basis is Blender `(x,y,z)` to runtime `(-x,z,y)` in metres. Spatial exports use the existing six-decimal metre grid and checked transforms. The bounded schema supports the existing box geometry, primitive materials and −1/0/1 floors; this migration does not introduce arbitrary mesh collision, navigation baking, streaming or a second spatial framework.
 
@@ -44,7 +44,7 @@ Ordinary terrain/cues may retain simple 3D materials and shadowless outdoor ligh
 
 Capture each visual owner at its actual world placement in the full physical house. Identical geometry near different candles can require different pixels. Other static geometry remains an occluder while invisible to the camera; this is separate from the runtime cutaway policy. Preserve the owner's local capture basis, geometry, bounds and section parent.
 
-Share house pixels only after proving equality. Keep every instance's transform, depth and visibility metadata independent. Do not bake a particular camera-cut state or movable door into the floor. Verify the outside/inside doorway boundary, both stairs, all floors and restored cutaways with actual rendered controls. An outside cutaway must not reveal interior props or actors.
+Share house pixels only after proving equality. Keep every instance's transform, depth and visibility metadata independent. Do not bake a particular camera-cut state or movable door into the floor. Verify the outside/inside doorway boundary, the ground rooms, objective/recovery props and restored cutaways with actual rendered controls. An outside cutaway must not reveal interior props or actors.
 
 Capture unlit caps, context strips and cues with pure Emission, Standard view transform, no exposure offset and no denoising. This retains declared sRGB colours; a denoiser can corrupt tiny constant-colour cues. Verify lights-on/off pixel equality so a sealing image cannot reflect interior candle patterns. Lit surfaces retain AgX, the resolved exposure and denoising; record both actual pipelines.
 

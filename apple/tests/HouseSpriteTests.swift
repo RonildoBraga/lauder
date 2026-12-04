@@ -25,7 +25,7 @@
         capture.frames.count <= snapshot.boxes.count, "Every capture must have a live owner")
       for required in [
         "environment.section.house.cap", "environment.workshop-mark",
-        "environment.service-mark", "environment.stairs.0", "environment.stairs.1",
+        "environment.service-mark",
         "environment.section.house.opening.house-entrance", "environment.doorstep.house-entrance",
       ] {
         #expect(snapshot.boxes.contains { $0.id == required }, "Missing house owner: \(required)")
@@ -33,13 +33,12 @@
       #expect(snapshot.boxes.contains { $0.id.hasPrefix("dungeon.shortcut.closed.part") })
       #expect(snapshot.boxes.contains { $0.id.hasPrefix("dungeon.doorway.") })
       #expect(snapshot.boxes.contains { $0.id.hasPrefix("environment.roof.part") })
-      #expect(snapshot.boxes.contains { $0.id.hasPrefix("environment.floor.upper.surface") })
-      #expect(snapshot.boxes.contains { $0.id.hasPrefix("environment.floor.cellar.surface") })
-      #expect(!snapshot.boxes.contains { $0.id.hasSuffix(".outside") })
-      let upper = try #require(stage.root.findEntity(named: "environment.floor.upper"))
       #expect(
-        upper.children.contains { $0 is ModelEntity && $0.name.isEmpty },
-        "Capture identities must not rename the original floor models")
+        !snapshot.boxes.contains {
+          $0.id.contains(".upper") || $0.id.contains(".cellar") || $0.id.contains(".stairs.")
+        })
+      #expect(!snapshot.boxes.contains { $0.id.hasSuffix(".outside") })
+
     }
 
     @Test func missingOrChangedActualGeometryFailsBeforeAnyOwnerIsReplaced() throws {

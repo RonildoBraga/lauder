@@ -10,9 +10,9 @@ struct SpriteLightingTests {
   ) -> SpriteLighting {
     .init(
       version: 1, outsideColour: [1, 0.8, 0.6], minimum: 0.1,
-      floors: DungeonLayout.Level.allCases.map { level in
-        .init(
-          level: level.rawValue, origin: origin, cellSize: 1, width: size, height: size,
+      floors: DungeonLayout.levels.map { floor in
+        SpriteLighting.Floor(
+          level: floor.id.rawValue, origin: origin, cellSize: 1, width: size, height: size,
           colours: colours ?? Array(repeating: [0.4, 0.5, 0.6], count: size * size),
           valid: valid ?? Array(repeating: true, count: size * size))
       })
@@ -56,7 +56,7 @@ struct SpriteLightingTests {
   @Test func malformedOrUnboundedFieldsFailBeforeRendering() throws {
     let baseline: [String: Any] = [
       "version": 1, "outsideColour": [1, 1, 1], "minimum": 0.1,
-      "floors": [-1, 0, 1].map { level in
+      "floors": [0].map { level in
         [
           "level": level, "origin": [6, 6], "cellSize": 1, "width": 2, "height": 2,
           "colours": Array(repeating: [0.5, 0.5, 0.5], count: 4),
@@ -93,28 +93,7 @@ struct SpriteLightingTests {
     #expect(colour == SIMD3(1, 0.8, 0.6))
   }
 
-  @Test func stairTintBlendsItsTwoFloorsAndTransitionsAreSmoothed() throws {
-    let colours: [[Float]] = [[0.2, 0.2, 0.3], [0.4, 0.4, 0.4], [0.6, 0.5, 0.4]]
-    let field = SpriteLighting(
-      version: 1, outsideColour: [1, 0.8, 0.6], minimum: 0.1,
-      floors: DungeonLayout.Level.allCases.map { level in
-        .init(
-          level: level.rawValue, origin: [-20, -10], cellSize: 0.5, width: 51, height: 31,
-          colours: Array(repeating: colours[level.rawValue + 1], count: 51 * 31),
-          valid: Array(repeating: true, count: 51 * 31))
-      })
-    try field.validate()
-    for stair in DungeonLayout.stairs {
-      let fighter = DuelFighter(
-        position: (stair.start + stair.end) / 2,
-        location: .init(level: stair.from, stair: stair.id), yaw: 0, health: 100)
-      let from = colours[stair.from.rawValue + 1]
-      let to = colours[stair.to.rawValue + 1]
-      let expected = SIMD3((from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2)
-      #expect(
-        simd_distance(field.colour(for: fighter, inside: true, shortcutOpen: false), expected)
-          < 0.00001)
-    }
+  @Test func indoorOutdoorTintTransitionsAreSmoothed() throws {
     let simple = lighting()
     let fighter = DuelFighter(position: [6.5, 6.5], yaw: 0, health: 100)
     var state = SpriteLighting.TintState()

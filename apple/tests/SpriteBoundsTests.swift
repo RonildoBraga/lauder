@@ -102,7 +102,6 @@
         try #require(simd_distance(run.hero.position, target) < 0.055)
       }
       let wall = try #require(stage.root.findEntity(named: "environment.wall-top.ground.6"))
-      let upper = try #require(stage.root.findEntity(named: "environment.floor.upper"))
       let contact =
         DungeonLayout.groundWalls[6].bounds.maximum.x + DuelArena.radius + PartyMotion.skin
       var contactFrames = 0
@@ -124,8 +123,7 @@
           let opaque =
             wall.isEnabledInHierarchy
             && (wall.components[OpacityComponent.self]?.opacity ?? 1) == 1
-            && stage.environmentRoofVisible && upper.isEnabledInHierarchy
-            && (upper.components[OpacityComponent.self]?.opacity ?? 1) == 1
+            && stage.environmentRoofVisible
           if !opaque { unstableFrames += 1 }
           if let previous, previous != opaque { changes += 1 }
           previous = opaque

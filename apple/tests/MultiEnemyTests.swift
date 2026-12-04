@@ -34,46 +34,6 @@ struct MultiEnemyTests {
     #expect(duel.outcome == .lost && duel.hero.health == 0 && duel.hitsTaken >= 2)
   }
 
-  @Test func nearbyHorizontalCoordinatesOnDifferentFloorsCannotHitOrFocusThroughTheSlab() {
-    var duel = DuelSimulation(
-      heroPosition: [-3, -1.5],
-      heroLocation: DuelLocation(level: .upper), enemyEnabled: false, endsOnEnemyDefeat: false)
-    duel.useHouse(shortcutOpen: false)
-    duel.beginEncounter(at: [-3, -2.4], leash: 20, firstAttack: .sweep, id: 0)
-    duel.step(.init(attackPressed: true, focusPressed: true), deltaTime: DuelSimulation.fixedStep)
-    for _ in 0..<90 { duel.step(.neutral, deltaTime: DuelSimulation.fixedStep) }
-    #expect(!duel.isFocused && duel.hitsLanded == 0 && duel.hitsTaken == 0)
-    #expect(
-      duel.hero.health == 100 && duel.opponents[0].fighter.health == DuelSimulation.enemyMaxHealth)
-  }
-
-  @Test func theSameLivingGuardActuallyClimbsToTheHeroWithoutTeleportingOrResetting() throws {
-    var duel = DuelSimulation(
-      heroPosition: [-4, -3], heroLocation: DuelLocation(level: .upper),
-      enemyEnabled: false, endsOnEnemyDefeat: false)
-    duel.useHouse(shortcutOpen: false)
-    duel.beginEncounter(at: [-2, -1.5], leash: 5.5, firstAttack: .sweep, id: 0)
-    var sawRamp = false
-    var reachedUpper = false
-    var previousElevation: Float = 0
-    for _ in 0..<2400 where duel.outcome == .fighting {
-      duel.step(
-        .init(guardHeld: true, focusPressed: duel.canFocusEnemy && !duel.isFocused),
-        deltaTime: DuelSimulation.fixedStep)
-      let enemy = try #require(duel.opponents.first).fighter
-      let elevation = enemy.location.elevation(at: enemy.position)
-      #expect(abs(elevation - previousElevation) < 0.08, "pursuit must walk the ramp continuously")
-      #expect(enemy.health == DuelSimulation.enemyMaxHealth)
-      previousElevation = elevation
-      sawRamp = sawRamp || enemy.location.stair == 0
-      if enemy.location.level == .upper && enemy.location.stair == nil {
-        reachedUpper = true
-        break
-      }
-    }
-    #expect(sawRamp && reachedUpper && duel.outcome == .fighting)
-  }
-
   @Test func bothRoomGuardsRemainAlertAsTheHeroCrossesTheHouse() throws {
     var run = DungeonRun()
     for point: SIMD2<Float> in [

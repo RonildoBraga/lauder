@@ -12,7 +12,7 @@ final class GameWorld {
   let session = GameSession()
   private(set) var run = DungeonRun()
   var simulation: DuelSimulation { run.simulation }
-  private(set) var observation = "Recover the cellar supplies and bring them outside."
+  private(set) var observation = "Recover the rear-room supplies and bring them outside."
   private(set) var retries = 0
   private(set) var hasReceivedInput = false
 
@@ -235,6 +235,7 @@ final class GameWorld {
       session.togglePause()
       controls.requireNeutralInput()
       cancelPending()
+      if session.mode == .exploring, isActive { stage.resumeFeedbackForUserInput() }
       return
     }
     if mode == .paused {
@@ -247,6 +248,7 @@ final class GameWorld {
           session.togglePause()
           controls.requireNeutralInput()
           cancelPending()
+          if isActive { stage.resumeFeedbackForUserInput() }
         }
       } else {
         session.movePauseChoice(by: input.menuMove)
@@ -267,6 +269,9 @@ final class GameWorld {
       return
     }
     wasReady = true
+    if isActive, input.attackPressed || input.dodgePressed || input.focusPressed {
+      stage.resumeFeedbackForUserInput()
+    }
     if input.focusPressed {
       pendingFocus = true
       pendingAttack = false
@@ -323,13 +328,13 @@ final class GameWorld {
         observation =
           run.enemies.count > 1
           ? "More enemies alerted. Keep space and an escape route."
-          : "Enemy alerted. It can follow through rooms and stairs."
+          : "Enemy alerted. It can follow through the rooms."
       case .encounterCleared: observation = "Passage clear. Explore before moving on."
       case .healed: observation = "Medical reserve used. Health recovered for this attempt."
       case .suppliesRecovered:
-        observation = "Cellar supplies secured. Return to the southwest street exit."
+        observation = "Rear-room supplies secured. Return to the southwest street exit."
       case .shortcutOpened:
-        observation = "West service door opened. The rear route reaches the cellar."
+        observation = "West service door opened. The rear route reaches the supplies."
       case .finished(.won): observation = "Supplies brought safely outside. Mission complete."
       case .finished(.lost): observation = "Return to the checkpoint and try another approach."
       default: break

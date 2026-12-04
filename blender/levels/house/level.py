@@ -70,7 +70,7 @@ def validate(data):
     site=layout["siteBounds"]
     require(contains_rect(site,layout["buildingBounds"]), "Building outside site")
     require(set(layout["anchors"]) == {"heroSpawn", "firstEntry", "secondEntry", "healingPosition", "suppliesPosition",
-                                      "exitPosition", "upperDiscovery"}, "Missing mission anchor")
+                                      "exitPosition", "shortcutControl"}, "Missing mission anchor")
     require(set(layout["areas"]) == {"healingArea", "suppliesArea", "shortcutOpening", "exitArea"}, "Missing mission area")
     for value in layout["anchors"].values():
         vector(value, 2)
@@ -79,9 +79,9 @@ def validate(data):
         rect(value)
         require(contains_rect(site,value), "Interaction area outside site")
     require(set(layout["anchorLevels"]) == {"healing", "supplies", "exit"}
-            and set(layout["anchorLevels"].values()) <= LEVELS, "Invalid mission anchor level")
-    require({item["id"] for item in layout["levels"]} == LEVELS
-            and len(layout["levels"]) == 3, "Expected ground, upper and cellar")
+            and set(layout["anchorLevels"].values()) <= {item["id"] for item in layout["levels"]}, "Invalid mission anchor level")
+    declared = {item["id"] for item in layout["levels"]}
+    require(0 in declared and declared <= LEVELS and len(declared) == len(layout["levels"]), "Invalid declared floor identities")
     for level in layout["levels"]:
         require(type(level["elevation"]) in (int, float) and math.isfinite(level["elevation"])
                 and abs(level["elevation"]) <= 128, "Invalid elevation")
@@ -92,8 +92,8 @@ def validate(data):
         for wall in level["walls"]:
             validate_wall(wall)
     levels = {item["id"]:item for item in layout["levels"]}
-    require(levels[-1]["elevation"] < levels[0]["elevation"] < levels[1]["elevation"],
-            "Floor elevations must be ordered and distinct")
+    elevations = [levels[key]["elevation"] for key in sorted(levels)]
+    require(all(a < b for a,b in zip(elevations,elevations[1:])), "Floor elevations must be ordered and distinct")
     for pickup in ("healing", "supplies"):
         point, area = layout["anchors"][pickup+"Position"], layout["areas"][pickup+"Area"]
         require(area[0] <= point[0] <= area[2] and area[1] <= point[1] <= area[3],
@@ -104,18 +104,18 @@ def validate(data):
                 "Pickup area must be supported by its declared floor")
     validate_wall(layout["gate"])
     require(0 < len(layout["interiorVolumes"]) <= 64
-            and {v["level"] for v in layout["interiorVolumes"]} == LEVELS,
+            and {v["level"] for v in layout["interiorVolumes"]} == declared,
             "Each house floor needs an interior volume")
     for volume in layout["interiorVolumes"]:
-        require(volume["level"] in LEVELS, "Invalid interior level")
+        require(volume["level"] in declared, "Invalid interior level")
         rect(volume["bounds"])
         require(contains_rect(site,volume["bounds"]), "Interior volume outside site")
     stairs = layout["stairs"]
-    require([s["id"] for s in stairs] == list(range(len(stairs))) and stairs, "Invalid stair identities")
+    require([s["id"] for s in stairs] == list(range(len(stairs))), "Invalid stair identities")
     for stair in stairs:
         vector(stair["start"], 2)
         vector(stair["end"], 2)
-        require(stair["from"] in LEVELS and stair["to"] in LEVELS and stair["from"] != stair["to"], "Invalid stair level link")
+        require(stair["from"] in declared and stair["to"] in declared and stair["from"] != stair["to"], "Invalid stair level link")
         require(stair["start"][0] == stair["end"][0]
                 and abs(stair["start"][1] - stair["end"][1]) > 0.1
                 and stair["width"] > 0.8, "Only nonempty Z-aligned stairs are supported")
@@ -142,7 +142,7 @@ def validate(data):
     for encounter in encounters:
         vector(encounter["home"], 2)
         rect(encounter["activation"])
-        require(encounter["level"] in LEVELS and encounter["leash"] > 0
+        require(encounter["level"] in declared and encounter["leash"] > 0
                 and encounter["firstAttack"] in ("sweep", "thrust"), "Invalid encounter metadata")
     presentation = data["presentation"]
     require(set(presentation) == {"environment", "stage"}, "Invalid presentation domains")
@@ -151,8 +151,7 @@ def validate(data):
         validate_nodes(domain["nodes"])
     env_ids = {node["id"] for node in env["nodes"]}
     stage_ids = {node["id"] for node in stage["nodes"]}
-    for key in ("roof", "cellarContext"):
-        require(env[key] in env_ids, "Missing environment group")
+    require(env["roof"] in env_ids, "Missing environment group")
     for key, id_key in (("floors", "level"), ("walls", "level"), ("stairs", "id")):
         require(len({item[id_key] for item in env[key]}) == len(env[key]), "Duplicate visibility owner")
         for item in env[key]:

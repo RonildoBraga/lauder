@@ -1,4 +1,3 @@
-import AVFAudio
 import RealityKit
 import UIKit
 import simd
@@ -7,6 +6,19 @@ enum CombatSound: String, CaseIterable {
   case swordSwing = "sword-swing"
   case strikeBody = "strike-body"
   case strikeBlock = "strike-block"
+  case prepareSweep = "prepare-sweep"
+  case prepareThrust = "prepare-thrust"
+
+  static func cue(for event: DuelEvent) -> CombatSound? {
+    switch event {
+    case .prepared(.sweep): .prepareSweep
+    case .prepared(.thrust): .prepareThrust
+    case .swung: .swordSwing
+    case .hit: .strikeBody
+    case .blocked, .guardBroken: .strikeBlock
+    default: nil
+    }
+  }
 }
 
 /// Plain geometry and sound consume authoritative phases/events; they never award a hit.
@@ -292,14 +304,12 @@ final class DuelStage {
         return SectionCutaway.Body(
           at: [guardFighter.position.x, elevation, guardFighter.position.y])
       }
-      // Match normal gameplay's storey policy; the old calibration restored ground bars
-      // over the cellar even though the live game hides them.
-      for frame in doorwayFrames { frame.isEnabled = fighter.location.level != .cellar }
+      for frame in doorwayFrames { frame.isEnabled = fighter.location.level == .ground }
       environment.presentCalibration(
         fighter: fighter, projection: projection,
         // Both depth arms use the same pose-independent body and section visibility.
         forceFullExterior: forceFullExterior, threats: threats)
-      shortcutDoor.isEnabled = !shortcutOpen && fighter.location.level != .cellar
+      shortcutDoor.isEnabled = !shortcutOpen && fighter.location.level == .ground
       applyLighting(
         hero: fighter,
         heroInside: InteriorMembership(position: fighter.position, level: fighter.location.level)
@@ -356,9 +366,9 @@ final class DuelStage {
   private let suppliesRecovered = Entity()
   private let healingAvailable = Entity()
   private let healingSpent = Entity()
-  private let upperControl = Entity()
-  private let upperControlLocked = Entity()
-  private let upperControlOpen = Entity()
+  private let shortcutControl = Entity()
+  private let shortcutControlLocked = Entity()
+  private let shortcutControlOpen = Entity()
   private let exitMarker = Entity()
   private let exitLocked = Entity()
   private let exitReady = Entity()
@@ -418,7 +428,7 @@ final class DuelStage {
       return kind == .sweep ? "sweep" : "thrust"
     }
   }
-  private var players: [CombatSound: AVAudioPlayer] = [:]
+  private let feedback = CombatFeedback()
 
   init(style: MannequinStyle = .current) {
     hero = Self.figure(
@@ -447,16 +457,6 @@ final class DuelStage {
     let lighting = WorldDefinition.shared.lighting
     addLight(lighting.key, role: "key")
     addLight(lighting.fill, role: "fill")
-    for sound in CombatSound.allCases {
-      guard let url = Bundle.main.url(forResource: sound.rawValue, withExtension: "wav"),
-        let player = try? AVAudioPlayer(contentsOf: url)
-      else {
-        preconditionFailure("A checked combat sound could not load: \(sound.rawValue)")
-      }
-      player.volume = 0.35
-      player.prepareToPlay()
-      players[sound] = player
-    }
   }
 
   private func addLight(_ specification: WorldDefinition.Lighting.Light, role: String) {
@@ -547,22 +547,22 @@ final class DuelStage {
         visual.key = nil
       }
     }
-    shortcutDoor.isEnabled = !run.shortcutOpen && run.visibilityLevel != .cellar
+    shortcutDoor.isEnabled = !run.shortcutOpen && run.visibilityLevel == .ground
     let atHealingLevel = run.currentLevel == DungeonLayout.healingLevel
     let atSuppliesLevel = run.currentLevel == DungeonLayout.suppliesLevel
     suppliesAvailable.isEnabled = !run.suppliesRecovered && atSuppliesLevel
     suppliesRecovered.isEnabled = run.suppliesRecovered && atSuppliesLevel
     healingAvailable.isEnabled = !run.healingUsed && atHealingLevel
     healingSpent.isEnabled = run.healingUsed && atHealingLevel
-    upperControl.isEnabled = run.currentLevel == .upper
-    upperControlLocked.isEnabled = !run.shortcutOpen
-    upperControlOpen.isEnabled = run.shortcutOpen
+    shortcutControl.isEnabled = run.currentLevel == .ground
+    shortcutControlLocked.isEnabled = !run.shortcutOpen
+    shortcutControlOpen.isEnabled = run.shortcutOpen
     exitMarker.isEnabled = run.currentLevel == DungeonLayout.exitLevel && !run.isOnStairs
     exitLocked.isEnabled = !run.suppliesRecovered
     exitReady.isEnabled = run.suppliesRecovered
-    for frame in doorwayFrames { frame.isEnabled = run.visibilityLevel != .cellar }
+    for frame in doorwayFrames { frame.isEnabled = run.visibilityLevel == .ground }
     for (id, marker) in clearedMarkers {
-      marker.isEnabled = run.clearedEncounters.contains(id) && run.visibilityLevel != .cellar
+      marker.isEnabled = run.clearedEncounters.contains(id) && run.visibilityLevel == .ground
     }
     applyLighting(
       hero: run.hero, heroInside: run.heroInsideBuilding, opponents: visible,
@@ -698,8 +698,8 @@ final class DuelStage {
       "shortcutDoor": shortcutDoor, "suppliesAvailable": suppliesAvailable,
       "suppliesRecovered": suppliesRecovered,
       "healingAvailable": healingAvailable, "healingSpent": healingSpent,
-      "upperControl": upperControl,
-      "upperControlLocked": upperControlLocked, "upperControlOpen": upperControlOpen,
+      "shortcutControl": shortcutControl,
+      "shortcutControlLocked": shortcutControlLocked, "shortcutControlOpen": shortcutControlOpen,
       "exitMarker": exitMarker, "exitLocked": exitLocked, "exitReady": exitReady,
     ]
     let replacement = Dictionary(
@@ -713,30 +713,16 @@ final class DuelStage {
     }
   }
 
-  func play(_ events: [DuelEvent]) {
-    for event in events {
-      let sound: CombatSound?
-      switch event {
-      case .swung: sound = .swordSwing
-      case .hit: sound = .strikeBody
-      case .blocked, .guardBroken: sound = .strikeBlock
-      default: sound = nil
-      }
-      guard let sound, let player = players[sound] else { continue }
-      player.currentTime = 0
-      player.play()
-    }
-  }
+  func play(_ events: [DuelEvent]) { feedback.play(events) }
+
+  func resumeFeedbackForUserInput() { feedback.resumeAfterUserInput() }
 
   func stopFeedback() {
     for visual in enemies.values {
       hideWarning(visual)
       visual.key = nil
     }
-    for player in players.values {
-      player.stop()
-      player.currentTime = 0
-    }
+    feedback.stop()
   }
 
   private func presentWarning(_ fighter: DuelFighter, fighting: Bool, visual: EnemyVisual) {

@@ -43,134 +43,15 @@ struct EnvironmentVisibilityTests {
     #expect(fade.opacity == 1)
   }
 
-  @Test func onlyStairsConnectedToTheVisibleFloorRemainVisible() {
+  @Test func groundFloorRemainsVisibleWhileMembershipOwnsRoofVisibility() {
     var state = EnvironmentVisibility()
-    for level in DungeonLayout.Level.allCases {
-      state.update(level: level, insideBuilding: true)
-      for stair in DungeonLayout.stairs {
-        #expect(state.hidesStair(stair) == (level != stair.from && level != stair.to))
-      }
+    for inside in [false, true, false] {
+      state.update(level: .ground, insideBuilding: inside)
+      #expect(state.hidesRoof == inside)
+      #expect(!state.hidesStorey(.ground))
     }
-  }
-
-  #if DEBUG
-    @Test func actualCellarCutawayHidesTheUpstairsRampAndRestoresItOnRestart() throws {
-      let world = GameWorld()
-      let runner = try #require(PlaytestRunner(scenario: "outdoor-journey"))
-      let context = try #require(world.root.findEntity(named: "environment.cellar-context"))
-      #expect(!context.isEnabledInHierarchy)
-      var movingCellarFrames = 0
-      var overlapFrames = 0
-      var previousCellarPosition: SIMD2<Float>?
-      for _ in 0..<(60 * 150) {
-        let input = runner.input(world: world)
-        world.update(raw: input, deltaTime: 1 / 60)
-        runner.record(world: world, deltaTime: 1 / 60, milliseconds: 0)
-        if world.run.visibilityLevel == .cellar {
-          if let previous = previousCellarPosition,
-            simd_distance(previous, world.run.hero.position) > 0.001
-          {
-            movingCellarFrames += 1
-          }
-          previousCellarPosition = world.run.hero.position
-          let body = SIMD3<Float>(
-            world.run.hero.position.x, world.run.heroElevation, world.run.hero.position.y)
-          let projection = world.projection(aspect: 2)
-          let overlapping = context.children.filter(\.isEnabledInHierarchy).contains { line in
-            let bounds = line.visualBounds(relativeTo: world.root)
-            return EnvironmentPresentation.contextOverlapsBody(
-              minimum: bounds.min, maximum: bounds.max, body: body, projection: projection)
-          }
-          if overlapping { overlapFrames += 1 }
-        }
-        if world.run.currentLevel == .cellar && !world.run.isOnStairs && world.run.suppliesRecovered
-        {
-          break
-        }
-        if runner.isFinished { break }
-      }
-      try #require(world.run.currentLevel == .cellar && !world.run.isOnStairs)
-      #expect(movingCellarFrames > 10, "the contour is checked during actual cellar movement")
-      #expect(
-        overlapFrames == 0, "no enabled contour may overlap the projected body, even mid-fade")
-      for _ in 0..<60 { world.update(raw: .init(), deltaTime: 1 / 60) }
-      let upstairs = try #require(world.root.findEntity(named: "environment.stair-group.0"))
-      let cellar = try #require(world.root.findEntity(named: "environment.stair-group.1"))
-      let upstairsRamp = try #require(upstairs.findEntity(named: "environment.stairs.0"))
-      let upstairsTread = try #require(upstairs.findEntity(named: "environment.tread.0.6"))
-      #expect(!upstairs.isEnabledInHierarchy)
-      #expect(!upstairsRamp.isEnabledInHierarchy && !upstairsTread.isEnabledInHierarchy)
-      #expect(cellar.isEnabledInHierarchy)
-      let hero = try #require(world.root.findEntity(named: "duel.hero"))
-      #expect(hero.isEnabledInHierarchy && abs(hero.position.y + 3) < 0.0001)
-      #expect(context.isEnabledInHierarchy)
-      #expect(context.components[OpacityComponent.self] == nil, "the settled contour is opaque")
-      let visibleLines = context.children.filter(\.isEnabledInHierarchy)
-      #expect(!visibleLines.isEmpty, "the cellar retains its position relative to the house")
-      let projection = world.projection(aspect: 2)
-      for line in context.children {
-        #expect(line.components[CollisionComponent.self] == nil)
-        let bounds = line.visualBounds(relativeTo: world.root)
-        #expect(bounds.min.y >= 0 && bounds.max.y < 0.04)
-        if line.isEnabledInHierarchy {
-          #expect(line.components[OpacityComponent.self] == nil)
-          #expect(
-            !EnvironmentPresentation.contextOverlapsBody(
-              minimum: bounds.min, maximum: bounds.max, body: hero.position, projection: projection)
-          )
-        }
-      }
-      world.restart()
-      #expect(
-        !upstairs.isEnabledInHierarchy && !cellar.isEnabledInHierarchy,
-        "Restart seals the outside house")
-      #expect(!context.isEnabledInHierarchy)
-      #expect(world.run.currentLevel == .ground && world.run.heroElevation == 0)
-    }
-  #endif
-
-  @Test func cellarContourProtectionCoversTheGapsBetweenSparsePointRays() throws {
-    for span: Float? in [WorldCamera.orthographicHeight(forPitch: 35), nil] {
-      let body = SIMD3<Float>(-12.5, -3, -4)
-      let rig = CameraRig(
-        offset: WorldCamera.offset, fieldOfView: WorldCamera.fieldOfView, over: [body.x, body.z],
-        orthographicHeight: span, elevation: body.y)
-      let projection = rig.projection(aspect: 2)
-      let betweenSamples = body + [0, 1.35, 0]
-      let screen = try #require(projection.screen(ofWorld: betweenSamples))
-      let ray = try #require(projection.ray(atScreen: screen))
-      let atGround = ray.origin + ray.direction * ((0.015 - ray.origin.y) / ray.direction.y)
-      let size = SIMD3<Float>(0.4, 0.025, 0.065)
-      let minimum = atGround - size / 2
-      let maximum = atGround + size / 2
-      let sampled = [Float(0.15), 0.95, 1.7].map { body + SIMD3<Float>(0, $0, 0) }
-      #expect(
-        !raysObstruct(
-          minimum: minimum, maximum: maximum, points: sampled, projection: projection))
-      #expect(
-        EnvironmentPresentation.contextOverlapsBody(
-          minimum: minimum, maximum: maximum, body: body, projection: projection))
-      #expect(
-        !EnvironmentPresentation.contextOverlapsBody(
-          minimum: minimum + [10, 0, 0], maximum: maximum + [10, 0, 0], body: body,
-          projection: projection))
-    }
-  }
-
-  @Test func floorsAreSelectedByBuildingContextNotGlobalHeight() {
-    var state = EnvironmentVisibility()
-    state.update(level: .ground, insideBuilding: false)
-    #expect(!state.hidesRoof)
-    #expect(!state.hidesStorey(.ground) && !state.hidesStorey(.upper))
-    #expect(state.hidesStorey(.cellar))
-    state.update(level: .ground, insideBuilding: true)
-    #expect(state.hidesRoof && state.hidesStorey(.upper))
-    #expect(!state.hidesStorey(.ground))
-    state.update(level: .upper, insideBuilding: true)
-    #expect(state.hidesRoof && !state.hidesStorey(.upper))
-    state.update(level: .cellar, insideBuilding: true)
-    #expect(state.hidesRoof && state.hidesStorey(.upper) && state.hidesStorey(.ground))
-    #expect(!state.hidesStorey(.cellar))
+    #expect(DungeonLayout.levels.map(\.id) == [.ground])
+    #expect(DungeonLayout.stairs.isEmpty)
   }
 
   @Test func doorwayEligibilityComesFromGameplayAndDoesNotFlickerDuringStickNudges() throws {

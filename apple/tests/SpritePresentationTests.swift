@@ -117,13 +117,13 @@
       }
     }
 
-    @Test func capturedDepthSurfacesKeepTheActualGroundAcrossEveryCanvasAndStorey() async throws {
+    @Test func capturedDepthSurfacesKeepActualGroundAcrossEveryCanvas() async throws {
       let stage = DuelStage(style: .continuous)
       try await stage.enableSpritePilot()
       let pilot = stage.spritePilot!
-      for level in DungeonLayout.Level.allCases {
+      for level in DungeonLayout.levels.map(\.id) {
         for frame in pilot.resources.atlas.frames where frame.sample == 0 {
-          let position: SIMD2<Float> = level == .cellar ? [-12.5, -4] : [-3, -1.5]
+          let position: SIMD2<Float> = [-3, -1.5]
           let fighter = DuelFighter(
             position: position, location: DuelLocation(level: level),
             yaw: frame.yawDegrees * .pi / 180, health: 100)

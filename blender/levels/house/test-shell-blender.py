@@ -20,7 +20,7 @@ C = Matrix(((-1, 0, 0, 0), (0, 0, 1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
 LEVEL_NAMES = {0: "ground", 1: "upper", -1: "cellar"}
 # The #355 sprite migration removes the retired tracked-node list. Structural
 # geometry, sprite identities and cutaway ownership remain independently pinned below.
-BASELINE_SHA256 = "fe38296e13f643ba60dea2830d3ac904191e3d14cff319d134a4d628626bea51"
+BASELINE_SHA256 = "f7b0046c871bd2a772423c0c1d418fd02726a40f7060207d89a709c5596b4658"
 SOURCE, BASELINE, OUTPUT = (Path(value) for value in sys.argv[sys.argv.index("--") + 1:])
 EPSILON = 0.00005
 
@@ -152,7 +152,7 @@ class HouseShellTests(unittest.TestCase):
                              [(node["id"], node["parent"], node.get("spriteID")) for node in before["nodes"]])
         before = self.baseline["presentation"]["environment"]
         after = edited["presentation"]["environment"]
-        for key in ("walls", "roof", "stairs", "floors", "cellarContext", "openings"):
+        for key in ("walls", "roof", "stairs", "floors", "openings"):
             self.assertEqual(after[key], before[key], key)
         self.assertEqual([(row["node"], row["building"], row["exterior"], row["cut"]["levels"])
                           for row in after["wallTops"]],
@@ -193,18 +193,18 @@ class HouseShellTests(unittest.TestCase):
         self.assertEqual(canonical(read_scene()), BASELINE.read_bytes())
         self.assertEqual(editor_state(self.scene), before)
         self.assertEqual([layer.name for layer in self.scene.view_layers],
-                         ["All levels", "Cellar only", "Ground only", "Upper only"])
+                         ["Ground floor"])
 
     def test_pickup_source_anchors_areas_and_visuals_belong_to_their_own_floor(self):
         with complete_scene():
             data = read_scene()
-            for pickup, level, elevation in (("healing", 1, 3), ("supplies", -1, -3)):
+            for pickup, level, elevation in (("healing", 0, 0), ("supplies", 0, 0)):
                 anchor = self.control("marker.anchor."+pickup+"Position")
                 area = self.control("marker.area."+pickup+"Area")
                 self.assertEqual(data["layout"]["anchorLevels"][pickup], level)
                 self.assertAlmostEqual((C @ anchor.matrix_world.translation).y, elevation, places=5)
                 self.assertAlmostEqual(physical_bounds(area)[0][1], elevation, places=5)
-                collection = "Upper floor" if level == 1 else "Cellar"
+                collection = "Ground floor"
                 roles = ("healingAvailable", "healingSpent") if pickup == "healing" else ("suppliesAvailable", "suppliesRecovered")
                 for role in roles:
                     identity = data["presentation"]["stage"]["bindings"][role]
@@ -349,7 +349,7 @@ class HouseShellTests(unittest.TestCase):
     def test_locked_semantic_references_cannot_be_changed_behind_the_controls(self):
         mutations = (
             lambda: setattr(self.control("marker.buildingBounds").location, "x", 1),
-            lambda: setattr(self.control("marker.stair.0.end").location, "y", 1),
+            lambda: setattr(self.control("marker.interior.0").location, "y", 1),
         )
         for mutate in mutations:
             with self.subTest(mutation=mutate):
@@ -357,7 +357,7 @@ class HouseShellTests(unittest.TestCase):
                 mutate()
                 self.control("house.control.opening.hall")["width"] = 2.7
                 self.rejected_update_preserves_generated_and_editor_state()
-        for name, field in (("footprint", "bounds"), ("levels", "upper"), ("stairs", "upper_hole")):
+        for name, field in (("footprint", "bounds"), ("levels", "ground")):
             with self.subTest(reference=name):
                 self.load()
                 control = shell.control(self.scene, name)
@@ -399,10 +399,10 @@ class HouseShellTests(unittest.TestCase):
                 self.rejected_update_preserves_generated_and_editor_state()
 
     def test_managed_floor_collection_changes_are_refused_atomically(self):
-        target = self.control("visual.environment.environment.wall-top.upper.0")
+        target = self.control("visual.environment.environment.wall-top.ground.4")
         for collection in list(target.users_collection):
             collection.objects.unlink(target)
-        bpy.data.collections["Ground floor"].objects.link(target)
+        bpy.data.collections["Outdoors"].objects.link(target)
         before = self.snapshot()
         with self.assertRaisesRegex(ValueError, "collection"):
             read_scene()
@@ -430,7 +430,7 @@ class HouseShellTests(unittest.TestCase):
         self.assertEqual(canonical(read_scene()), BASELINE.read_bytes())
 
     def test_export_rejects_moved_generated_box_and_explicit_update_repairs_it(self):
-        target = self.control("visual.environment.environment.floor.upper.part0")
+        target = self.control("visual.environment.environment.ground.0.inside")
         before = self.snapshot()
         target.location.x += .05
         mutated = self.snapshot()
@@ -444,7 +444,7 @@ class HouseShellTests(unittest.TestCase):
         self.assertEqual(self.snapshot(), before)
 
     def test_malformed_generated_output_is_refused_before_any_other_box_is_updated(self):
-        identity = "visual.environment.environment.floor.upper.part0"
+        identity = "visual.environment.environment.ground.0.inside"
 
         def shear(obj):
             matrix = obj.matrix_world.copy()
@@ -478,9 +478,9 @@ class HouseShellTests(unittest.TestCase):
                 self.rejected_update_preserves_generated_and_editor_state()
 
     def test_explicit_update_restores_missing_floor_roof_and_wall_with_stable_ownership(self):
-        for identity in ("visual.environment.environment.floor.upper.part0",
+        for identity in ("visual.environment.environment.ground.0.inside",
                          "visual.environment.environment.roof.part0",
-                         "visual.environment.environment.wall-top.cellar.0"):
+                         "visual.environment.environment.wall-top.ground.5"):
             with self.subTest(identity=identity):
                 self.load()
                 before = self.snapshot()
@@ -491,10 +491,10 @@ class HouseShellTests(unittest.TestCase):
                 self.assertEqual(canonical(read_scene()), BASELINE.read_bytes())
                 self.assertEqual(self.snapshot(), before)
 
-    def test_rebuild_restores_every_managed_box_and_all_three_levels_from_shared_references(self):
+    def test_rebuild_restores_every_managed_box_and_the_single_floor_from_shared_references(self):
         before = self.snapshot()
         managed = json.loads(self.scene[shell.RECEIPT])["bindings"]
-        self.assertGreater(len(managed), 100)
+        self.assertGreater(len(managed), 50)
         for identity in managed:
             bpy.data.objects.remove(self.control(identity), do_unlink=True)
         with self.assertRaises(ValueError):

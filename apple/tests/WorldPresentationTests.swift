@@ -63,25 +63,20 @@ struct WorldPresentationTests {
     }
   }
 
-  @Test func aStairGroupOwnsItsTreadsOnceAndCannotOverlapAChildOwner() throws {
+  @Test func aStructuralPartCannotAcquireAnOverlappingAncestorSectionOwner() throws {
     let root = try document()
     let presentation = root["presentation"] as! [String: Any]
     let env = presentation["environment"] as! [String: Any]
     let nodes = env["nodes"] as! [[String: Any]]
-    let group = try #require(
-      nodes.first {
-        $0["name"] as? String == "environment.stair-group.0"
-      }?["id"] as? String)
-    let tread = try #require(
-      nodes.first {
-        $0["name"] as? String == "environment.tread.0.0"
-      }?["id"] as? String)
+    let part = try #require(nodes.first { $0["name"] as? String == "environment.roof.part0" })
+    let group = try #require(part["parent"] as? String)
+    let identity = try #require(part["id"] as? String)
     let section = env["section"] as! [String: Any]
     let pieces = section["pieces"] as! [[String: Any]]
-    var duplicate = try #require(pieces.first { $0["node"] as? String == group })
-    #expect(!pieces.contains { $0["node"] as? String == tread })
+    var duplicate = try #require(pieces.first { $0["node"] as? String == identity })
+    #expect(!pieces.contains { $0["node"] as? String == group })
     _ = try WorldPresentationDefinition.load(data: JSONSerialization.data(withJSONObject: root))
-    duplicate["node"] = tread
+    duplicate["node"] = group
     let data = try changed(
       environment { env in
         var section = env["section"] as! [String: Any]
@@ -184,10 +179,10 @@ struct WorldPresentationTests {
       },
       environment { env in
         var groups = env["floors"] as! [[String: Any]]
-        groups[1]["node"] = groups[0]["node"]
+        groups.append(groups[0])
         env["floors"] = groups
       },
-      environment { env in env["roof"] = env["cellarContext"] },
+      environment { env in env["roof"] = (env["floors"] as! [[String: Any]])[0]["node"] },
       environment { env in
         var openings = env["openings"] as! [[String: Any]]
         openings[0]["floor"] = env["roof"]
@@ -257,8 +252,8 @@ struct WorldPresentationTests {
   @MainActor @Test func actualImportedSceneKeepsSealedOwnershipAndSpriteCoverage() throws {
     let data = try JSONSerialization.data(withJSONObject: document(), options: [.sortedKeys])
     let definition = try WorldPresentationDefinition.load(data: data)
-    #expect(Set(definition.environment.floors.map(\.level)) == [-1, 0, 1])
-    #expect(Set(definition.environment.walls.map(\.level)) == [-1, 0, 1])
+    #expect(Set(definition.environment.floors.map(\.level)) == [0])
+    #expect(Set(definition.environment.walls.map(\.level)) == [0])
     #expect(Set(definition.environment.stairs.map(\.id)) == Set(DungeonLayout.stairs.map(\.id)))
     #if DEBUG
       let stage = DuelStage()

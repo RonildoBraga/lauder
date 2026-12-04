@@ -113,7 +113,8 @@
       let naturalGripGatePassed: Bool
       let maximumActiveEnemies: Int
       let attackingEnemyIDs: [Int]
-      let cellarPursuerIDs: [Int]
+      let roomPursuerIDs: [Int]
+      let roomAttackIDs: [Int]
     }
 
     let name: String
@@ -139,7 +140,8 @@
     private var warnedEnemies: Set<Int> = []
     private var maximumActiveEnemies = 0
     private var attackingEnemyIDs: Set<Int> = []
-    private var cellarPursuerIDs: Set<Int> = []
+    private var roomPursuerIDs: Set<Int> = []
+    private var roomAttackIDs: Set<Int> = []
     private var windupsObserved = 0
     private var windupsWarned = 0
     private var folder: URL?
@@ -492,52 +494,44 @@
       case 0:
         if let input = enterFirstRoom(world) { return input }
         completed = 1
-        mark("live guard before open stair escape")
+        mark("live guard before open hall escape")
         advance()
       case 1:
-        if var input = walk(world, through: [[0.8, 0.1], [0.8, -4.5], [-3, -4.5], [-3, -1.5]]) {
+        if var input = walk(world, through: [[-4, -1.8], [-8, -1.8], [-8, -3.5]]) {
           input.keyboardSprint = true
           return input
         }
-        guard world.run.currentLevel == .upper, !world.run.isOnStairs else {
-          fail("A live guard prevented the hero climbing upstairs", world: world)
-          return .init()
-        }
         completed = 2
-        mark("hero escapes upstairs without clearing the guard")
+        mark("hero escapes into hall without clearing the guard")
         advance()
       case 2:
-        if let enemy = world.run.enemies.first, enemy.fighter.location.level == .upper,
-          enemy.fighter.location.stair == nil
-        {
+        if let enemy = world.run.enemies.first, enemy.fighter.position.x < -6.6 {
           completed = 3
-          mark("same guard walks upstairs and continues pursuit")
+          mark("same guard crosses hall doorway and continues pursuit")
           advance()
         } else if stageSeconds > 18 {
-          fail("The guard never actually climbed upstairs", world: world)
+          fail("The guard never followed through the hall doorway", world: world)
         }
       case 3:
-        if var input = walk(
-          world, through: [[-4.8, 1.2], [-4.8, -4.5], [0.8, -4.5], [0.8, 0.1], [-3, 1.2]])
-        {
+        if var input = walk(world, through: [[-9.5, -3.5], [-9.5, -1], [-4, -1], [-3, 1.2]]) {
           input.keyboardSprint = true
           return input
         }
         advance()
       default:
-        if let enemy = world.run.enemies.first, enemy.fighter.location.level == .ground,
-          enemy.fighter.location.stair == nil, seenWarnings.count == 2
+        if let enemy = world.run.enemies.first, enemy.fighter.position.x > -5.5,
+          seenWarnings.count == 2
         {
           guard enemy.id == 0 && world.run.clearedEncounters.isEmpty && world.run.hero.health > 0
           else {
-            fail("Stair pursuit lost a living actor or awarded a clear", world: world)
+            fail("Room pursuit lost a living actor or awarded a clear", world: world)
             return .init()
           }
           completed = 4
-          mark("both actors return downstairs with the encounter intact")
+          mark("both actors return through the doorway with encounter intact")
           finish(world)
         } else if stageSeconds > 20 {
-          fail("The guard did not follow back downstairs", world: world)
+          fail("The guard did not return through the doorway", world: world)
         }
       }
       return .init(
@@ -551,10 +545,9 @@
         completed = 1
         advance()
       case 1:
-        if var input = walk(
+        if let input = walk(
           world, through: [[-4, 1.2], [-4, -1.8], [-10.1, -1.8], [-12, -1.8]])
         {
-          input.keyboardSprint = true
           return input
         }
         guard Set(world.run.enemies.map(\.id)) == [0, 1] else {
@@ -565,25 +558,26 @@
         mark("both room guards pursue together")
         advance()
       case 2:
-        if var input = walk(
-          world, through: [[-12.5, 0.4], [-15, 0.4], [-15, -5.65], [-12, -4]])
+        if let input = walk(
+          world, through: [[-13.5, 0.8]])
         {
-          input.keyboardSprint = true
           return input
         }
-        guard world.run.currentLevel == .cellar, !world.run.isOnStairs else {
-          fail("Multiple guards prevented the cellar escape", world: world)
+        guard world.run.currentLevel == .ground, !world.run.isOnStairs else {
+          fail("Multiple guards prevented the rear-room escape", world: world)
           return .init()
         }
         completed = 3
-        mark("hero reaches cellar with both guards still alerted")
+        mark("hero reaches rear room with both guards still alerted")
+        roomPursuerIDs.removeAll()
+        roomAttackIDs.removeAll()
         advance()
       case 3:
-        if cellarPursuerIDs == [0, 1], attackingEnemyIDs == [0, 1] {
-          mark("both guards descend and independently attack")
+        if roomPursuerIDs == [0, 1], roomAttackIDs == [0, 1] {
+          mark("both guards follow and independently attack")
           advance()
         } else if stageSeconds > 25 {
-          fail("Both guards did not reach and threaten the cellar", world: world)
+          fail("Both guards did not reach and threaten the rear room", world: world)
         }
         return .init(
           controllerFocus: !world.run.isFocused && frames.isMultiple(of: 2), keyboardGuard: true)
@@ -673,7 +667,7 @@
         mark("first room entered")
         advance()
       case 1:
-        // A real injury proves the direct cellar route does not silently grant upstairs recovery.
+        // A real injury proves the direct package route does not silently grant medicine.
         if world.simulation.hitsTaken == 0 { return .init() }
         if !world.run.clearedEncounters.contains(0) { return combatInput(world) }
         guard world.run.outcome == .fighting else {
@@ -699,38 +693,38 @@
         if let input = walk(
           world,
           through: [
-            [-11.8, -1.8], [-12.5, 0.3], [-15, 0.3], [-15, -5.65], [-12.5, -5.65],
+            [-11.8, -1.8], [-12.5, 0.3],
             DungeonLayout.suppliesPosition,
           ])
         {
           return input
         }
-        guard world.run.currentLevel == .cellar, !world.run.healingUsed,
+        guard world.run.currentLevel == .ground, !world.run.healingUsed,
           world.run.suppliesRecovered
         else {
           fail(
-            "The cellar must recover only supplies without granting upstairs recovery", world: world
+            "The rear room must recover supplies without granting optional medicine", world: world
           )
           return .init()
         }
         completed = 5
-        mark("cellar supplies recovered without upstairs medicine")
+        mark("rear-room supplies recovered without optional medicine")
         advance()
       case 5:
         if let input = walk(
           world,
           through: [
-            [-12.5, -5.65], [-15, -5.65], [-15, 0.3], [-15, 0.8], [-16.8, 0.8], [-16.8, -3],
+            [-16.8, 0.3], [-16.8, -3],
           ])
         {
           return input
         }
         guard world.run.currentLevel == .ground, world.run.shortcutOpen else {
-          fail("Cellar return or service shortcut did not open", world: world)
+          fail("Rear-room return or service shortcut did not open", world: world)
           return .init()
         }
         completed = 6
-        mark("cellar returned and service door opened")
+        mark("rear room returned and service door opened")
         advance()
       case 6:
         if let input = walk(
@@ -747,9 +741,9 @@
         }
         guard world.run.clearedEncounters.count == 2, !world.run.healingUsed,
           world.run.suppliesRecovered, world.run.shortcutOpen,
-          levelsVisited == Set([-1, 0]), minimumElevation <= -2.99
+          levelsVisited == Set([0]), minimumElevation == 0, maximumElevation == 0
         else {
-          fail("The direct supply mission did not finish without requiring upstairs", world: world)
+          fail("The direct supply mission did not finish without requiring medicine", world: world)
           return .init()
         }
         completed = 8
@@ -759,7 +753,7 @@
       return .init()
     }
 
-    /// Choose upstairs recovery after a real injury, then use its optional quieter return route.
+    /// Choose hall recovery after a real injury, then use its optional quieter return route.
     private func recoveryDetourInput(_ world: GameWorld) -> InputRules.Raw {
       switch stage {
       case 0:
@@ -775,35 +769,35 @@
           return .init()
         }
         completed = 2
-        mark("real injury leaves an upstairs recovery choice")
+        mark("real injury leaves a hall recovery choice")
         advance()
       case 2:
         if let input = walk(
           world,
           through: [
-            [-4, -1.8], [0.8, 0.1], [0.8, -4.55], [-3.5, -4.55],
-            DungeonLayout.healingPosition, [-3.5, -4.55], DungeonLayout.upperDiscovery,
+            [-4, -1.8], [-8, -1.8], DungeonLayout.healingPosition,
+            DungeonLayout.shortcutControl,
           ])
         {
           return input
         }
-        guard world.run.currentLevel == .upper, world.run.healingUsed,
+        guard world.run.currentLevel == .ground, world.run.healingUsed,
           world.run.hero.health == DuelSimulation.heroMaxHealth, !world.run.suppliesRecovered,
           world.run.shortcutOpen
         else {
           fail(
-            "Upstairs must heal the injury and open the route without awarding cellar supplies",
+            "Hall medicine must heal and open the route without awarding rear-room supplies",
             world: world)
           return .init()
         }
         completed = 3
-        mark("upstairs medicine heals and optional control opens rear route")
+        mark("hall medicine heals and optional control opens rear route")
         advance()
       case 3:
         if let input = walk(
           world,
           through: [
-            [-3.5, -4.55], [0.8, -4.55], [0.8, 0.1], [0.8, 1.2], [3.2, 1.2], [3.2, 5.2],
+            [-8, -1.8], [-4, -1.8], [0.8, 1.2], [3.2, 1.2], [3.2, 5.2],
           ])
         {
           return input
@@ -814,35 +808,34 @@
           return .init()
         }
         completed = 4
-        mark("recovery route returns to courtyard before cellar")
+        mark("recovery route returns to courtyard before supplies")
         advance()
       case 4:
         if let input = walk(
           world,
           through: [
-            [-20, 5.2], [-20, -3], [-17, -3], [-17, 0.8], [-15, 0.8], [-15, 0.3],
-            [-15, -5.65], [-12.5, -5.65], DungeonLayout.suppliesPosition,
+            [-20, 5.2], [-20, -3], [-17, -3], [-17, 0.3], DungeonLayout.suppliesPosition,
           ])
         {
           return input
         }
-        guard world.run.currentLevel == .cellar, world.run.suppliesRecovered,
+        guard world.run.currentLevel == .ground, world.run.suppliesRecovered,
           world.run.hero.health == DuelSimulation.heroMaxHealth, world.run.healingUsed,
           world.run.clearedEncounters == [0], world.run.activeEncounter == nil
         else {
           fail(
-            "The rear route must recover only the cellar package after upstairs healing",
+            "The rear route must recover the package after optional hall healing",
             world: world)
           return .init()
         }
         completed = 5
-        mark("rear route recovers cellar package after optional healing")
+        mark("rear route recovers rear-room package after optional healing")
         advance()
       case 5:
         if let input = walk(
           world,
           through: [
-            [-12.5, -5.65], [-15, -5.65], [-15, 0.3], [-15, 0.8], [-17, 0.8], [-17, -3], [-20, -3],
+            [-17, 0.3], [-17, -3], [-20, -3],
           ])
         {
           return input
@@ -856,21 +849,21 @@
         }
         guard world.run.healingUsed, world.run.suppliesRecovered, world.run.shortcutOpen,
           world.run.clearedEncounters == [0], world.run.hero.health == DuelSimulation.heroMaxHealth,
-          levelsVisited == Set([-1, 0, 1]), minimumElevation <= -2.99, maximumElevation >= 2.99
+          levelsVisited == Set([0]), minimumElevation == 0, maximumElevation == 0
         else {
           fail(
-            "The upstairs recovery choice did not complete the optional three-floor route",
+            "The hall recovery choice did not complete the single-floor route",
             world: world)
           return .init()
         }
         completed = 7
-        mark("upstairs recovery detour completes mission without second fight")
+        mark("hall recovery detour completes mission without second fight")
         finish(world)
       }
       return .init()
     }
 
-    /// Earn the optional upstairs shortcut, lose a real attempt, then use its quieter rear route.
+    /// Earn the optional hall shortcut, lose a real attempt, then use its quieter rear route.
     private func shortcutInput(_ world: GameWorld) -> InputRules.Raw {
       switch stage {
       case 0:
@@ -881,27 +874,26 @@
       case 1:
         if !world.run.clearedEncounters.contains(0) { return combatInput(world) }
         completed = 2
-        mark("workshop cleared for upstairs access")
+        mark("workshop cleared for hall access")
         advance()
       case 2:
         if let input = walk(
           world,
           through: [
-            [-4, -1.8], [0.8, 0.1], [0.8, -4.55], [-3.5, -4.55], [-3.5, -1.5],
-            [-3.5, -4.55], [0.8, -4.55], [0.8, 0.1], [-4, 0.1], [-4, -1.8],
+            [-4, -1.8], [-8, -1.8], DungeonLayout.shortcutControl, [-8, -1.8],
           ])
         {
           return input
         }
         guard world.run.shortcutOpen, !world.run.suppliesRecovered,
-          world.run.clearedEncounters == [0], world.run.visitedLevels.contains(.upper),
+          world.run.clearedEncounters == [0], world.run.visitedLevels == [.ground],
           world.run.currentLevel == .ground
         else {
-          fail("The optional upstairs control did not open the rear entrance early", world: world)
+          fail("The optional hall control did not open the rear entrance early", world: world)
           return .init()
         }
         completed = 3
-        mark("upstairs control opens service entrance early")
+        mark("hall control opens service entrance early")
         advance()
       case 3:
         if world.run.activeEncounter != 1 {
@@ -935,13 +927,12 @@
         if let input = walk(
           world,
           through: [
-            [5, 5], [-20, 5], [-20, -3], [-17, -3], [-17, 0.8], [-15, 0.8], [-15, 0.3],
-            [-15, -5.65], [-12.5, -5.65], [-12.5, -4],
+            [5, 5], [-20, 5], [-20, -3], [-17, -3], [-17, 0.3], DungeonLayout.suppliesPosition,
           ])
         {
           return input
         }
-        guard world.run.currentLevel == .cellar, world.run.suppliesRecovered,
+        guard world.run.currentLevel == .ground, world.run.suppliesRecovered,
           !world.run.healingUsed, world.run.hero.health == 100,
           world.run.clearedEncounters.isEmpty
         else {
@@ -957,7 +948,7 @@
         if let input = walk(
           world,
           through: [
-            [-12.5, -5.65], [-15, -5.65], [-15, 0.3], [-15, 0.8], [-17, 0.8], [-17, -3], [-20, -3],
+            [-17, 0.3], [-17, -3], [-20, -3],
           ])
         {
           return input
@@ -1375,9 +1366,17 @@
       }
       maximumActiveEnemies = max(maximumActiveEnemies, world.run.enemies.count)
       attackingEnemyIDs.formUnion(world.simulation.opponentAttackCounts.keys)
-      for opponent in world.run.enemies {
-        if opponent.fighter.location.level == .cellar && opponent.fighter.location.stair == nil {
-          cellarPursuerIDs.insert(opponent.id)
+      // Only arrival and active attacks after the actual escape count as pursuit evidence.
+      // The rear guard's home is already in this room; spawning or attacking there is not enough.
+      if route == .pressure, stage == 3 {
+        for opponent in world.run.enemies {
+          let fighter = opponent.fighter
+          if fighter.location == world.run.hero.location,
+            simd_distance(fighter.position, world.run.hero.position) <= 2.4
+          {
+            roomPursuerIDs.insert(opponent.id)
+            if fighter.action?.phase == .active { roomAttackIDs.insert(opponent.id) }
+          }
         }
       }
       let visibleIDs = Set(world.enemyPresentations.filter { $0.presentation.enabled }.map(\.id))
@@ -1527,7 +1526,7 @@
         heroEnabledFrames: heroEnabledFrames,
         naturalGripGatePassed: maximumRightGripGap <= 0.001 && maximumLeftGripGap <= 0.001,
         maximumActiveEnemies: maximumActiveEnemies, attackingEnemyIDs: attackingEnemyIDs.sorted(),
-        cellarPursuerIDs: cellarPursuerIDs.sorted())
+        roomPursuerIDs: roomPursuerIDs.sorted(), roomAttackIDs: roomAttackIDs.sorted())
       if let folder, let summary {
         do {
           try JSONEncoder().encode(summary).write(

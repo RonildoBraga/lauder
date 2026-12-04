@@ -1,6 +1,6 @@
 """Bounded connected-house authoring; explicit update, never export-time repair.
 
-The footprint, elevations and stair openings are fixed references in this migration.
+The footprint and ground elevation are fixed references in this prototype.
 Only the internal partition height and hall doorway width are editable. Runtime
 pieces remain separate because floor visibility and camera cutaways own them.
 """
@@ -64,7 +64,7 @@ def difference(rect, hole):
 
 def controls(scene):
     current = objects(scene)
-    expected = {"footprint", "levels", "stairs", "partition-profile", "opening.hall"}
+    expected = {"footprint", "levels", "partition-profile", "opening.hall"}
     found = {key[len(PREFIX):] for key in current if isinstance(key,str) and key.startswith(PREFIX)}
     require(found == expected, "missing or unexpected authoring controls")
     result={}
@@ -98,8 +98,6 @@ def plan(values):
                          [hall-t/2,z0,hall+t/2,gap0],[hall-t/2,gap1,hall+t/2,z1],
                          [service-t/2,z0,service+t/2,footprint["living_gap"][0]],
                          [service-t/2,footprint["living_gap"][1],service+t/2,z1]]}
-    continuous = [[x0-t,z0-t,x0,z1+t],[x1,z0-t,x1+t,z1+t],[x0,z0-t,x1,z0],[x0,z1,x1,z1+t]]
-    walls.update(upper=continuous,cellar=continuous)
     result = {}
     for floor,runs in walls.items():
         elevation = levels[floor]
@@ -110,33 +108,11 @@ def plan(values):
             for part,lo,hi in (("wall-base",elevation,elevation+.28),("wall-top",elevation+.28,elevation+height)):
                 result["visual.environment.environment."+part+"."+suffix] = box(rect,lo,hi)
             result["marker.collision.wall."+suffix] = box(rect,elevation,elevation+height)
-            if floor == "ground":
-                strip=list(rect)
-                axis=0 if rect[2]-rect[0] < rect[3]-rect[1] else 1
-                centre=(rect[axis]+rect[axis+2])/2
-                strip[axis],strip[axis+2]=centre-.0325,centre+.0325
-                result["visual.environment.environment.cellar-context.wall."+str(index)] = box(strip,.0025,.0275)
-    stairs = values["stairs"]
-    upper_parts = difference(footprint["bounds"], stairs["upper_hole"])
-    for i,rect in enumerate(upper_parts):
-        result["visual.environment.environment.floor.upper.part"+str(i)] = box(rect,levels["upper"]-.19,levels["upper"]-.01)
-        result["marker.level.1.floor."+str(i)] = box(rect,levels["upper"],levels["upper"]+.02)
-    result["visual.environment.environment.floor.cellar.part0"] = box(footprint["bounds"],levels["cellar"]-.19,levels["cellar"]-.01)
-    result["marker.level.-1.floor.0"] = box(footprint["bounds"],levels["cellar"],levels["cellar"]+.02)
-    result["visual.environment.environment.roof.part0"] = box(footprint["bounds"],levels["upper"]+levels["wall_height"],levels["upper"]+levels["wall_height"]+.2)
-    for i,rect in enumerate(difference(footprint["site"],stairs["cellar_hole"])):
-        result["marker.level.0.floor."+str(i)] = box(rect,0,.02)
-        inside=[max(rect[0],x0),max(rect[1],z0),min(rect[2],x1),min(rect[3],z1)]
-        require(inside[0] < inside[2] and inside[1] < inside[3], "unsupported site/slab topology")
-        result["visual.environment.environment.ground."+str(i)+".inside"] = box(inside,-.19,-.01)
-        pieces=[]
-        if rect[0]<x0:pieces.append([rect[0],rect[1],x0,rect[3]])
-        if rect[2]>x1:pieces.append([x1,rect[1],rect[2],rect[3]])
-        if rect[1]<z0:pieces.append([inside[0],rect[1],inside[2],z0])
-        if rect[3]>z1:pieces.append([inside[0],z1,inside[2],rect[3]])
-        for part,outer in enumerate(pieces):
-            suffix="" if part==0 else "#"+str(part)
-            result["visual.environment.environment.ground."+str(i)+".outside"+suffix] = box(outer,-.19,-.01)
+    result["visual.environment.environment.roof.part0"] = box(footprint["bounds"],levels["ground"]+levels["wall_height"],levels["ground"]+levels["wall_height"]+.2)
+    result["marker.level.0.floor.0"] = box(footprint["site"],0,.02)
+    result["visual.environment.environment.ground.0.inside"] = box(footprint["bounds"],-.19,-.01)
+    for identity,rect in zip(("0.outside", "0.outside#1", "0.outside#2", "1.outside"),difference(footprint["site"],footprint["bounds"])):
+        result["visual.environment.environment.ground."+identity] = box(rect,-.19,-.01)
     # Hall portal and its independent threshold/jamb meshes share the same gap.
     result["marker.door.1"] = box([hall-.02,gap0,hall+.02,gap1],0,.02)
     for part,rect,bottom,top in (
@@ -197,7 +173,7 @@ def read_receipt(scene):
 
 def checked(scene, receipt):
     values=controls(scene)
-    for name in ("footprint","levels","stairs"):
+    for name in ("footprint","levels"):
         require(values[name] == receipt["references"][name], name+" is a locked reference; this topology edit is unsupported")
     current=objects(scene)
     require(digest(scene["ld_structure"]) == receipt["structure"], "semantic ownership changed; migration is required")
@@ -205,7 +181,7 @@ def checked(scene, receipt):
             "fixed reference coverage changed; explicit migration is required")
     for key,expected in receipt["fixed"].items():
         require(key in current and state(current[key]) == expected, "fixed footprint/stair/reference changed: "+key)
-    for name in ("footprint","levels","stairs","partition-profile","opening.hall"):
+    for name in ("footprint","levels","partition-profile","opening.hall"):
         obj=current[PREFIX+name]
         require(state(obj) == receipt["control_frames"][name], "control transforms/identities are fixed; edit only labelled numeric properties")
     planned=plan(values) # All validation precedes mutation.
@@ -336,11 +312,10 @@ def migrate_controls(scene):
                "hall_z":round((door(1)[1]+door(1)[3])/2,4),"entrance":tidy([door(0)[1],door(0)[3]]),
                "service_gap":tidy([door(3)[1],door(3)[3]]),"living_gap":tidy([door(2)[1],door(2)[3]])}
     elevations={name:round((C @ current["marker.level."+str(index)].matrix_world.translation)[1],4)
-                for name,index in (("ground",0),("upper",1),("cellar",-1))}
+                for name,index in (("ground",0),)}
     wall=bounds(current["marker.collision.wall.ground.9"])
     elevations["wall_height"]=round(wall[4]-wall[1],4)
     values={"footprint":footprint,"levels":elevations,
-            "stairs":{"upper_hole":tidy(rect("marker.stair.0.width")),"cellar_hole":tidy(rect("marker.stair.1.width"))},
             "partition-profile":{"wall_height":elevations["wall_height"]},"opening.hall":{"width":round(door(1)[3]-door(1)[1],4)}}
     planned=plan(values)
     # Only semantic boxes exactly coincident with a generated feature are derived.
@@ -379,7 +354,7 @@ def migrate_controls(scene):
     for key,obj in current.items():
         if obj.type != "EMPTY" or obj.get("ld_kind") != "marker" or obj.parent is None or obj.parent.get("ld_id") not in bindings:continue
         position=C @ obj.matrix_world.translation
-        floor,offset=min(((floor,offset) for floor in ("cellar","ground","upper") for offset in (0,.28)),
+        floor,offset=min(((floor,offset) for floor in ("ground",) for offset in (0,.28)),
                          key=lambda item:abs(position[1]-values["levels"][item[0]]-item[1]))
         require(abs(position[1]-values["levels"][floor]-offset) < .00002,"unsupported derived plane: "+key)
         points[key]={"parent":obj.parent["ld_id"],"parent_inverse":[list(row) for row in obj.matrix_parent_inverse],"floor":floor,"offset":offset,"horizontal":[position[0],position[2]]}
@@ -391,7 +366,7 @@ def migrate_controls(scene):
         obj["ld_id"]=PREFIX+name;obj["ld_kind"]="shell-control";obj.hide_render=True
         obj.empty_display_type="PLAIN_AXES";obj.empty_display_size=.3
         obj["editable"] = name in ("partition-profile","opening.hall")
-        if name in ("footprint","levels","stairs"):
+        if name in ("footprint","levels"):
             obj["reference"]=packed(value);obj["note"]="Locked reference: changing footprint, storeys or stair layout is unsupported."
         else:
             for prop,number in value.items():
@@ -400,7 +375,7 @@ def migrate_controls(scene):
                 obj.id_properties_ui(prop).update(min=low,max=high,description="Edit, then run Update house shell explicitly")
             obj["note"]="Internal partition height only" if name=="partition-profile" else "Hall opening width; centre and axis fixed"
     frames={name:state(bpy.data.objects.get("House | "+name)) for name in values}
-    receipt={"version":1,"producer":producer(),"references":{key:values[key] for key in ("footprint","levels","stairs")},
+    receipt={"version":1,"producer":producer(),"references":{key:values[key] for key in ("footprint","levels")},
              "structure":digest(scene["ld_structure"]),
              "fixed":{key:state(current[key]) for key in sorted(fixed_references(scene,current,bindings))},
              "control_frames":frames,"bindings":bindings,"points":points,"dependents":dependents,"controls":digest(values)}

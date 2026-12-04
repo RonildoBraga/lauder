@@ -87,6 +87,7 @@ struct SpriteStartupTests {
         ("house-level", "json"), ("mannequin", "json"), ("sprite-lighting", "json"),
         ("mannequin-atlas", "json"), ("sentry-atlas", "json"), ("house-sprites", "json"),
         ("sword-swing", "wav"), ("strike-body", "wav"), ("strike-block", "wav"),
+        ("prepare-sweep", "wav"), ("prepare-thrust", "wav"),
       ] {
         let url = try #require(Bundle.main.url(forResource: name, withExtension: ext))
         #expect(try Data(contentsOf: url).count > 0)

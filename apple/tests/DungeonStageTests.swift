@@ -32,8 +32,7 @@ struct DungeonStageTests {
     }
   }
 
-  @Test
-  func missionMarkersKeepFullHealthSuppliesSeparateFromMedicalAndRestoreOnRetry() throws {
+  @Test func missionMarkersKeepPackageMedicineAndShortcutStateIndependent() throws {
     var run = try MissionTestRoute.unlockedRun()
     let stage = DuelStage()
     let supplies = try #require(stage.root.findEntity(named: "dungeon.supplies.available"))
@@ -41,56 +40,43 @@ struct DungeonStageTests {
     let medical = try #require(stage.root.findEntity(named: "dungeon.healing.available"))
     let spent = try #require(stage.root.findEntity(named: "dungeon.healing.spent"))
     let door = try #require(stage.root.findEntity(named: "dungeon.shortcut.closed"))
-    let control = try #require(stage.root.findEntity(named: "environment.upper-door-control"))
+    let control = try #require(stage.root.findEntity(named: "environment.shortcut-control"))
     let lockedControl = try #require(
-      control.findEntity(named: "environment.upper-door-control.locked"))
-    let openControl = try #require(control.findEntity(named: "environment.upper-door-control.open"))
+      control.findEntity(named: "environment.shortcut-control.locked"))
+    let openControl = try #require(control.findEntity(named: "environment.shortcut-control.open"))
     let exit = try #require(stage.root.findEntity(named: "dungeon.exit"))
     let lockedExit = try #require(exit.findEntity(named: "dungeon.exit.locked"))
     let readyExit = try #require(exit.findEntity(named: "dungeon.exit.ready"))
-
     stage.present(run, deltaTime: 0)
     #expect(control.isEnabled && openControl.isEnabled && !lockedControl.isEnabled)
-    #expect(!door.isEnabled && !supplies.isEnabled && medical.isEnabled && !spent.isEnabled)
-    #expect(!exit.isEnabled)
+    #expect(!door.isEnabled && supplies.isEnabled && medical.isEnabled && !spent.isEnabled)
+    #expect(exit.isEnabled && lockedExit.isEnabled && !readyExit.isEnabled)
     run.retry()
     stage.present(run, deltaTime: 0)
-    #expect(!control.isEnabled && openControl.isEnabled && !door.isEnabled)
-    #expect(exit.isEnabled && lockedExit.isEnabled && !readyExit.isEnabled)
-
-    try MissionTestRoute.enterCellar(&run)
-    try #require(run.hero.health == DuelSimulation.heroMaxHealth && !run.suppliesRecovered)
-    stage.present(run, deltaTime: 0)
-    #expect(supplies.isEnabled && !recovered.isEnabled)
-    #expect(!medical.isEnabled && !spent.isEnabled && !exit.isEnabled)
-    try #require(walk(&run, to: DungeonLayout.suppliesPosition))
+    #expect(control.isEnabled && openControl.isEnabled && !door.isEnabled)
+    try MissionTestRoute.recoverSupplies(&run)
     try #require(run.suppliesRecovered && !run.healingUsed)
     let hero = run.hero
     let minimums = run.obstacles.map(\.minimum)
     let maximums = run.obstacles.map(\.maximum)
     for _ in 0..<3 { stage.present(run, deltaTime: DuelSimulation.fixedStep) }
-    #expect(!supplies.isEnabled && recovered.isEnabled)
-    #expect(!medical.isEnabled && !spent.isEnabled, "upstairs medicine stays on its own floor")
-    #expect(run.hero == hero, "markers do not award healing or move the hero")
+    #expect(!supplies.isEnabled && recovered.isEnabled && medical.isEnabled && !spent.isEnabled)
+    #expect(exit.isEnabled && readyExit.isEnabled && !lockedExit.isEnabled)
+    #expect(run.hero == hero, "presentation cannot award healing or move the hero")
     #expect(run.obstacles.map(\.minimum) == minimums && run.obstacles.map(\.maximum) == maximums)
-
     try MissionTestRoute.returnOutside(&run)
     stage.present(run, deltaTime: 0)
-    #expect(run.outcome == .won && exit.isEnabled && readyExit.isEnabled && !lockedExit.isEnabled)
-    #expect(!supplies.isEnabled && !recovered.isEnabled && !medical.isEnabled && !spent.isEnabled)
+    #expect(run.outcome == .won && readyExit.isEnabled)
     run.retry()
     stage.resetMotion()
     stage.present(run, deltaTime: 0)
     #expect(exit.isEnabled && lockedExit.isEnabled && !readyExit.isEnabled)
+    #expect(supplies.isEnabled && !recovered.isEnabled && medical.isEnabled && !spent.isEnabled)
     #expect(!door.isEnabled && openControl.isEnabled)
-    try MissionTestRoute.enterCellar(&run)
-    stage.present(run, deltaTime: 0)
-    #expect(supplies.isEnabled && !recovered.isEnabled && !medical.isEnabled && !spent.isEnabled)
     run.restart()
     stage.resetMotion()
     stage.present(run, deltaTime: 0)
     #expect(door.isEnabled && lockedControl.isEnabled && !openControl.isEnabled)
-    #expect(exit.isEnabled && lockedExit.isEnabled && !readyExit.isEnabled)
   }
 
   @Test
@@ -108,11 +94,11 @@ struct DungeonStageTests {
       #expect(area.contains([bounds.max.x, bounds.max.z]))
       #expect(abs(bounds.min.y - DungeonLayout.level(level).elevation) < 0.0001)
     }
-    #expect(packageBounds.max.y + 5 < medicalBounds.min.y)
+    #expect(simd_distance(DungeonLayout.suppliesPosition, DungeonLayout.healingPosition) > 5)
     #expect(packageBounds.extents.y > medicalBounds.extents.y)
     for name in [
       "dungeon.supplies.available", "dungeon.supplies.recovered", "dungeon.healing.available",
-      "dungeon.healing.spent", "environment.upper-door-control", "dungeon.exit",
+      "dungeon.healing.spent", "environment.shortcut-control", "dungeon.exit",
     ] {
       let marker = try #require(stage.root.findEntity(named: name))
       for entity in descendants(of: marker) {
@@ -200,8 +186,8 @@ struct DungeonStageTests {
     let stage = DuelStage()
     stage.present(run, deltaTime: 0)
     #expect(stage.environmentRoofVisible)
-    let upper = try #require(stage.root.findEntity(named: "environment.floor.upper"))
-    #expect(upper.isEnabledInHierarchy && upper.components[OpacityComponent.self] == nil)
+    #expect(stage.root.findEntity(named: "environment.floor.upper") == nil)
+    #expect(stage.root.findEntity(named: "environment.floor.cellar") == nil)
     let wall = try #require(stage.root.findEntity(named: "environment.wall-top.ground.5"))
     #expect(wall.isEnabledInHierarchy && wall.components[OpacityComponent.self] == nil)
   }
@@ -215,18 +201,18 @@ struct DungeonStageTests {
     let focus = try #require(stage.root.findEntity(named: "duel.focus-ring"))
     let warning = try #require(stage.root.findEntity(named: "duel.attack-warning"))
     #expect(!enemy.isEnabled && !focus.isEnabled && !warning.isEnabled)
-    // This doorway angle remains blocked by the conservative staircase footprint.
-    // Actual room entry must precede the visible and focusable encounter.
+    // A solid facade cannot reveal a guard; actual room entry admits the encounter.
     for waypoint: SIMD2<Float> in [
-      [0, 7], [0, 5.25], [3.25, 5.25], [3.25, 0.75], [1.9, 1.2],
+      [0, 7], [0, 5.25], [3.25, 5.25], [3.25, -3],
     ] {
       #expect(walk(&run, to: waypoint))
     }
     #expect(
       run.activeEncounter == nil && run.visibleEnemy == nil,
-      "the stair footprint blocks this conservative sightline")
+      "the solid facade keeps the guard concealed")
     stage.present(run, deltaTime: 0)
     #expect(!enemy.isEnabled && !focus.isEnabled && !warning.isEnabled)
+    #expect(walk(&run, to: [3.25, 0.75]))
     #expect(walk(&run, to: DungeonLayout.firstEntry))
     run.step(.init(focusPressed: true), deltaTime: DuelSimulation.fixedStep)
     stage.present(run, deltaTime: 0)

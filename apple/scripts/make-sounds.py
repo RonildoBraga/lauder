@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Generate the prototype's three placeholder melee sounds as 16-bit mono WAV files.
+"""Generate the prototype's five melee-feedback sounds as 16-bit mono WAV files.
 
 The original deterministic sword whoosh, body impact and hard block are reused unchanged.
-These are the active swing, body-hit and block sounds packaged by the app.
+Two quiet, distinct preparation cues announce accepted enemy sweep/thrust actions.
+All five original generated assets use the repository MIT licence.
 
     python3 apple/scripts/make-sounds.py            # write the active files
     python3 apple/scripts/make-sounds.py --check    # compare the committed files
@@ -126,11 +127,33 @@ def strike_block(rng):
     return finish(mix((crack, 1.0), (grit, 0.6), (whine, 0.22)), drive=1.4, peak=0.7)
 
 
+def prepare_sweep(rng):
+    """A low scrape/swell before the broad sweep, shorter and quieter than its whoosh."""
+    length = samples(0.26)
+    scrape = shaped(high_pass(low_pass(noise(rng, length), 1700), 350),
+                    bell(length, 0.09, 0.065))
+    note = shaped(tone(length, 210, 130, 0.09), envelope(length, 0.075, 0.015))
+    return finish(mix((scrape, 0.7), (note, 0.45)), drive=1.0, peak=0.45)
+
+
+def prepare_thrust(rng):
+    """A higher two-part metallic preparation cue for the slower, committed thrust."""
+    length = samples(0.32)
+    scrape = shaped(high_pass(low_pass(noise(rng, length), 2800), 650),
+                    bell(length, 0.16, 0.055))
+    note = tone(length, 650, 420, 0.16)
+    double = mix((envelope(length, 0.03, 0.003), 1.0),
+                 (envelope(length, 0.04, 0.003, 0.105), 0.8))
+    return finish(mix((scrape, 0.55), (shaped(note, double), 0.45)), drive=1.0, peak=0.45)
+
+
 # Each file's name, as CombatSound names it in the app, and how it is made.
 SOUNDS = {
     "sword-swing": sword_swing,
     "strike-body": strike_body,
     "strike-block": strike_block,
+    "prepare-sweep": prepare_sweep,
+    "prepare-thrust": prepare_thrust,
 }
 
 

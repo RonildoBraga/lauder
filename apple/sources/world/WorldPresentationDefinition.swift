@@ -83,7 +83,6 @@ struct WorldPresentationDefinition: Decodable, Sendable {
   struct Environment: Decodable, Sendable {
     let nodes: [Node]
     let roof: String
-    let cellarContext: String
     let floors: [Group]
     let walls: [Group]
     let stairs: [StairGroup]
@@ -211,7 +210,7 @@ struct WorldPresentationDefinition: Decodable, Sendable {
 
     let groups =
       environment.floors.map(\.node) + environment.walls.map(\.node)
-      + environment.stairs.map(\.node) + [environment.roof, environment.cellarContext]
+      + environment.stairs.map(\.node) + [environment.roof]
     try require(
       Set(environment.floors.map(\.level)) == Set(layout.levels.map(\.id))
         && Set(environment.walls.map(\.level)) == Set(layout.levels.map(\.id))
@@ -243,7 +242,7 @@ struct WorldPresentationDefinition: Decodable, Sendable {
       "distinct stage role groups")
 
     let required =
-      [environment.roof, environment.cellarContext] + environment.site
+      [environment.roof] + environment.site
       + environment.floors.map(\.node) + environment.walls.map(\.node)
       + environment.stairs.map(\.node) + environment.contexts.map(\.node)
       + environment.wallTops.map(\.node) + environment.section.pieces.map(\.node)
@@ -289,7 +288,7 @@ struct WorldPresentationDefinition: Decodable, Sendable {
     for wall in environment.wallTops { try section(wall.cut) }
     let roles: Set<String> = [
       "shortcutDoor", "suppliesAvailable", "suppliesRecovered", "healingAvailable", "healingSpent",
-      "upperControl", "upperControlLocked", "upperControlOpen", "exitMarker", "exitLocked",
+      "shortcutControl", "shortcutControlLocked", "shortcutControlOpen", "exitMarker", "exitLocked",
       "exitReady",
     ]
     try require(

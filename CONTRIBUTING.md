@@ -59,7 +59,7 @@ Normal checks require no signing credentials or running Blender. Missing LFS pay
 
 Debug and Release use the same sprite renderer; there is no renderer-selection flag or native fallback. Use WASD movement, F Attack, Q Guard, Space Dodge, Tab Focus, Shift Sprint, E menu confirm and Escape Pause/Resume. Enable **Capture Keyboard** in Device Hub; holding Escape releases capture. Controller enumeration has not established live Simulator stick delivery, so use keyboard for everyday testing.
 
-Scripted routes send ordinary input through shared rules and record marked screenshots, video and trace/summary evidence under `.local/`. They cover gameplay, stairs, pursuit, visibility and recovery; they do not establish physical multitouch, controller forwarding, enjoyment or phone efficiency. Keep exact current results in the plan rather than duplicating inventories here.
+Scripted routes send ordinary input through shared rules and record marked screenshots, video and trace/summary evidence under `.local/`. They cover gameplay, doorway navigation, pursuit, visibility and recovery; they do not establish physical multitouch, controller forwarding, enjoyment or phone efficiency. Keep exact current results in the plan rather than duplicating inventories here.
 
 At an authorised phone milestone, verify affected controller/touch behaviour, visibility and lifecycle. Preserve captures through Pause until every finger lifts, including centred-stick contacts. Session/source changes cancel commands and require neutral input. The foreground game stays awake, Pause included, and leaving restores normal locking. Keep performance claims tied to real phone evidence and recorded conditions.
 
@@ -67,7 +67,7 @@ If Apple's Simulator PosterBoard crashes before Lauder launches, use a fresh Sim
 
 ## World and animation authoring
 
-Blender is the editable authority. Follow the [house guide](blender/levels/house/README.md) for complete-floor inspection and explicit shell updates, and the [animation guide](blender/animations/mannequin/README.md) for rig/Actions. Preserve aligned floors, stairs, openings and stable ownership IDs. Editor inspection presets must not change exported data.
+Blender is the editable authority. Follow the [house guide](blender/levels/house/README.md) for complete-floor inspection and explicit shell updates, and the [animation guide](blender/animations/mannequin/README.md) for rig/Actions. Preserve the current ground-floor shell, clear openings and stable ownership IDs. The one-floor prototype has no stairs or additional storeys. Editor inspection presets must not change exported data.
 
 Use the installed Blender executable (shown as `blender` below) in a separate headless process. Never save or replace the open artist document as a test/export side effect. Use fresh scratch directories, preserve failed evidence and deliberately publish only validated outputs:
 
@@ -111,7 +111,7 @@ Xcode flattens canonical atlas resources into the Bundle, so basenames must be g
 
 ## Sounds and app icon
 
-The current three generated combat sounds and app icon are validated against their generators. Downloaded CC0/CC BY candidates live in the [sound library](sounds/README.md), checked against its manifest and not packaged until assigned. Preserve required attribution; do not silently replace sounds or restore the retired bridge audio engine. The separate #330 investigation does not authorise adopting its draft experiments.
+The current five generated combat sounds and app icon are validated against their generators. Downloaded CC0/CC BY candidates live in the [sound library](sounds/README.md), checked against its manifest and not packaged until assigned. Preserve required attribution; do not silently replace sounds or restore the retired bridge audio engine. The separate #330 investigation does not authorise adopting its draft experiments.
 
 ## TestFlight builds
 

@@ -10,7 +10,7 @@ enum DungeonEvent: Equatable, Sendable {
   case finished(DuelOutcome)
 }
 
-/// One combat clock and hero persist through the courtyard, storeys and authored stair ramps.
+/// One combat clock and hero persist through the courtyard and authored house rooms.
 struct DungeonRun: Sendable {
   private(set) var simulation: DuelSimulation
   var activeEncounter: Int? { simulation.primaryOpponentID }
@@ -93,19 +93,19 @@ struct DungeonRun: Sendable {
     if !enemies.isEmpty { return "Enemy pursuing. Keep an escape route." }
     if suppliesRecovered {
       if !healingUsed && hero.health < DuelSimulation.heroMaxHealth {
-        return "Supplies secured; medicine upstairs or southwest exit."
+        return "Supplies secured; medicine in the hall or southwest exit."
       }
       return "Supplies secured → southwest exit."
     }
     if shortcutOpen {
-      return "Rear door open → cellar supplies."
+      return "Rear door open → supplies in the rear room."
     }
     if clearedEncounters.contains(0) {
       return !healingUsed && hero.health < DuelSimulation.heroMaxHealth
-        ? "Medicine upstairs; mission supplies in cellar."
-        : "Cellar supplies; upstairs opens rear door."
+        ? "Medicine in the hall; supplies in the rear room."
+        : "Rear-room supplies; hall control opens rear door."
     }
-    return "Recover cellar supplies; enter from the east."
+    return "Recover rear-room supplies; enter from the east."
   }
 
   init() { self.init(shortcutOpen: false) }
@@ -168,8 +168,8 @@ struct DungeonRun: Sendable {
       alertedEncounters.insert(next.id)
       emit(.encounterStarted(next.id))
     }
-    if currentLevel == .upper,
-      simd_distance(hero.position, DungeonLayout.upperDiscovery) < 0.8
+    if currentLevel == .ground,
+      simd_distance(hero.position, DungeonLayout.shortcutControl) < 0.8
     {
       openShortcut()
     }

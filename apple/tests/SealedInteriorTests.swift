@@ -181,8 +181,8 @@ struct SealedInteriorTests {
     #expect(motion.hasClearSegment(from: guardPosition, to: hero))
     #expect(!motion.hasClearSegment(from: [2.65, -1], to: [1.93, -1]))
     #expect(!motion.hasClearSegment(from: [-18.54, -3], to: [-17.9, -3]))
-    // A centre line cannot bridge the real ground-floor cellar stair opening either.
-    #expect(!motion.hasClearSegment(from: [-16.2, -3], to: [-13.8, -3]))
+    // The retired stair opening is now supported, unobstructed ground.
+    #expect(motion.hasClearSegment(from: [-16.2, -3], to: [-13.8, -3]))
   }
 
   @Test func solidWallsAndTheClosedGateDoNotGrantCombatAccess() throws {
@@ -202,16 +202,6 @@ struct SealedInteriorTests {
       #expect(duel.hitsLanded == 0 && duel.hitsTaken == 0)
       #expect(duel.hero.health == DuelSimulation.heroMaxHealth)
       #expect(duel.enemy.health == DuelSimulation.enemyMaxHealth)
-    }
-  }
-
-  @Test func aNearbyOtherFloorOrRampDoesNotGainTheDoorContactException() {
-    for location in [DuelLocation(level: .upper), DuelLocation(stair: 0)] {
-      var duel = DuelSimulation(
-        heroPosition: [2.65, -0.25], enemyPosition: [1.93, -0.01],
-        enemyLocation: location, endsOnEnemyDefeat: false)
-      duel.useHouse(shortcutOpen: false)
-      #expect(!duel.canEngage(duel.enemy) && !duel.canFocusEnemy)
     }
   }
 

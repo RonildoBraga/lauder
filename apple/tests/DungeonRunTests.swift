@@ -38,189 +38,6 @@ struct DungeonRunTests {
     #expect(slow.takeEvents() == fixed.takeEvents())
   }
 
-  @Test(arguments: [0, 1])
-  func aLiveEncounterDoesNotCloseEitherStair(stairIndex: Int) throws {
-    var run = DungeonRun()
-    try approachFirstRoom(&run)
-    if stairIndex == 1 {
-      try defeatActiveEnemy(&run)
-      advance(&run, seconds: 0.7)
-      try walkToLivingRoom(&run)
-      try walk(&run, to: [-12.5, 0.4])
-    }
-    let stair = DungeonLayout.stairs[stairIndex]
-    try walk(&run, to: stair.start - stair.direction * 0.6, sprinting: true)
-    let id = try #require(run.activeEncounter)
-    let health = try #require(run.enemy).health
-    let elapsed = run.simulation.elapsed
-    try walk(&run, to: stair.end + stair.direction * 0.45, sprinting: true)
-    #expect(!run.isOnStairs && run.currentLevel == stair.to)
-    #expect(run.heroElevation == DungeonLayout.level(stair.to).elevation)
-    #expect(run.enemies.contains { $0.id == id && $0.fighter.health == health })
-    #expect(!run.clearedEncounters.contains(id) && run.outcome == .fighting)
-    #expect(!run.objective.contains("blocked") && run.simulation.elapsed > elapsed)
-  }
-
-  @Test(arguments: [Float(-1), Float(1)])
-  func screenCardinalMovementEntersAndReturnsThroughBothStairs(side: Float) throws {
-    var run = DungeonRun()
-    try approachFirstRoom(&run)
-    try defeatActiveEnemy(&run)
-    advance(&run, seconds: 0.7)
-    try traverseWithScreenCardinal(&run, stair: DungeonLayout.stairs[0], from: .ground, side: side)
-    try traverseWithScreenCardinal(&run, stair: DungeonLayout.stairs[0], from: .upper, side: side)
-    try walkToLivingRoom(&run)
-    try defeatActiveEnemy(&run)
-    advance(&run, seconds: 0.7)
-    try walk(&run, to: [-12.5, 0.4])
-    try traverseWithScreenCardinal(&run, stair: DungeonLayout.stairs[1], from: .ground, side: side)
-    try traverseWithScreenCardinal(&run, stair: DungeonLayout.stairs[1], from: .cellar, side: side)
-    #expect(run.currentLevel == .ground && run.visitedLevels == [.ground, .upper, .cellar])
-  }
-
-  @Test func stairEntryKeepsItsFloorLandingAndDirectionGuards() {
-    for stair in DungeonLayout.stairs {
-      for source in [stair.from, stair.to] {
-        let endpoint = source == stair.from ? stair.start : stair.end
-        let inward = source == stair.from ? stair.direction : -stair.direction
-        let side = SIMD2<Float>(-inward.y, inward.x)
-        let landing = endpoint - inward * 0.42
-        #expect(stair.entry(from: source, at: landing, movement: inward))
-        for movement in [SIMD2<Float>.zero, side, -side, -inward, side * 0.8 + inward * 0.6] {
-          #expect(!stair.entry(from: source, at: landing, movement: movement))
-        }
-        #expect(!stair.entry(from: source, at: endpoint - inward, movement: inward))
-        #expect(
-          !stair.entry(from: source, at: landing + side * stair.width / 2, movement: inward))
-        for otherLevel in DungeonLayout.Level.allCases where otherLevel != source {
-          // The opposite floor may enter only through its own endpoint.
-          #expect(!stair.entry(from: otherLevel, at: landing, movement: inward))
-        }
-      }
-    }
-  }
-
-  @Test func upperStairTraversalIsContinuousReversibleAndFloorIsolated() throws {
-    var run = DungeonRun()
-    try approachFirstRoom(&run)
-    try defeatActiveEnemy(&run)
-    advance(&run, seconds: 0.7)
-    try walk(&run, to: [0.8, 0.1])
-    var previousHeight = run.heroElevation
-    for _ in 0..<600 {
-      run.step(.init(movement: [0, -1]), deltaTime: 1 / 120)
-      #expect(abs(run.heroElevation - previousHeight) < 0.03, "no stair teleport or height pop")
-      previousHeight = run.heroElevation
-      if run.currentLevel == .upper && !run.isOnStairs { break }
-    }
-    try #require(run.currentLevel == .upper && !run.isOnStairs)
-    #expect(run.heroElevation == 3 && run.visitedLevels == [.ground, .upper])
-    try walk(&run, to: DungeonLayout.upperDiscovery)
-    #expect(run.shortcutOpen)
-    for _ in 0..<120 {
-      run.step(.init(attackPressed: true, focusPressed: true), deltaTime: 1 / 120)
-    }
-    #expect(run.enemy == nil && run.visibleEnemy == nil && !run.isFocused)
-    #expect(run.simulation.hitsLanded == 7 && run.simulation.hitsTaken == 0)
-    try walk(&run, to: [0.8, -4.55])
-    try walk(&run, to: [0.8, 0.1])
-    #expect(run.currentLevel == .ground && !run.isOnStairs && run.heroElevation == 0)
-  }
-
-  @Test func lateralHoleCrossingsStayBlockedOnEachStorey() {
-    for (level, stair): (DungeonLayout.Level, DungeonLayout.Stair) in [
-      (.ground, DungeonLayout.stairs[1]), (.upper, DungeonLayout.stairs[0]),
-    ] {
-      let motion = PartyMotion(
-        radius: DuelArena.radius,
-        obstacles: DungeonLayout.obstacles(shortcutOpen: true, level: level))
-      let middle = (stair.start + stair.end) / 2
-      let start = middle + SIMD2<Float>(1.6, 0)
-      let resolved = motion.resolve(start: start, delta: [-2.5, 0])
-      #expect(resolved.x >= stair.corridor.maximum.x + DuelArena.radius)
-      #expect(!stair.corridor.contains(resolved))
-      #expect(!motion.canTraverse(from: start, to: middle))
-    }
-  }
-
-  @Test func aHalfClimbedRampCanStopSurviveInterruptionAndReverseWithoutChangingFloors() throws {
-    var run = DungeonRun()
-    try approachFirstRoom(&run)
-    try defeatActiveEnemy(&run)
-    advance(&run, seconds: 0.7)
-    try walk(&run, to: [0.8, 0.1])
-    try walk(&run, to: [0.8, -2])
-    try #require(run.isOnStairs && run.currentLevel == .ground)
-    let position = run.hero.position
-    let elevation = run.heroElevation
-    #expect(elevation > 0 && elevation < 3 && run.visibilityLevel == .ground)
-    run.interrupt()
-    for _ in 0..<30 { run.step(.neutral, deltaTime: 1 / 120) }
-    #expect(run.hero.position == position && run.heroElevation == elevation)
-    #expect(run.hero.action == nil && !run.isFocused && run.visitedLevels == [.ground])
-    try walk(&run, to: [0.8, 0.1])
-    #expect(!run.isOnStairs && run.currentLevel == .ground && run.heroElevation == 0)
-  }
-
-  @Test func aDodgeCanEnterStairsWithoutCancellingItsActionOrRecovery() throws {
-    var run = DungeonRun()
-    try approachFirstRoom(&run)
-    try defeatActiveEnemy(&run)
-    advance(&run, seconds: 0.7)
-    try walk(&run, to: [0.8, 0.1])
-    advance(&run, seconds: 3)
-    let elapsed = run.simulation.elapsed
-    run.step(.init(movement: [0, -1], dodgePressed: true), deltaTime: DuelSimulation.fixedStep)
-    for _ in 0..<20 { run.step(.neutral, deltaTime: DuelSimulation.fixedStep) }
-    #expect(run.isOnStairs && run.heroElevation > 0)
-    #expect(run.hero.action?.kind == .dodge && run.hero.action?.phase == .active)
-    for _ in 0..<15 { run.step(.neutral, deltaTime: DuelSimulation.fixedStep) }
-    #expect(run.hero.action?.phase == .recovery)
-    #expect(run.simulation.elapsed > elapsed && run.hero.stamina < DuelSimulation.maxStamina)
-    advance(&run, seconds: 0.3)
-    #expect(run.hero.action == nil && run.hero.health == 100)
-  }
-
-  @Test func cellarSuppliesDoNotHealAndDeathRetryKeepsOnlyTheShortcut() throws {
-    var run = DungeonRun()
-    try approachFirstRoom(&run)
-    try receiveOneHit(&run)
-    try defeatActiveEnemy(&run)
-    advance(&run, seconds: 0.7)
-    try walkToLivingRoom(&run)
-    try defeatActiveEnemy(&run)
-    advance(&run, seconds: 0.7)
-    let injuredHealth = run.hero.health
-    try #require(injuredHealth < 100)
-    try walk(&run, to: DungeonLayout.secondEntry)
-    try walk(&run, to: DungeonLayout.suppliesPosition)
-    #expect(
-      !run.healingUsed && !run.suppliesRecovered && run.hero.health == injuredHealth,
-      "no package or healing pickup through a floor")
-    for point: SIMD2<Float> in [[-12.5, 0.4], [-15, 0.4], [-15, -5.45]] {
-      try walk(&run, to: point)
-    }
-    #expect(run.currentLevel == .cellar && run.heroElevation == -3 && !run.isOnStairs)
-    #expect(run.enemy == nil && run.visibleEnemy == nil)
-    _ = run.takeEvents()
-    try walk(&run, to: DungeonLayout.suppliesPosition)
-    #expect(
-      run.suppliesRecovered && !run.healingUsed && run.hero.health == injuredHealth)
-    #expect(!run.takeEvents().contains { if case .healed = $0 { true } else { false } })
-    try walk(&run, to: [-15, -5.45])
-    try walk(&run, to: [-15, 0.4])
-    #expect(run.currentLevel == .ground && !run.isOnStairs)
-    try walk(&run, to: [-17, 0.4])
-    try walk(&run, to: [-17, -3])
-    #expect(run.shortcutOpen)
-    run.retry()
-    #expect(run.shortcutOpen && run.currentLevel == .ground && run.heroElevation == 0)
-    #expect(run.visitedLevels == [.ground] && !run.suppliesRecovered && !run.healingUsed)
-    #expect(run.clearedEncounters.isEmpty && run.hero.health == 100)
-    run.restart()
-    #expect(!run.shortcutOpen && run.visitedLevels == [.ground])
-  }
-
   @Test func leavingTheRoomKeepsTheSameInjuredPursuerAndDoesNotHealEitherActor() throws {
     var run = DungeonRun()
     try approachFirstRoom(&run)
@@ -251,43 +68,24 @@ struct DungeonRunTests {
     #expect(exploration.enemy.action == nil && exploration.hitsTaken == 0)
   }
 
+  @Test func oldStairSitesRemainFlatWalkableAndInterruptionDoesNotMoveTheHero() {
+    for start: SIMD2<Float> in [[0.8, -0.5], [-15, -0.2]] {
+      var duel = DuelSimulation(heroPosition: start, enemyEnabled: false, endsOnEnemyDefeat: false)
+      duel.useHouse(shortcutOpen: true)
+      for _ in 0..<120 { duel.step(.init(movement: [0, -1]), deltaTime: 1 / 120) }
+      #expect(duel.hero.position.y < start.y - 2)
+      #expect(duel.hero.location.level == .ground && duel.hero.location.stair == nil)
+      #expect(duel.hero.location.elevation(at: duel.hero.position) == 0)
+      let position = duel.hero.position
+      duel.interrupt()
+      for _ in 0..<30 { duel.step(.neutral, deltaTime: 1 / 120) }
+      #expect(duel.hero.position == position && duel.hero.action == nil)
+    }
+  }
+
   private func approachFirstRoom(_ run: inout DungeonRun, enter: Bool = true) throws {
     for point: SIMD2<Float> in [[3.2, 5.2], [3.2, 1.2]] { try walk(&run, to: point) }
     if enter { try walk(&run, to: DungeonLayout.firstEntry) }
-  }
-
-  private func walkToLivingRoom(_ run: inout DungeonRun) throws {
-    for point: SIMD2<Float> in [[-4, -1.8], [-10.1, -1.8], DungeonLayout.secondEntry] {
-      try walk(&run, to: point)
-    }
-  }
-
-  private func traverseWithScreenCardinal(
-    _ run: inout DungeonRun, stair: DungeonLayout.Stair, from source: DungeonLayout.Level,
-    side: Float
-  ) throws {
-    let endpoint = source == stair.from ? stair.start : stair.end
-    let inward = source == stair.from ? stair.direction : -stair.direction
-    // An off-centre approach from the ordinary landing, not a state injection or exact-axis route.
-    try walk(&run, to: endpoint - inward * 0.55 - SIMD2<Float>(side * 0.2, 0))
-    let screen: SIMD2<Float> =
-      source == stair.from
-      ? (side < 0 ? [0, 1] : [1, 0]) : (side < 0 ? [-1, 0] : [0, -1])
-    let direction = Movement.direction(for: screen, cameraOffset: [1, 1, 1])
-    let command = DuelCommand(movement: [direction.x, direction.z])
-    let destination = source == stair.from ? stair.to : stair.from
-    var previousElevation = run.heroElevation
-    var entered = false
-    for _ in 0..<900 {
-      run.step(command, deltaTime: DuelSimulation.fixedStep)
-      entered = entered || run.isOnStairs
-      #expect(abs(run.heroElevation - previousElevation) < 0.03)
-      previousElevation = run.heroElevation
-      if run.currentLevel == destination && !run.isOnStairs { break }
-    }
-    try #require(entered, "a screen-cardinal approach must not slide past the stair entrance")
-    try #require(run.currentLevel == destination && !run.isOnStairs)
-    #expect(run.heroElevation == DungeonLayout.level(destination).elevation)
   }
 
   private func walk(

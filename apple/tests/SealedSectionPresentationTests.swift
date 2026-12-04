@@ -245,10 +245,7 @@ struct SealedSectionPresentationTests {
       #expect(door.spaces.count == 2 && Set(door.spaces).count == 2)
       #expect(Set(door.spaces).isSubset(of: knownSpaces))
     }
-    for stair in DungeonLayout.stairs {
-      #expect(DungeonLayout.interiorContains(stair.start, level: stair.from))
-      #expect(DungeonLayout.interiorContains(stair.end, level: stair.to))
-    }
+    #expect(DungeonLayout.stairs.isEmpty)
     let upperExterior = DungeonLayout.buildingBounds.minimum - SIMD2<Float>(repeating: 1)
     #expect(
       !DungeonLayout.interiorContains(upperExterior, level: .upper),

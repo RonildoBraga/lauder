@@ -15,6 +15,7 @@ struct DuelCommand: Equatable, Sendable {
 }
 
 enum DuelEvent: Equatable, Sendable {
+  case prepared(DuelAction.Kind)
   case swung(DuelSide)
   case hit(DuelSide)
   case blocked, evaded, guardBroken
@@ -652,6 +653,7 @@ struct DuelSimulation: Sendable {
       simd_dot(Movement.facing(yaw: opponent.fighter.yaw), offset / distance) > 0.94
     {
       opponent.fighter.action = DuelAction(kind: opponent.nextAttack, direction: offset / distance)
+      emit(.prepared(opponent.nextAttack))
       opponent.fighter.yaw = Movement.yaw(towards: offset)
       opponent.approachSide = 0
       opponent.approachTime = 0

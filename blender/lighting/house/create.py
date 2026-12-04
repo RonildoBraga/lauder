@@ -40,13 +40,10 @@ def main():
     candles = bpy.data.collections.new("House candle lighting")
     scene.collection.children.link(candles)
     identities = []
-    for level, zone in [(-1, "cellar"), (0, "ground"), (1, "upper")]:
+    for level, zone in [(0, "ground")]:
         elevation = level * 3
-        placements = [([-15.8, 1.45, -5.8], [-10, .3, -.3]),
-                      ([-3, 1.45, .8], [-6, .3, -5.3])]
-        if level == 0:
-            placements = [([-8.5, 1.45, -1.8], [-15, .3, -2.2]),
-                          ([-1, 1.45, .8], [-4, 1, -3])]
+        placements = [([-8.5, 1.45, -1.8], [-15, .3, -2.2]),
+                      ([-1, 1.45, .8], [-4, 1, -3])]
         for index, (position, target) in enumerate(placements):
             position[1] += elevation
             target[1] += elevation

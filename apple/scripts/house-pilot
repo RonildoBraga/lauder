@@ -29,7 +29,7 @@ loader.exec_module(play)
 sprite_spec = importlib.util.spec_from_file_location("house_sprite_contract", ROOT / "sprites/scripts/house-validate.py")
 sprite_contract = importlib.util.module_from_spec(sprite_spec)
 sprite_spec.loader.exec_module(sprite_contract)
-VIEWS = ("workshop", "entrance", "stairs", "ramp", "upper", "cellar")
+VIEWS = ("workshop", "entrance", "hall", "supplies", "medicine")
 DOOR_VIEWS = ("door-clear", "door-body", "door-threshold", "door-entered", "door-jamb",
               "door-contact-east", "door-contact-west", "door-retained-east")
 EXTERIOR_VIEWS = ("outside-east", "outside-west", "outside-north", "outside-south", "outside-corner", "outside-near", "outside-far")
@@ -110,7 +110,7 @@ def main():
     parser.add_argument("--output", type=Path)
     parser.add_argument("--app", type=Path, help="existing Debug app for static views only; otherwise build")
     parser.add_argument("--views", nargs="+", choices=COMPARISON_VIEWS, default=VIEWS,
-                        help="production static views; defaults to the six house views")
+                        help="production static views; defaults to the five ground-floor house views")
     args = parser.parse_args()
     if args.export_sprites and args.app:
         parser.error("Geometry export must build from current sources; --app is for static views only")

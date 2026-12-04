@@ -183,24 +183,17 @@ struct DuelLungeTests {
     #expect(motion.canTraverse(from: [0.5, 1.5], to: blocked))
   }
 
-  @Test(arguments: DungeonLayout.Level.allCases)
-  func committedStepsRetainActualFloorAndStairHoleCollision(level: DungeonLayout.Level) {
+  @Test func committedStepsCrossRetiredStairSitesWithoutLosingGroundSupport() {
     let motion = PartyMotion(
-      radius: DuelArena.radius, obstacles: DungeonLayout.obstacles(shortcutOpen: true, level: level)
-    )
-    let start: SIMD2<Float>
-    let delta: SIMD2<Float>
-    switch level {
-    case .ground: (start, delta) = ([0.8, 0.1], [0, -3])
-    case .upper: (start, delta) = ([0.8, -4.55], [0, 3])
-    case .cellar: (start, delta) = ([-15, -5.7], [0, 3])
+      radius: DuelArena.radius,
+      obstacles: DungeonLayout.obstacles(shortcutOpen: true))
+    for start: SIMD2<Float> in [[0.8, 0.1], [-15, 0.4]] {
+      let delta = SIMD2<Float>(0, -3)
+      let end = motion.resolveStraight(start: start, delta: delta)
+      #expect(simd_distance(end, start + delta) < 0.001)
+      #expect(motion.canTraverse(from: start, to: end))
+      #expect(DungeonLayout.level(.ground).floors.contains { $0.contains(end) })
     }
-    #expect(motion.canTraverse(from: start, to: start))
-    let stopped = motion.resolveStraight(start: start, delta: delta)
-    #expect(motion.canTraverse(from: start, to: stopped))
-    #expect(simd_distance(start, stopped) < 0.5)
-    #expect(DungeonLayout.level(level).floors.contains { $0.contains(stopped) })
-    #expect(!motion.canTraverse(from: start, to: start + delta))
   }
 
   private func preparedThrust() throws -> DuelSimulation {

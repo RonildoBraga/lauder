@@ -39,8 +39,8 @@ struct SpriteLighting: Decodable, Sendable {
       value.count == 3 && value.allSatisfy { $0.isFinite && (0...1).contains($0) }
     }
     guard version == 1, colour(outsideColour), minimum.isFinite, (0...1).contains(minimum),
-      floors.count == DungeonLayout.Level.allCases.count,
-      Set(floors.map(\.level)) == Set(DungeonLayout.Level.allCases.map(\.rawValue))
+      floors.count == DungeonLayout.levels.count,
+      Set(floors.map(\.level)) == Set(DungeonLayout.levels.map { $0.id.rawValue })
     else { throw SpriteAtlas.Failure.invalid("sprite lighting header/floors") }
     for floor in floors {
       guard floor.origin.count == 2,
