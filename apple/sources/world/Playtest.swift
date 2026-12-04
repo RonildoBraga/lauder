@@ -316,8 +316,19 @@
         }
         collect(environment)
         cutawayCap = world.root.findEntity(named: "environment.section.house.cap")
-        let names = WorldPresentationDefinition.shared.environment.section.pieces
+        let data = WorldPresentationDefinition.shared
+        var names = data.environment.section.pieces
           .filter { $0.role == "interior" }.map(\.node)
+        for role in [
+          "suppliesAvailable", "suppliesRecovered", "healingAvailable", "healingSpent",
+          "shortcutControl",
+        ] {
+          guard let name = data.stage.bindings[role] else {
+            fail("Cutaway route cannot find interior role \(role)", world: world)
+            return false
+          }
+          names.append(name)
+        }
         for name in names {
           guard let entity = world.root.findEntity(named: name) else {
             fail("Cutaway route cannot find interior piece \(name)", world: world)
