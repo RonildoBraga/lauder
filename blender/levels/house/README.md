@@ -57,8 +57,12 @@ projection before replacing generated boxes, cutaway references and window seals
 Export rejects stale source/producer receipts and edited delivery geometry,
 identity or materials; it never silently repairs them. Camera-only window seals
 live in **Presentation helpers**, separate from physical geometry and navigation.
-Generated boxes, cut markers and window helpers must have no modifiers or
-constraints: evaluated deformation or transform changes cannot bypass source parity.
+The authored wall and generated boxes, cut markers and window helpers use static,
+flat surfaces: no shape keys, modifiers, constraints, Object-linked material
+overrides, smooth faces or custom split normals. Delivery faces retain their
+single material slot. These restrictions keep displayed, baked and exported
+surfaces consistent; raw mesh parity alone cannot detect evaluated deformation
+or object-level shading overrides.
 Props and lights retain their ordinary source authoring paths.
 
 Preserve stable `ld_id`/sprite identities, parents, transforms and ownership.

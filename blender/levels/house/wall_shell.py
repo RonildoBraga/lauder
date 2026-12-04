@@ -42,12 +42,22 @@ def producer():
     return hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 
 
+def static_owner(obj):
+    """Keep the authored and derived surfaces within the same flat primitive contract."""
+    require(not obj.modifiers and not obj.constraints, "mesh owners must not have modifiers or constraints: "+obj.name)
+    if obj.type == "MESH":
+        require(obj.data.shape_keys is None, "mesh owners must not have shape keys: "+obj.name)
+        require(all(slot.link == "DATA" for slot in obj.material_slots), "mesh owners require DATA-linked material slots: "+obj.name)
+        require(not any(face.use_smooth for face in obj.data.polygons), "mesh owners require flat shading: "+obj.name)
+        require(not obj.data.has_custom_normals, "mesh owners must not have custom split normals: "+obj.name)
+
+
 def source(scene):
     found = [obj for obj in scene.objects if obj.get("ld_id") == SOURCE]
     require(len(found) == 1, "exactly one authored wall volume is required")
     obj = found[0]
-    require(obj.type == "MESH" and obj.data.users == 1 and not obj.modifiers and not obj.constraints,
-            "apply modifiers and retain one mesh owner before Update shell")
+    require(obj.type == "MESH" and obj.data.users == 1, "retain one mesh owner before Update shell")
+    static_owner(obj)
     require(obj.get("ld_kind") == "wall-shell" and "ld_sprite_id" not in obj and not obj.hide_render,
             "authoring wall must remain renderable and outside runtime visual enumeration")
     return obj
@@ -212,7 +222,9 @@ def decompose(scene):
 
 
 def object_state(obj):
-    require(not obj.modifiers and not obj.constraints, "generated owners must not have modifiers or constraints: "+obj.name)
+    static_owner(obj)
+    if obj.type == "MESH":
+        require(all(face.material_index == 0 for face in obj.data.polygons), "generated faces must use their single material slot: "+obj.name)
     from shell import state
     value = state(obj)
     value["material"] = [mat.name if mat else None for mat in obj.data.materials] if obj.type == "MESH" else []

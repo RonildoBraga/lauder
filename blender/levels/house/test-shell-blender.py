@@ -250,6 +250,89 @@ class HouseShellTests(unittest.TestCase):
                 target.constraints.remove(constraint)
                 self.assertEqual(canonical(read_scene()),BASELINE.read_bytes())
 
+    def test_object_material_overrides_are_rejected_on_source_delivery_and_window_helpers(self):
+        for identity in (wall_shell.SOURCE,"visual.environment.environment.shell.upper.20",
+                         "visual.environment.environment.section.house.opening.window-rear"):
+            self.load()
+            target = self.control(identity)
+            data_materials = tuple(target.data.materials)
+            slot = target.material_slots[0]
+            override = slot.material.copy()
+            shader = next(n for n in override.node_tree.nodes if n.type in ("BSDF_PRINCIPLED","EMISSION"))
+            shader.inputs["Color" if shader.type == "EMISSION" else "Base Color"].default_value=(.4,.7,.2,1)
+            slot.link="OBJECT";slot.material=override
+            self.assertEqual(tuple(target.data.materials),data_materials)
+            self.assertIsNot(slot.material,target.data.materials[0])
+            receipt = self.scene[wall_shell.RECEIPT]
+            with self.subTest(identity=identity):
+                with self.assertRaisesRegex(ValueError,"DATA-linked material slots"):
+                    read_scene()
+                self.rejected_update_preserves_generated_and_editor_state()
+                self.assertEqual(self.scene[wall_shell.RECEIPT],receipt)
+                self.assertEqual(slot.link,"OBJECT")
+                self.assertIs(slot.material,override)
+                slot.link="DATA"
+                self.assertEqual(canonical(read_scene()),BASELINE.read_bytes())
+
+    def test_shape_key_displacement_is_rejected_on_all_mesh_owner_roles(self):
+        for identity in (wall_shell.SOURCE,"visual.environment.environment.shell.upper.20",
+                         "generated.exterior.cut.20",
+                         "visual.environment.environment.section.house.opening.window-rear"):
+            self.load()
+            target = self.control(identity)
+            raw = [tuple(v.co) for v in target.data.vertices]
+            target.shape_key_add(name="Basis")
+            key = target.shape_key_add(name="Unauthorized evaluated shift")
+            for vertex in key.data:
+                vertex.co.x += .4
+            key.value=1
+            with complete_scene():
+                evaluated = [v.co.x for v in target.evaluated_get(bpy.context.evaluated_depsgraph_get()).data.vertices]
+                self.assertAlmostEqual(min(evaluated)-min(v[0] for v in raw),.4,places=5)
+                self.assertEqual([tuple(v.co) for v in target.data.vertices],raw)
+            receipt = self.scene[wall_shell.RECEIPT]
+            with self.subTest(identity=identity):
+                with self.assertRaisesRegex(ValueError,"shape keys"):
+                    read_scene()
+                self.rejected_update_preserves_generated_and_editor_state()
+                self.assertEqual(self.scene[wall_shell.RECEIPT],receipt)
+                self.assertEqual(key.value,1)
+                target.shape_key_clear()
+                self.assertIsNone(target.data.shape_keys)
+                self.assertEqual(canonical(read_scene()),BASELINE.read_bytes())
+
+    def test_smooth_shading_and_custom_normals_cannot_diverge_from_flat_delivery(self):
+        for identity,kind in itertools.product((wall_shell.SOURCE,"visual.environment.environment.shell.upper.20"),
+                                               ("smooth","custom")):
+            self.load()
+            target = self.control(identity)
+            raw = [tuple(v.co) for v in target.data.vertices]
+            if kind == "smooth":
+                target.data.polygons[0].use_smooth=True
+            else:
+                target.data.normals_split_custom_set([(0,0,1)]*len(target.data.loops))
+                self.assertTrue(target.data.has_custom_normals)
+            self.assertEqual([tuple(v.co) for v in target.data.vertices],raw)
+            with self.subTest(identity=identity,kind=kind):
+                with self.assertRaisesRegex(ValueError,"flat shading|custom split normals"):
+                    read_scene()
+                self.rejected_update_preserves_generated_and_editor_state()
+                if kind == "smooth":
+                    target.data.polygons[0].use_smooth=False
+                else:
+                    target.data.attributes.remove(target.data.attributes["custom_normal"])
+                    self.assertFalse(target.data.has_custom_normals)
+                self.assertEqual(canonical(read_scene()),BASELINE.read_bytes())
+
+    def test_generated_face_material_indices_cannot_override_single_slot_contract(self):
+        target = self.control("visual.environment.environment.shell.upper.20")
+        target.data.polygons[0].material_index=1
+        with self.assertRaisesRegex(ValueError,"single material slot"):
+            read_scene()
+        self.rejected_update_preserves_generated_and_editor_state()
+        target.data.polygons[0].material_index=0
+        self.assertEqual(canonical(read_scene()),BASELINE.read_bytes())
+
     def rejected_update_preserves_generated_and_editor_state(self):
         before = self.snapshot()
         state = editor_state(self.scene)
