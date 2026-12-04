@@ -33,10 +33,10 @@
       #expect(snapshot.boxes.contains { $0.id.hasPrefix("dungeon.shortcut.closed.part") })
       #expect(snapshot.boxes.contains { $0.id.hasPrefix("dungeon.doorway.") })
       #expect(snapshot.boxes.contains { $0.id.hasPrefix("environment.roof.part") })
-      #expect(
-        !snapshot.boxes.contains {
-          $0.id.contains(".upper") || $0.id.contains(".cellar") || $0.id.contains(".stairs.")
-        })
+      let world = WorldPresentationDefinition.shared.environment
+      #expect(Set(world.floors.map(\.level)) == [DungeonLayout.Level.ground.rawValue])
+      #expect(Set(world.walls.map(\.level)) == [DungeonLayout.Level.ground.rawValue])
+      #expect(world.stairs.isEmpty && DungeonLayout.stairs.isEmpty)
       #expect(!snapshot.boxes.contains { $0.id.hasSuffix(".outside") })
 
     }
