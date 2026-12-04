@@ -12,7 +12,7 @@ Keep the existing sword/Guard/Dodge/Focus/stamina/sprint rules, action commitmen
 
 Use one sprite renderer in Debug and Release: hero/equipment, shared sentry appearance and independently visible house parts on capture-matched depth surfaces. Continuous movement and facing are independent of eight-direction image selection. Keep the orthographic 35° pitch / 45° yaw camera. Outdoor terrain, gameplay cues and UI retain their simple presentation.
 
-Blender owns the ground-floor house, connected-shell controls, inspection Collections, rig/Actions and lighting. Bake static sunset/candle appearance; sample a small baked field for approximate actor colour. Keep existing visibility ownership, sealed interiors, pivots, alpha/depth and animation coverage. The [pipeline](sprite-asset-pipeline.md) owns actual image data and budgets.
+Blender owns the ground-floor house, inspection Collections, rig/Actions and lighting. The assigned [connected exterior-wall correction](#connected-exterior-wall-authoring--in-progress) replaces the old numeric-control wall assembly with a real connected mesh and generated delivery cache. Bake static sunset/candle appearance; sample a small baked field for approximate actor colour. Keep existing visibility ownership, sealed interiors, pivots, alpha/depth and animation coverage. The [pipeline](sprite-asset-pipeline.md) owns actual image data and budgets.
 
 The maintainer explicitly removed the requirement to retain a native renderer until a phone comparison. No native fallback or comparison selector remains a product requirement. Supported-device shadows and sustained sprite performance still need evidence; removal is not a performance pass.
 
@@ -55,12 +55,28 @@ The isolated shadow study rejected an occlusion-material overlay because it chan
 
 The earlier sprite migration removed the native runtime/comparison paths. The maintainer also specifically approved the retired room source and the three unused canonical candle-pilot objects; these are removed while preserving actual house geometry, floor inspection presets, animation sources and the production lighting rig. The open artist document and unrelated audio work remain untouched. The [migration review](reviews/sprite-only-migration.md) records the removal controls and verification.
 
+### Connected exterior-wall authoring — in progress
+
+The maintainer confirmed that the house should be a continuous hollow shell with actual door/window holes. [#362](https://github.com/RonildoBraga/lauder/issues/362) and [ADR 0040](decisions/0040-connected-exterior-wall-mesh.md) track this correction. The existing control-generated boxes did not establish a connected authoring mesh; the one-floor results above do not verify this new source.
+
+Keep the same footprint, floor, internal rooms, mission, two sentries, controls and sprite renderer. Create one connected exterior-wall solid; keep roof, floor and interior partitions separate. Generate the bounded exact-box delivery cache from the evaluated mesh, preserving section roles and current export contracts. Window presentation seals must preserve hidden interiors without blocking baked light or becoming a second physical wall.
+
+Completion requires:
+
+- Saved-source checks proving connected/manifold wall geometry, real door/window apertures and exact source/cache shape and material agreement. Unsupported edits fail clearly; stale/edited caches block export until an explicit update.
+- Mutation checks for source edits, cache edits, apertures and material assignments, plus independent source/cache visibility and no duplicate exported or physical shadow owners.
+- Derived collision checks at filled corners, clear doors and movement-blocking window sills; genuine refreshed level, light-field and house-image outputs with current producer provenance and unchanged budgets.
+- Standard Debug/optimized Release checks and rendered traversal, pursuit, wall-contact, doorway/cutaway, recovery and Retry routes. Inspect the actual saved source in Blender separately from runtime cutaway views.
+- Claude's independent review, with outstanding findings addressed before any authorised merge. Phone acceptance, profiling and delivery remain separate steps.
+
+Implementation is in progress. No connected-mesh test pass, rendered result, review completion, merge or new phone delivery is claimed here yet.
+
 ## Next gate
 
-The one-floor revision and focused combat-feedback pass are assigned in [#360](https://github.com/RonildoBraga/lauder/issues/360), implemented and locally validated in PR #361; CI and Claude review remain pending. The existing TestFlight 61 remains the older three-floor release; this revision has not been merged or delivered. [#343](https://github.com/RonildoBraga/lauder/issues/343)'s upstairs-specific human experiment is superseded in scope, not validated as enjoyable.
+The one-floor revision and focused combat-feedback pass in [#360](https://github.com/RonildoBraga/lauder/issues/360) / PR #361 are the dependency for the [#362](https://github.com/RonildoBraga/lauder/issues/362) connected-mesh correction. Complete its source, refreshed-output and gameplay checks, then request Claude's review. PR #361's local results above remain source-bound; CI/review and merge gates are not waived by this follow-up. The existing TestFlight 61 remains the older three-floor release; neither revision is delivered. [#343](https://github.com/RonildoBraga/lauder/issues/343)'s upstairs-specific human experiment is superseded in scope, not validated as enjoyable.
 
 Keep enemy preparation, impact and successful-defence sounds clear using the existing generated-sound pipeline. [#330](https://github.com/RonildoBraga/lauder/issues/330)'s wider audio/FX investigation and draft comparison backend are not adopted wholesale. Audible quality, Silent mode, music mixing and real OS interruption behaviour remain physical checks.
 
-Validate the one-floor source/export/shell, genuine refreshed lighting/images, standard Debug/Release checks, then ordinary-input mission, recovery/shortcut/Retry, pursuit, combat and sealed-exterior routes. Record actual results below before requesting review. No phone install, profiling, merge or new upload is implied by this assignment.
+Record the connected-mesh results in the verification section before requesting review. No phone install, profiling, merge or new upload is implied by this assignment.
 
 Production actor shadows, palette acceptance and sustained phone efficiency stay open in [#355](https://github.com/RonildoBraga/lauder/issues/355). Reducing scene complexity is not measured thermal evidence. Earlier source-bound reports above remain historical.
