@@ -45,7 +45,7 @@ by_owner={f['placement']['id']:f for f in frames}
 base='environment.wall-base.ground.5'
 jamb='dungeon.doorway.hall.part0'
 cue='dungeon.doorway.hall.part1'
-floor='environment.floor.ground.surface0'
+floor='environment.ground.0.inside'
 cap=next(i for i,v in owners.items() if v['kind']=='generated-section-cap')
 assert base in section['wallBaseUpFaces'] and jamb in section['doorwayJambs']
 chosen=[by_owner[i] for i in (base,jamb,cue,floor,cap)]
