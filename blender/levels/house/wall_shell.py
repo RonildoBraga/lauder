@@ -284,6 +284,7 @@ def update(scene, prepared=None, force=False):
         return
     # All supported source validation has completed before any cache mutation.
     old_nodes = {obj.get("ld_runtime_id") for obj in scene.objects if obj.get(GENERATED)}
+    old_objects = {obj["ld_id"] for obj in scene.objects if obj.get(GENERATED)}
     for obj in list(scene.objects):
         if obj.get(GENERATED):
             data=obj.data;bpy.data.objects.remove(obj,do_unlink=True)
@@ -300,7 +301,7 @@ def update(scene, prepared=None, force=False):
     env["wallTops"]=[p for p in env["wallTops"] if p["node"] not in old_nodes]
     definition=env["section"]["definition"]
     definition["occluders"]=[p for p in definition["occluders"]
-                              if not p["minimum"]["$object"].startswith("generated.exterior.")]
+                              if p["minimum"]["$object"] not in old_objects]
     current={obj.get("ld_id"):obj for obj in scene.objects}
     wall_parent=current["visual.environment.environment.walls.ground"]
     plane={"$object":"marker.presentation.environment.section.definition.plane.0","value":"elevation"}
