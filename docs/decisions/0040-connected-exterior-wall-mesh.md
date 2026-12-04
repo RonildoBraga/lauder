@@ -1,6 +1,6 @@
 # ADR 0040 — connected exterior-wall mesh with derived delivery pieces
 
-**Date:** 4 December 2026. **Status:** accepted direction; implementation and review in progress. **Tracking:** [#362](https://github.com/RonildoBraga/lauder/issues/362). The [prototype plan](../prototype-plan.md#connected-exterior-wall-authoring--in-progress) owns changing verification and delivery status.
+**Date:** 4 December 2026. **Status:** accepted. **Tracking:** [#362](https://github.com/RonildoBraga/lauder/issues/362). The [prototype plan](../prototype-plan.md#connected-exterior-wall-authoring--in-progress) owns changing verification and delivery status.
 
 ## Context
 
