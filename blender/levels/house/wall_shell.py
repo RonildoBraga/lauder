@@ -8,6 +8,7 @@ import hashlib
 import itertools
 import json
 import math
+from pathlib import Path
 
 import bmesh
 import bpy
@@ -35,6 +36,10 @@ def packed(value):
 
 def digest(value):
     return hashlib.sha256(packed(value).encode()).hexdigest()
+
+
+def producer():
+    return hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 
 
 def source(scene):
@@ -233,6 +238,7 @@ def validate_current(scene):
         return
     result = check_update(scene)
     receipt = json.loads(scene[RECEIPT])
+    require(receipt.get("producer") == producer(), "producer changed; run Update house shell")
     require(result["surface"] == receipt["surface"], "authored wall changed; run Update house shell")
     expected = {tuple(row) for row in result["boxes"]}
     from shell import bounds
@@ -280,7 +286,8 @@ def update(scene, prepared=None, force=False):
     if RECEIPT not in scene and not force:
         return
     result = prepared or decompose(scene)
-    if not force and json.loads(scene[RECEIPT])["surface"] == result["surface"]:
+    receipt = json.loads(scene[RECEIPT]) if RECEIPT in scene else {}
+    if not force and receipt.get("surface") == result["surface"] and receipt.get("producer") == producer():
         return
     # All supported source validation has completed before any cache mutation.
     old_nodes = {obj.get("ld_runtime_id") for obj in scene.objects if obj.get(GENERATED)}
@@ -339,7 +346,7 @@ def update(scene, prepared=None, force=False):
         env["section"]["pieces"].append({"node":runtime,"role":"opening","storey":storey,**bounds_ref(obj)})
     bpy.context.view_layer.update()
     scene["ld_structure"]=packed(structure)
-    scene[RECEIPT]=packed({"version":1,"surface":result["surface"],"delivery":digest(current_delivery(scene))})
+    scene[RECEIPT]=packed({"version":1,"producer":producer(),"surface":result["surface"],"delivery":digest(current_delivery(scene))})
     scene["ld_exterior_shell_required"]=True
     collection.hide_viewport=True
 
