@@ -332,7 +332,7 @@ final class GameWorld {
       case .encounterCleared: observation = "Passage clear. Explore before moving on."
       case .healed: observation = "Medical reserve used. Health recovered for this attempt."
       case .suppliesRecovered:
-        observation = "Cellar supplies secured. Return to the southwest street exit."
+        observation = "Rear-room supplies secured. Return to the southwest street exit."
       case .shortcutOpened:
         observation = "West service door opened. The rear route reaches the supplies."
       case .finished(.won): observation = "Supplies brought safely outside. Mission complete."
