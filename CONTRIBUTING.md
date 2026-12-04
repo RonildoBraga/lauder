@@ -67,7 +67,7 @@ If Apple's Simulator PosterBoard crashes before Lauder launches, use a fresh Sim
 
 ## World and animation authoring
 
-Blender is the editable authority. Follow the [house guide](blender/levels/house/README.md) for complete-floor inspection and explicit shell updates, and the [animation guide](blender/animations/mannequin/README.md) for rig/Actions. Preserve aligned floors, stairs, openings and stable ownership IDs. Editor inspection presets must not change exported data.
+Blender is the editable authority. Follow the [house guide](blender/levels/house/README.md) for complete-floor inspection and explicit shell updates, and the [animation guide](blender/animations/mannequin/README.md) for rig/Actions. Preserve the current ground-floor shell, clear openings and stable ownership IDs. The one-floor prototype has no stairs or additional storeys. Editor inspection presets must not change exported data.
 
 Use the installed Blender executable (shown as `blender` below) in a separate headless process. Never save or replace the open artist document as a test/export side effect. Use fresh scratch directories, preserve failed evidence and deliberately publish only validated outputs:
 
@@ -111,7 +111,7 @@ Xcode flattens canonical atlas resources into the Bundle, so basenames must be g
 
 ## Sounds and app icon
 
-The current three generated combat sounds and app icon are validated against their generators. Downloaded CC0/CC BY candidates live in the [sound library](sounds/README.md), checked against its manifest and not packaged until assigned. Preserve required attribution; do not silently replace sounds or restore the retired bridge audio engine. The separate #330 investigation does not authorise adopting its draft experiments.
+The current five generated combat sounds and app icon are validated against their generators. Downloaded CC0/CC BY candidates live in the [sound library](sounds/README.md), checked against its manifest and not packaged until assigned. Preserve required attribution; do not silently replace sounds or restore the retired bridge audio engine. The separate #330 investigation does not authorise adopting its draft experiments.
 
 ## TestFlight builds
 

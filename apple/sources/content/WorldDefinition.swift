@@ -68,7 +68,7 @@ struct WorldDefinition: Decodable, Sendable {
     let suppliesPosition: [Float]
     let healingPosition: [Float]
     let exitPosition: [Float]
-    let upperDiscovery: [Float]
+    let shortcutControl: [Float]
   }
   struct Areas: Decodable, Sendable {
     let suppliesArea: [Float]
@@ -261,7 +261,11 @@ struct WorldDefinition: Decodable, Sendable {
       !l.spaces.isEmpty && l.spaces.count <= 64 && l.spaces.allSatisfy(name)
         && Set(l.spaces).count == l.spaces.count && l.spaces.contains("outdoors"),
       "space identities")
-    try require(l.levels.count == 3 && Set(l.levels.map(\.id)) == [-1, 0, 1], "floor identities")
+    try require(
+      !l.levels.isEmpty && l.levels.count <= 3
+        && Set(l.levels.map(\.id)).count == l.levels.count
+        && Set(l.levels.map(\.id)).isSubset(of: [-1, 0, 1])
+        && l.levels.contains(where: { $0.id == 0 }), "floor identities")
     for storey in l.levels {
       try require(
         storey.elevation.isFinite && abs(storey.elevation) <= 128,
@@ -280,8 +284,8 @@ struct WorldDefinition: Decodable, Sendable {
     }
     let levels = Dictionary(uniqueKeysWithValues: l.levels.map { ($0.id, $0) })
     try require(
-      levels[-1]!.elevation < levels[0]!.elevation
-        && levels[0]!.elevation < levels[1]!.elevation, "ordered distinct floor elevations")
+      zip(l.levels.sorted { $0.id < $1.id }, l.levels.sorted { $0.id < $1.id }.dropFirst())
+        .allSatisfy { $0.elevation < $1.elevation }, "ordered distinct floor elevations")
     try require(
       !l.interiorVolumes.isEmpty && l.interiorVolumes.count <= 64,
       "interior volume count")
@@ -360,7 +364,7 @@ struct WorldDefinition: Decodable, Sendable {
     let points = [
       a.heroSpawn, a.firstEntry, a.secondEntry, a.suppliesPosition, a.healingPosition,
       a.exitPosition,
-      a.upperDiscovery,
+      a.shortcutControl,
     ]
     try require(
       points.allSatisfy { vector($0, count: 2) && site.contains(Self.point($0)) },
@@ -409,7 +413,7 @@ struct WorldDefinition: Decodable, Sendable {
       (a.firstEntry, 0), (a.secondEntry, 0),
       (a.suppliesPosition, l.anchorLevels.supplies),
       (a.healingPosition, l.anchorLevels.healing), (a.exitPosition, l.anchorLevels.exit),
-      (a.upperDiscovery, 1),
+      (a.shortcutControl, 0),
     ] {
       try require(supported(point, at: level), "interaction anchor lacks clear supported floor")
     }

@@ -94,19 +94,15 @@
       case "outside-far":
         position = [-8, -11.4]
         location = .init()
-      case "stairs":
-        let stair = DungeonLayout.stairs[0]
-        position = stair.start - stair.direction * 0.4
+      case "hall":
+        position = [-8, -2]
         location = .init()
-      case "ramp":
-        position = (DungeonLayout.stairs[0].start + DungeonLayout.stairs[0].end) / 2
-        location = .init(level: .ground, stair: 0)
-      case "upper":
-        position = [-2.5, -2]
-        location = .init(level: .upper)
-      case "cellar":
+      case "supplies":
         position = DungeonLayout.suppliesPosition
-        location = .init(level: .cellar)
+        location = .init()
+      case "medicine":
+        position = DungeonLayout.healingPosition
+        location = .init()
       case "tall-clear":
         position = [3, 3]
         location = .init()

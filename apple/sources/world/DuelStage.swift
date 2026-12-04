@@ -292,14 +292,12 @@ final class DuelStage {
         return SectionCutaway.Body(
           at: [guardFighter.position.x, elevation, guardFighter.position.y])
       }
-      // Match normal gameplay's storey policy; the old calibration restored ground bars
-      // over the cellar even though the live game hides them.
-      for frame in doorwayFrames { frame.isEnabled = fighter.location.level != .cellar }
+      for frame in doorwayFrames { frame.isEnabled = fighter.location.level == .ground }
       environment.presentCalibration(
         fighter: fighter, projection: projection,
         // Both depth arms use the same pose-independent body and section visibility.
         forceFullExterior: forceFullExterior, threats: threats)
-      shortcutDoor.isEnabled = !shortcutOpen && fighter.location.level != .cellar
+      shortcutDoor.isEnabled = !shortcutOpen && fighter.location.level == .ground
       applyLighting(
         hero: fighter,
         heroInside: InteriorMembership(position: fighter.position, level: fighter.location.level)
@@ -356,9 +354,9 @@ final class DuelStage {
   private let suppliesRecovered = Entity()
   private let healingAvailable = Entity()
   private let healingSpent = Entity()
-  private let upperControl = Entity()
-  private let upperControlLocked = Entity()
-  private let upperControlOpen = Entity()
+  private let shortcutControl = Entity()
+  private let shortcutControlLocked = Entity()
+  private let shortcutControlOpen = Entity()
   private let exitMarker = Entity()
   private let exitLocked = Entity()
   private let exitReady = Entity()
@@ -547,22 +545,22 @@ final class DuelStage {
         visual.key = nil
       }
     }
-    shortcutDoor.isEnabled = !run.shortcutOpen && run.visibilityLevel != .cellar
+    shortcutDoor.isEnabled = !run.shortcutOpen && run.visibilityLevel == .ground
     let atHealingLevel = run.currentLevel == DungeonLayout.healingLevel
     let atSuppliesLevel = run.currentLevel == DungeonLayout.suppliesLevel
     suppliesAvailable.isEnabled = !run.suppliesRecovered && atSuppliesLevel
     suppliesRecovered.isEnabled = run.suppliesRecovered && atSuppliesLevel
     healingAvailable.isEnabled = !run.healingUsed && atHealingLevel
     healingSpent.isEnabled = run.healingUsed && atHealingLevel
-    upperControl.isEnabled = run.currentLevel == .upper
-    upperControlLocked.isEnabled = !run.shortcutOpen
-    upperControlOpen.isEnabled = run.shortcutOpen
+    shortcutControl.isEnabled = run.currentLevel == .ground
+    shortcutControlLocked.isEnabled = !run.shortcutOpen
+    shortcutControlOpen.isEnabled = run.shortcutOpen
     exitMarker.isEnabled = run.currentLevel == DungeonLayout.exitLevel && !run.isOnStairs
     exitLocked.isEnabled = !run.suppliesRecovered
     exitReady.isEnabled = run.suppliesRecovered
-    for frame in doorwayFrames { frame.isEnabled = run.visibilityLevel != .cellar }
+    for frame in doorwayFrames { frame.isEnabled = run.visibilityLevel == .ground }
     for (id, marker) in clearedMarkers {
-      marker.isEnabled = run.clearedEncounters.contains(id) && run.visibilityLevel != .cellar
+      marker.isEnabled = run.clearedEncounters.contains(id) && run.visibilityLevel == .ground
     }
     applyLighting(
       hero: run.hero, heroInside: run.heroInsideBuilding, opponents: visible,
@@ -698,8 +696,8 @@ final class DuelStage {
       "shortcutDoor": shortcutDoor, "suppliesAvailable": suppliesAvailable,
       "suppliesRecovered": suppliesRecovered,
       "healingAvailable": healingAvailable, "healingSpent": healingSpent,
-      "upperControl": upperControl,
-      "upperControlLocked": upperControlLocked, "upperControlOpen": upperControlOpen,
+      "shortcutControl": shortcutControl,
+      "shortcutControlLocked": shortcutControlLocked, "shortcutControlOpen": shortcutControlOpen,
       "exitMarker": exitMarker, "exitLocked": exitLocked, "exitReady": exitReady,
     ]
     let replacement = Dictionary(

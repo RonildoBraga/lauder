@@ -4,7 +4,7 @@ This plan owns current scope, verification and next gates. The [architecture](ar
 
 ## Current scope
 
-One hero explores the outdoor site and aligned 20 × 9 metre house footprint across cellar, ground and upper floors. Keep both stairs, realistic openings, the optional service shortcut, free traversal and two persistent pursuing sentries. Recover the cellar package and return to the street exit. The one-use upstairs medical reserve creates an optional recovery choice. The [walkthrough](gameplay-script.md) owns route details.
+One hero explores the outdoor site and a 20 × 9 metre single-floor house. Keep realistic openings, the service shortcut, free traversal and two persistent pursuing sentries. Recover the rear-room package and return to the street exit. Optional hall medicine restores up to 40 health once per life; the adjacent control opens the rear route. No upper floor, cellar, stairs or stair holes remain in the playable source. The maintainer authorised this simplification in [#360](https://github.com/RonildoBraga/lauder/issues/360); [ADR 0039](decisions/0039-single-floor-gameplay-slice.md) records it. The [walkthrough](gameplay-script.md) owns route details.
 
 Keep the existing sword/Guard/Dodge/Focus/stamina/sprint rules, action commitment and attack telegraphs. This rendering migration does not add a party, firearms, new enemies, map expansion, progression, story or detailed artwork.
 
@@ -12,7 +12,7 @@ Keep the existing sword/Guard/Dodge/Focus/stamina/sprint rules, action commitmen
 
 Use one sprite renderer in Debug and Release: hero/equipment, shared sentry appearance and independently visible house parts on capture-matched depth surfaces. Continuous movement and facing are independent of eight-direction image selection. Keep the orthographic 35° pitch / 45° yaw camera. Outdoor terrain, gameplay cues and UI retain their simple presentation.
 
-Blender owns the house, aligned floors/stairs, connected-shell controls, floor inspection Collections, rig/Actions and lighting. Bake static sunset/candle appearance; sample a small baked field for approximate actor colour. Keep existing visibility ownership, sealed interiors, pivots, alpha/depth and animation coverage. The [pipeline](sprite-asset-pipeline.md) owns actual image data and budgets.
+Blender owns the ground-floor house, connected-shell controls, inspection Collections, rig/Actions and lighting. Bake static sunset/candle appearance; sample a small baked field for approximate actor colour. Keep existing visibility ownership, sealed interiors, pivots, alpha/depth and animation coverage. The [pipeline](sprite-asset-pipeline.md) owns actual image data and budgets.
 
 The maintainer explicitly removed the requirement to retain a native renderer until a phone comparison. No native fallback or comparison selector remains a product requirement. Supported-device shadows and sustained sprite performance still need evidence; removal is not a performance pass.
 
@@ -53,8 +53,10 @@ The native runtime/comparison paths are removed in this change. The maintainer a
 
 ## Next gate
 
-The authorized stabilization and TestFlight delivery are complete. Keep the current palette for human review: documentation corrections and delivery do not imply colour acceptance. The bounded Simulator study finds emissive PBR casting on a lit reference, but none of nine base-receiver light settings preserves all baked colours within the predeclared tolerance; [details](reviews/sprite-only-migration.md#bounded-material-follow-up) remain experimental. No production material replacement, decal or native fallback was adopted.
+The one-floor revision and focused combat-feedback pass are assigned in [#360](https://github.com/RonildoBraga/lauder/issues/360), under implementation and Simulator validation. The existing TestFlight 61 remains the older three-floor release; this revision has not been merged or delivered. [#343](https://github.com/RonildoBraga/lauder/issues/343)'s upstairs-specific human experiment is superseded in scope, not validated as enjoyable.
 
-Use build 61 for the next human check of stone/cutaway readability, both stairs, controls, recovery choice and longer-session comfort. Preserve supported-device shadow and sustained-performance gaps rather than substituting Simulator timing or TestFlight availability.
+Keep enemy preparation, impact and successful-defence sounds clear using the existing generated-sound pipeline. [#330](https://github.com/RonildoBraga/lauder/issues/330)'s wider audio/FX investigation and draft comparison backend are not adopted wholesale. Audible quality, Silent mode, music mixing and real OS interruption behaviour remain physical checks.
 
-[#343](https://github.com/RonildoBraga/lauder/issues/343) keeps the upstairs route's human meaningful-choice feedback separate. Build 61 contains the upstairs-recovery change; the earlier build 60 does not. [#330](https://github.com/RonildoBraga/lauder/issues/330) and its draft audio comparisons are separate work, not implicitly adopted or closed by this migration. [#346](https://github.com/RonildoBraga/lauder/issues/346) is closed as superseded/not planned; its unverified performance concern continues in #355 without claiming a thermal fix. Close related implementation issues only after their actual completion is verified.
+Validate the one-floor source/export/shell, genuine refreshed lighting/images, standard Debug/Release checks, then ordinary-input mission, recovery/shortcut/Retry, pursuit, combat and sealed-exterior routes. Record actual results below before requesting review. No phone install, profiling, merge or new upload is implied by this assignment.
+
+Production actor shadows, palette acceptance and sustained phone efficiency stay open in [#355](https://github.com/RonildoBraga/lauder/issues/355). Reducing scene complexity is not measured thermal evidence. Earlier source-bound reports above remain historical.

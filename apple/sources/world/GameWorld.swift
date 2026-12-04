@@ -12,7 +12,7 @@ final class GameWorld {
   let session = GameSession()
   private(set) var run = DungeonRun()
   var simulation: DuelSimulation { run.simulation }
-  private(set) var observation = "Recover the cellar supplies and bring them outside."
+  private(set) var observation = "Recover the rear-room supplies and bring them outside."
   private(set) var retries = 0
   private(set) var hasReceivedInput = false
 
@@ -329,7 +329,7 @@ final class GameWorld {
       case .suppliesRecovered:
         observation = "Cellar supplies secured. Return to the southwest street exit."
       case .shortcutOpened:
-        observation = "West service door opened. The rear route reaches the cellar."
+        observation = "West service door opened. The rear route reaches the supplies."
       case .finished(.won): observation = "Supplies brought safely outside. Mission complete."
       case .finished(.lost): observation = "Return to the checkpoint and try another approach."
       default: break

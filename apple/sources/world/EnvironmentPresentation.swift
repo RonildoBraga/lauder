@@ -7,7 +7,6 @@ import simd
 final class EnvironmentPresentation {
   let root = Entity()
   private let roof = Entity()
-  private let cellarContext = Entity()
   private var contextStrips: [(entity: Entity, minimum: SIMD3<Float>, maximum: SIMD3<Float>)] = []
   private var floorGroups: [DungeonLayout.Level: Entity] = [:]
   private var wallGroups: [DungeonLayout.Level: Entity] = [:]
@@ -102,7 +101,7 @@ final class EnvironmentPresentation {
     root.name = "environment"
     let data = WorldPresentationDefinition.shared.environment
     let models = WorldModels(
-      nodes: data.nodes, in: root, replacing: [data.roof: roof, data.cellarContext: cellarContext])
+      nodes: data.nodes, in: root, replacing: [data.roof: roof])
     for group in data.floors {
       floorGroups[DungeonLayout.Level(rawValue: group.level)!] = models.entity(group.node)
     }
@@ -262,9 +261,6 @@ final class EnvironmentPresentation {
     let reduced = section?.height != nil
     apply(
       roof, hidden: inside || reduced, deltaTime: 0, immediateHide: true, immediateRestore: true)
-    apply(
-      cellarContext, hidden: level != .cellar, deltaTime: 0, immediateHide: true,
-      immediateRestore: true)
     for strip in contextStrips {
       let blocked = bodies.contains {
         Self.contextOverlapsBody(

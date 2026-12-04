@@ -126,7 +126,7 @@ enum DungeonLayout {
   static let shortcutOpening = WorldDefinition.rect(authored.areas.shortcutOpening)
   static let exitArea = WorldDefinition.rect(authored.areas.exitArea)
   static let exitPosition = WorldDefinition.point(authored.anchors.exitPosition)
-  static let upperDiscovery = WorldDefinition.point(authored.anchors.upperDiscovery)
+  static let shortcutControl = WorldDefinition.point(authored.anchors.shortcutControl)
 
   static let stairs = authored.stairs.map(\.runtime)
   /// Floor patches, including their stair openings, are authored by the checked level export.

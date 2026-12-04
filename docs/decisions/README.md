@@ -12,13 +12,15 @@ Keep decision numbers and paths stable, and preserve original assignments, alter
 | [0002 — Blender authoring](0002-blender-source-of-truth.md) | Saved-source/provenance discipline; current house export is 0031 |
 | [0022 — Single hero](0022-single-hero-graybox-duel.md) | Gameplay/input/rules/presentation boundaries |
 | [0023 — Basic rig](0023-basic-rig-dungeon-prototype.md) | Shared mannequin poses; its original dungeon is historical |
-| [0024 — Outdoor house](0024-outdoor-house-prototype.md) | Outdoor travel, sprint, floors and ramps |
+| [0024 — Outdoor house](0024-outdoor-house-prototype.md) | Outdoor travel and sprint; playable floor scope is now 0039 |
 | [0026 — Capture-matched depth](0026-capture-matched-sprite-depth.md) | Per-frame depth geometry and image contracts; current renderer is 0038 |
 | [0029 — Sealed sections](0029-sealed-section-cutaway-pilot.md) | Selective cutaways and concealed interiors |
 | [0031 — Blender level source](0031-blender-level-authoring.md) | One editable house and generated spatial/visual data |
 | [0032 — Sunset profile](0032-shared-sunset-lighting.md) | Source lighting profile; production bake policy is in the current pipeline |
-| [0036 — Connected shell](0036-house-shell-authoring.md) | Shared footprint/stair references and preserved section ownership |
+| [0036 — Connected shell](0036-house-shell-authoring.md) | Connected-shell controls and section ownership; current floor scope is 0039 |
 | [0038 — Sprite-only presentation](0038-sprite-only-presentation.md) | One renderer, baked environment, actor tint, budgets and retirement boundaries |
+
+| [0039 — Single floor](0039-single-floor-gameplay-slice.md) | One-floor gameplay scope and focused combat feedback |
 
 ## Superseded experiments
 

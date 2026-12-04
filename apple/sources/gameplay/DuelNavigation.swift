@@ -41,7 +41,7 @@ enum DuelSpace: Sendable {
     var portal: Int?
   }
   private struct Graph: Sendable {
-    let motions: [PartyMotion]
+    let motions: [DungeonLayout.Level: PartyMotion]
     let nodes: [Node]
     let neighbours: [[Int]]
   }
@@ -60,7 +60,7 @@ enum DuelSpace: Sendable {
     switch self {
     case .flat(let obstacles): return PartyMotion(radius: DuelArena.radius, obstacles: obstacles)
     case .house:
-      return location.stair.map { Self.ramps[$0] } ?? graph.motions[location.level.rawValue + 1]
+      return location.stair.map { Self.ramps[$0] } ?? graph.motions[location.level]!
     }
   }
 
@@ -144,7 +144,7 @@ enum DuelSpace: Sendable {
       let floor = actor.location.stair == nil ? actor.location.level : target.location.level
       guard let ramp = actor.location.stair ?? target.location.stair else {
         // A shared planar elevation does not bridge a physical stair opening.
-        return graph.motions[floor.rawValue + 1].canTraverse(
+        return graph.motions[floor]!.canTraverse(
           from: actor.position, to: target.position)
       }
       return PartyMotion(
@@ -263,7 +263,7 @@ enum DuelSpace: Sendable {
     func connects(_ actor: DuelFighter, _ node: Node) -> Bool {
       if let stair = actor.location.stair { return node.portal == stair }
       return actor.location.level == node.level
-        && graph.motions[node.level.rawValue + 1].canTraverse(
+        && graph.motions[node.level]!.canTraverse(
           from: actor.position, to: node.position)
     }
     func distance(_ actor: DuelFighter, _ node: Node) -> Float {
@@ -312,7 +312,7 @@ enum DuelSpace: Sendable {
         let halfWidth = max(0, stair.width / 2 - DuelArena.radius - 0.035)
         let offset = min(halfWidth, max(-halfWidth, simd_dot(actor.position - point, side)))
         let lane = point + side * offset
-        if graph.motions[node.level.rawValue + 1].canTraverse(from: actor.position, to: lane) {
+        if graph.motions[node.level]!.canTraverse(from: actor.position, to: lane) {
           point = lane
         }
       }
@@ -322,15 +322,18 @@ enum DuelSpace: Sendable {
   }
 
   private static func makeGraph(shortcutOpen: Bool) -> Graph {
-    let levels = DungeonLayout.Level.allCases
-    let motions = levels.map {
-      PartyMotion(
-        radius: DuelArena.radius,
-        obstacles: DungeonLayout.obstacles(shortcutOpen: shortcutOpen, level: $0))
-    }
+    let motions = Dictionary(
+      uniqueKeysWithValues: DungeonLayout.levels.map { floor in
+        (
+          floor.id,
+          PartyMotion(
+            radius: DuelArena.radius,
+            obstacles: DungeonLayout.obstacles(shortcutOpen: shortcutOpen, level: floor.id))
+        )
+      })
     var nodes: [Node] = []
     func add(_ point: SIMD2<Float>, level: DungeonLayout.Level, portal: Int? = nil) {
-      guard motions[level.rawValue + 1].canTraverse(from: point, to: point) else { return }
+      guard motions[level]!.canTraverse(from: point, to: point) else { return }
       nodes.append(Node(position: point, level: level, portal: portal))
     }
     for door in DungeonLayout.doorways {
@@ -360,7 +363,7 @@ enum DuelSpace: Sendable {
         let b = nodes[j]
         let joined =
           a.level == b.level
-          ? motions[a.level.rawValue + 1].canTraverse(from: a.position, to: b.position)
+          ? motions[a.level]!.canTraverse(from: a.position, to: b.position)
           : a.portal != nil && a.portal == b.portal
         if joined {
           neighbours[i].append(j)
