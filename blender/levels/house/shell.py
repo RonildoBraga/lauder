@@ -92,7 +92,7 @@ def plan(values):
     gap0,gap1 = hall_z-width/2,hall_z+width/2
     entrance = footprint["entrance"]
     service_gap = footprint["service_gap"]
-    walls = {"ground": [[x0,z0-t,x1,z0],[x0,z1,x1,z1+t],
+    walls = {"ground": [[x0-t,z0-t,x1+t,z0],[x0-t,z1,x1+t,z1+t],
                          [x1,z0,x1+t,entrance[0]],
                          [x0-t,z0,x0,service_gap[0]],[x0-t,service_gap[1],x0,z1],
                          [hall-t/2,z0,hall+t/2,gap0],[hall-t/2,gap1,hall+t/2,z1],
@@ -106,7 +106,8 @@ def plan(values):
             height = h if floor == "ground" and index >= 9 else levels["wall_height"]
             suffix = floor+"."+str(index)
             for part,lo,hi in (("wall-base",elevation,elevation+.28),("wall-top",elevation+.28,elevation+height)):
-                result["visual.environment.environment."+part+"."+suffix] = box(rect,lo,hi)
+                if index >= 9:
+                    result["visual.environment.environment."+part+"."+suffix] = box(rect,lo,hi)
             result["marker.collision.wall."+suffix] = box(rect,elevation,elevation+height)
     result["visual.environment.environment.roof.part0"] = box(footprint["bounds"],levels["ground"]+levels["wall_height"],levels["ground"]+levels["wall_height"]+.2)
     result["marker.level.0.floor.0"] = box(footprint["site"],0,.02)
@@ -220,6 +221,8 @@ def checked(scene, receipt):
 
 
 def validate_current(scene):
+    from wall_shell import validate_current as validate_exterior
+    validate_exterior(scene)
     if RECEIPT not in scene:
         require(not scene.get("ld_house_shell_required",False), "required receipt is missing")
         require(not any(str(o.get("ld_id","")).startswith(PREFIX) for o in scene.objects), "controls exist without a receipt")
@@ -232,6 +235,8 @@ def validate_current(scene):
 
 
 def update_shell(scene):
+    from wall_shell import check_update, update as update_exterior
+    exterior = check_update(scene)
     receipt=read_receipt(scene)
     values,planned=checked(scene,receipt)
     current=objects(scene)
@@ -292,7 +297,13 @@ def update_shell(scene):
             obj.parent=parent;obj.matrix_parent_inverse=Matrix(point["parent_inverse"])
             obj.location=(parent.matrix_world @ obj.matrix_parent_inverse).inverted() @ target
     bpy.context.view_layer.update()
-    receipt.update(producer=producer(),controls=digest(values),geometry=geometry(scene,list(receipt["bindings"])+list(receipt["points"])))
+    update_exterior(scene, exterior)
+    # The exterior's explicit update may change generated section references.
+    # Existing internal controls keep their own fixed ownership receipts.
+    current=objects(scene)
+    receipt.update(structure=digest(scene["ld_structure"]),
+                   fixed={key:state(current[key]) for key in sorted(fixed_references(scene,current,receipt["bindings"]))},
+                   producer=producer(),controls=digest(values),geometry=geometry(scene,list(receipt["bindings"])+list(receipt["points"])))
     scene[RECEIPT]=packed(receipt)
 
 
