@@ -115,5 +115,47 @@
       #expect(stage.houseSpritePieceCount == stage.houseSpriteSnapshot.boxes.count)
       #expect(stage.sectionValidationErrors.isEmpty)
     }
+
+    @Test(arguments: [false, true], [false, true])
+    func staticMissionPropsFollowInteriorEligibilityWithoutChangingCaptureInventory(
+      recovered: Bool, healed: Bool
+    ) async throws {
+      let stage = DuelStage()
+      let inventory = stage.houseSpriteSnapshot.boxes
+      try await stage.enableHouseSprites()
+      let names = [
+        "dungeon.supplies.available", "dungeon.supplies.recovered", "dungeon.healing.available",
+        "dungeon.healing.spent", "environment.shortcut-control",
+      ]
+      let props = try names.map { try #require(stage.root.findEntity(named: $0)) }
+      for (point, inside, full): (SIMD2<Float>, Bool, Bool) in [
+        ([-3.25, -8.2], false, false), ([-8, -2], true, false),
+        ([-15.25, -8.2], false, false), ([-3.25, -8.2], false, true),
+        ([-8, -2], true, false),
+      ] {
+        let fighter = DuelFighter(position: point, yaw: 0, health: 100)
+        let view = CameraRig(
+          offset: WorldCamera.offset, fieldOfView: WorldCamera.fieldOfView, over: point,
+          orthographicHeight: WorldCamera.orthographicHeight
+        ).projection(aspect: 2)
+        stage.presentSpriteFixtureContext(
+          fighter, projection: view, forceFullExterior: full,
+          suppliesRecovered: recovered, healingUsed: healed)
+        #expect(stage.interiorVisible == inside)
+        #expect(props[0].isEnabledInHierarchy == (inside && !recovered))
+        #expect(props[1].isEnabledInHierarchy == (inside && recovered))
+        #expect(props[2].isEnabledInHierarchy == (inside && !healed))
+        #expect(props[3].isEnabledInHierarchy == (inside && healed))
+        #expect(props[4].isEnabledInHierarchy == inside)
+        if !inside {
+          #expect((stage.cutawayLevels["house"] != nil) == !full)
+        }
+        let door = try #require(stage.root.findEntity(named: "dungeon.shortcut.closed"))
+        let exit = try #require(stage.root.findEntity(named: "dungeon.exit"))
+        #expect(door.isEnabled && exit.isEnabledInHierarchy)
+        #expect(stage.houseSpriteSnapshot.boxes == inventory)
+        #expect(stage.houseSpritePieceCount == inventory.count)
+      }
+    }
   }
 #endif

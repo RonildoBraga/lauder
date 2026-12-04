@@ -53,7 +53,8 @@ struct DungeonStageTests {
     #expect(exit.isEnabled && lockedExit.isEnabled && !readyExit.isEnabled)
     run.retry()
     stage.present(run, deltaTime: 0)
-    #expect(control.isEnabled && openControl.isEnabled && !door.isEnabled)
+    #expect(!control.isEnabled && openControl.isEnabled && !door.isEnabled)
+    #expect(!run.suppliesRecovered && !run.healingUsed)
     try MissionTestRoute.recoverSupplies(&run)
     try #require(run.suppliesRecovered && !run.healingUsed)
     let hero = run.hero
@@ -71,12 +72,56 @@ struct DungeonStageTests {
     stage.resetMotion()
     stage.present(run, deltaTime: 0)
     #expect(exit.isEnabled && lockedExit.isEnabled && !readyExit.isEnabled)
-    #expect(supplies.isEnabled && !recovered.isEnabled && medical.isEnabled && !spent.isEnabled)
+    #expect(!supplies.isEnabled && !recovered.isEnabled && !medical.isEnabled && !spent.isEnabled)
+    #expect(!run.suppliesRecovered && !run.healingUsed)
     #expect(!door.isEnabled && openControl.isEnabled)
     run.restart()
     stage.resetMotion()
     stage.present(run, deltaTime: 0)
     #expect(door.isEnabled && lockedControl.isEnabled && !openControl.isEnabled)
+  }
+
+  @Test func consumedInteriorPropsStayConcealedOutsideAndRestoreAfterRealReentry() throws {
+    var run = DungeonRun()
+    try MissionTestRoute.enterWorkshop(&run)
+    for _ in 0..<1800 where run.simulation.hitsTaken == 0 {
+      run.step(.neutral, deltaTime: DuelSimulation.fixedStep)
+    }
+    try #require(run.hero.health == 60)
+    try MissionTestRoute.defeatActiveEnemy(&run)
+    for point: SIMD2<Float> in [
+      [-4, -1.8], [-8, -1.8], DungeonLayout.healingPosition, DungeonLayout.shortcutControl,
+    ] {
+      try MissionTestRoute.walk(&run, to: point, avoidingCombat: true)
+    }
+    try MissionTestRoute.recoverSupplies(&run)
+    try #require(run.suppliesRecovered && run.healingUsed && run.shortcutOpen)
+    let stage = DuelStage()
+    let names = [
+      "dungeon.supplies.available", "dungeon.supplies.recovered", "dungeon.healing.available",
+      "dungeon.healing.spent", "environment.shortcut-control",
+    ]
+    let props = try names.map { try #require(stage.root.findEntity(named: $0)) }
+    stage.present(run, deltaTime: 0)
+    #expect(stage.interiorVisible && props[1].isEnabledInHierarchy && props[3].isEnabledInHierarchy)
+    #expect(!props[0].isEnabledInHierarchy && !props[2].isEnabledInHierarchy)
+    for point: SIMD2<Float> in [
+      [-17, -1.2], [-17, -3], [-20, -3], [-20, -8.2], [-15.25, -8.2],
+    ] {
+      try MissionTestRoute.walk(&run, to: point, avoidingCombat: true)
+    }
+    stage.present(run, deltaTime: 0)
+    #expect(!stage.interiorVisible && stage.cutawayLevels["house"] == 0.28)
+    #expect(props.allSatisfy { !$0.isEnabledInHierarchy })
+    let exit = try #require(stage.root.findEntity(named: "dungeon.exit"))
+    #expect(exit.isEnabledInHierarchy && run.suppliesRecovered && run.healingUsed)
+    for point: SIMD2<Float> in [[-20, -8.2], [-20, -3], [-17, -3], [-15.5, -1.2]] {
+      try MissionTestRoute.walk(&run, to: point, avoidingCombat: true)
+    }
+    stage.present(run, deltaTime: 0)
+    #expect(stage.interiorVisible && props[1].isEnabledInHierarchy && props[3].isEnabledInHierarchy)
+    #expect(!props[0].isEnabledInHierarchy && !props[2].isEnabledInHierarchy)
+    #expect(props[4].isEnabledInHierarchy && run.suppliesRecovered && run.healingUsed)
   }
 
   @Test
