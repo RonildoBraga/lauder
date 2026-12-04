@@ -20,16 +20,30 @@ struct DoorwayCombatTests {
   @Test(arguments: doorwayPositions, [Float(1) / 120, Float(1) / 30])
   func guardsReachAndHitStationaryTargetsAtBothExteriorDoors(
     hero: SIMD2<Float>, frameTime: Float
-  ) {
+  ) throws {
     let east = hero.x > 0
     let door: SIMD2<Float> = east ? [2, 0.75] : [-18.15, -3]
     let start: SIMD2<Float> = east ? [-4, -4] : [-12.75, -3]
+    let space = DuelSpace.house(shortcutOpen: true)
+    let motion = space.collision(at: .init())
+    // Historical probes were beside edge-touching walls. Filled corners occupy some of
+    // those points now; approach through real collision instead of spawning inside stone.
+    let outside = SIMD2<Float>(east ? 3.2 : -19.2, hero.y)
+    try #require(motion.canTraverse(from: outside, to: outside))
+    let target = motion.resolve(start: outside, delta: hero - outside)
+    try #require(motion.canTraverse(from: target, to: target))
+    let evidence = "reported \(hero), resolved \(target), step \(frameTime)"
+    #expect(simd_distance(hero, target) <= DuelArena.radius + PartyMotion.skin, "\(evidence)")
+    if motion.canTraverse(from: hero, to: hero) {
+      #expect(
+        simd_distance(hero, target) < 0.0001, "A valid target must remain unchanged: \(evidence)")
+    }
+    #expect(!DungeonLayout.interiorContains(target, level: .ground))
     var duel = DuelSimulation(
-      heroPosition: hero, heroYaw: Movement.yaw(towards: door - hero),
+      heroPosition: target, heroYaw: Movement.yaw(towards: door - target),
       enemyEnabled: false, endsOnEnemyDefeat: false)
     duel.useHouse(shortcutOpen: true)
     duel.beginEncounter(at: start, leash: 5.5, firstAttack: .sweep, id: 7)
-    let space = DuelSpace.house(shortcutOpen: true)
     var firstHit: Float?
     var windupObserved = false
     while duel.elapsed < 12, duel.outcome == .fighting {
@@ -41,10 +55,12 @@ struct DoorwayCombatTests {
       }
       #expect(simd_distance(duel.hero.position, duel.enemy.position) >= DuelArena.radius * 2)
     }
-    #expect(windupObserved, "the approach must preserve the attack telegraph")
+    #expect(windupObserved, "\(evidence): the approach must preserve the attack telegraph")
     #expect(
-      firstHit != nil, "a stationary target beside an open doorway must not stay invulnerable")
-    #expect(duel.hero.position == hero, "pursuit must not move the stationary hero through scenery")
+      firstHit != nil,
+      "\(evidence): a stationary target beside an open doorway must not stay invulnerable")
+    #expect(
+      duel.hero.position == target, "pursuit must not move the stationary hero through scenery")
   }
 
   @Test(arguments: [Float(1) / 120, Float(1) / 30])
