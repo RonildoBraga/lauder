@@ -52,8 +52,10 @@ def validate(data,world):
             and type(data['version']) is int and data['version']==1,'schema')
     require(colour(data['outsideColour']) and type(data['minimum']) in (float,int)
             and math.isfinite(data['minimum']) and 0<=data['minimum']<=1,'bounded colour/minimum')
-    require([f['level'] for f in data['floors']]==[-1,0,1]
-            and all(type(f['level']) is int for f in data['floors']),'three unique ordered floors')
+    declared = sorted(level['id'] for level in world['layout']['levels'])
+    require(declared and len(declared)==len(set(declared))
+            and [f['level'] for f in data['floors']]==declared
+            and all(type(f['level']) is int for f in data['floors']),'declared unique ordered floors')
     for floor in data['floors']:
         require(set(floor)=={'level','origin','cellSize','width','height','colours','valid'},'floor fields')
         w,h=floor['width'],floor['height']
@@ -74,7 +76,7 @@ def validate(data,world):
                 expected=any(contains(r) for r in level['floors']) and not any(contains(i['bounds']) for i in level['walls'])
                 require(floor['valid'][row*w+col]==expected,'floor/wall sample mask')
         require(any(max(c)>.01 for c,v in zip(floor['colours'],floor['valid']) if v),'positive candle response')
-    return {'floors':3,'cells':sum(f['width']*f['height'] for f in data['floors'])}
+    return {'floors':len(declared),'cells':sum(f['width']*f['height'] for f in data['floors'])}
 
 
 def verify(root=ROOT,directory=None):
@@ -89,7 +91,7 @@ def verify(root=ROOT,directory=None):
     validate_render(record,render_settings(root))
     require(record['engine']=='CYCLES' and record['samples']==64 and record['diffuseBounces']==4
             and record['maxBounces']==8 and record['bakeSUNShadows'] is True
-            and len(record['candles'])==6 and all(c['shadow'] is True for c in record['candles'])
+            and len(record['candles'])==2*proof['floors'] and all(c['shadow'] is True for c in record['candles'])
             and record['dynamicActorsDoorsAndHelpersExcluded'] is True,'physical bake settings')
     require(record['probeIsolation']=={'onePlaneAtATime':True,'castsShadow':False,'diffuse':False,
                                       'glossy':False,'transmission':False,'volumeScatter':False,

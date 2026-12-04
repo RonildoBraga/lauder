@@ -42,21 +42,19 @@ scene=bpy.context.scene
 checks=[]
 world=scene.collection.children['World visual meshes']
 assert set(scene.collection.children.keys())=={'World visual meshes','Semantic markers - wire','Lighting','House controls'}
-assert set(world.children.keys())=={'Outdoors','Cellar','Ground floor','Upper floor','Roof','Stairs and connections','Presentation helpers'}
-assert set(world.children['Stairs and connections'].children.keys())=={'Cellar to ground stairs','Ground to upper stairs'}
-assert all(not world.children[name].children for name in ('Outdoors','Cellar','Ground floor','Upper floor','Roof','Presentation helpers'))
+assert set(world.children.keys())=={'Outdoors','Ground floor','Roof','Presentation helpers'}
+assert all(not world.children[name].children for name in ('Outdoors','Ground floor','Roof','Presentation helpers'))
 assert scene.collection.children['Semantic markers - wire'].hide_viewport
 assert world.children['Presentation helpers'].hide_viewport
 checks.append('saved floor Collections and hidden helper groups match authoring contract')
 footprint=baseline['layout']['buildingBounds']
 assert all(volume['bounds']==footprint for volume in baseline['layout']['interiorVolumes'])
 assert not any(obj.get('ld_id') in ('visual.environment.environment.roof.part1','visual.environment.environment.roof.part2') for obj in scene.objects)
-checks.append('cellar and upper share the ground interior footprint and obsolete lower roofs are absent')
-presets={'All levels':{'Outdoors','Cellar','Ground floor','Upper floor','Roof','Cellar to ground stairs','Ground to upper stairs'},
-         'Cellar only':{'Cellar','Cellar to ground stairs'},
-         'Ground only':{'Ground floor','Cellar to ground stairs','Ground to upper stairs'},
-         'Upper only':{'Upper floor','Ground to upper stairs'}}
-assert list(scene.view_layers.keys())==list(presets) and bpy.context.view_layer.name=='All levels'
+assert len(baseline['layout']['levels'])==1 and not baseline['layout']['stairs']
+assert baseline['layout']['levels'][0]['floors']==[baseline['layout']['siteBounds']]
+checks.append('one complete ground floor, no stairs or retired floor geometry')
+presets={'Ground floor':{'Outdoors','Ground floor','Roof'}}
+assert list(scene.view_layers.keys())==list(presets) and bpy.context.view_layer.name=='Ground floor'
 def editor_state():
  def layer_flags(item):return [(item.name,item.exclude,item.hide_viewport)]+[row for child in item.children for row in layer_flags(child)]
  scene=bpy.context.scene
@@ -75,8 +73,8 @@ for name,visible in presets.items():
  state=editor_state()
  assert read_scene()==baseline,name+' changed exported runtime data'
  assert editor_state()==state,name+' changed editor isolation, object parents or transforms'
-bpy.context.window.view_layer=scene.view_layers['All levels']
-checks.append('saved All levels and three isolation presets show exactly their physical Collections')
+bpy.context.window.view_layer=scene.view_layers['Ground floor']
+checks.append('saved ground-floor view shows exactly the physical Collections')
 checks.append('all saved inspection presets preserve runtime export and editor state')
 load()
 lamp=find('lighting.key')
@@ -141,8 +139,6 @@ refuse('nonunit scale rejected',lambda:setattr(find('visual.environment.environm
 refuse('nonrectangular mesh rejected',lambda:setattr(find('visual.environment.environment.wall-base.ground.6').data.vertices[0].co,'x',0.01))
 refuse('rotated collision box rejected',lambda:setattr(find('marker.collision.wall.ground.6'),'rotation_euler',(0,0,0.1)))
 refuse('wall vertical offset rejected',lambda:setattr(find('owner.wall.ground.6').location,'z',0.1))
-refuse('non-Z stair rejected',lambda:setattr(find('marker.stair.0.end').location,'x',1.2))
-refuse('nearly Z-aligned stair rejected',lambda:setattr(find('marker.stair.0.end').location,'x',find('marker.stair.0.end').location.x+0.000005))
 def embedded():
  scene=bpy.context.scene;doc=json.loads(scene['ld_structure']);doc['layout']['siteBounds']=[-24,-12,10,14];scene['ld_structure']=json.dumps(doc)
 refuse('embedded bootstrap geometry rejected',embedded)
@@ -151,13 +147,13 @@ def section_owner(mode):
  if mode=='missing':pieces[:]=[p for p in pieces if p['node']!='environment.wall-top.ground.6']
  elif mode=='duplicate':pieces.append(dict(pieces[0]))
  else:
-  group=env['stairs'][0]['node']
+  group=env['roof']
   child=next(o['ld_id'].removeprefix('visual.environment.') for o in scene.objects if o.get('ld_kind')=='visual' and o.parent and o.parent.get('ld_id')=='visual.environment.'+group)
-  owner=dict(next(p for p in pieces if p['node']==group));owner['node']=child;pieces.append(owner)
+  owner=dict(next(p for p in pieces if p['node']==child));owner['node']=group;pieces.append(owner)
  scene['ld_structure']=json.dumps(doc)
 refuse('missing wall-top section owner rejected',lambda:section_owner('missing'))
 refuse('duplicate section owner rejected',lambda:section_owner('duplicate'))
-refuse('overlapping stair and child owners rejected',lambda:section_owner('overlap'))
+refuse('overlapping roof and child owners rejected',lambda:section_owner('overlap'))
 def unsupported_material(socket,value):
  node=next(n for n in find('visual.environment.environment.wall-base.ground.6').data.materials[0].node_tree.nodes if n.type=='BSDF_PRINCIPLED')
  node.inputs[socket].default_value=value

@@ -36,10 +36,12 @@ def prepare(root=ROOT):
     if len(bpy.data.libraries) != 1 or Path(bpy.path.abspath(bpy.data.libraries[0].filepath)).resolve() != root/HOUSE:
         raise ValueError('Lighting rig must link the canonical house exactly once')
     metadata = json.loads(scene['ld_house_lighting'])
+    floor_ids = {item['id'] for item in json.loads((root/WORLD).read_text())['layout']['levels']}
+    zones = { {-1:'cellar',0:'ground',1:'upper'}[identity] for identity in floor_ids }
     lights = {o.get('ld_id'): o for o in scene.objects if o.get('ld_kind') == 'house-light'}
-    if metadata.get('version')!=1 or len(metadata.get('lights',[]))!=6 \
-            or len(lights) != 6 or set(lights) != set(metadata['lights']):
-        raise ValueError('Lighting rig must own the six authored candles')
+    if metadata.get('version')!=1 or len(metadata.get('lights',[]))!=2*len(zones) \
+            or len(lights) != 2*len(zones) or set(lights) != set(metadata['lights']):
+        raise ValueError('Lighting rig must own two authored candles per declared floor')
     collection = bpy.data.collections.new('Disposable sprite bake')
     scene.collection.children.link(collection)
     helpers = set(bpy.data.collections['Presentation helpers'].all_objects)
@@ -78,7 +80,7 @@ def prepare(root=ROOT):
         copy.data.use_shadow = True
         collection.objects.link(copy)
         if identity in lights:
-            if copy.data.type != 'SPOT' or obj.get('ld_zone') not in ('cellar', 'ground', 'upper'):
+            if copy.data.type != 'SPOT' or obj.get('ld_zone') not in zones:
                 raise ValueError('Expected authored floor-owned candle spotlight')
             candle_records.append({'id': identity, 'zone': obj['ld_zone'], 'energy': copy.data.energy,
                                    'colourLinear': list(copy.data.color), 'shadow': True})
@@ -87,7 +89,7 @@ def prepare(root=ROOT):
             suns[identity.split('.')[-1]] = copy
     if len(physical) < 20 or set(suns) != {'key', 'fill'}:
         raise ValueError('Missing physical shell or sunset source')
-    if any(sum(c['zone']==zone for c in candle_records)!=2 for zone in ('cellar','ground','upper')):
+    if any(sum(c['zone']==zone for c in candle_records)!=2 for zone in zones):
         raise ValueError('Lighting source must own exactly two candles on each floor')
     for layer in bpy.context.view_layer.layer_collection.children:
         if layer.collection != collection: layer.exclude = True
