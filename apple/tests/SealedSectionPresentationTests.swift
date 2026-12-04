@@ -105,7 +105,8 @@ struct SealedSectionPresentationTests {
     let opening = box(in: root, name: "door-shroud", minimum: .zero, maximum: [0.1, 3, 2])
     let interior = box(in: root, name: "concealed-room", minimum: [1, 0, 1], maximum: [2, 1, 2])
     section.register(
-      entity: opening, role: .opening, minimum: .zero, maximum: [0.1, 3, 2], storey: 0)
+      entity: opening, role: .opening, minimum: .zero, maximum: [0.1, 3, 2], storey: 0,
+      exposesForThreats: true)
     section.register(
       entity: interior, role: .interior, minimum: [1, 0, 1], maximum: [2, 1, 2], storey: 0)
     let hero = SectionCutaway.Body(at: [-1, 0, -1])
@@ -125,6 +126,56 @@ struct SealedSectionPresentationTests {
     #expect(!interior.isEnabledInHierarchy && section.capVisible)
     section.present(bodies: [hero], projection: view, deltaTime: 0, interiorEligible: false)
     #expect(opening.isEnabledInHierarchy && !interior.isEnabledInHierarchy)
+  }
+
+  @Test func anOccupiedWindowStaysSealedOutsideAndOpensOnlyForInteriorEligibility() throws {
+    let root = Entity()
+    let section = SealedSectionPresentation(id: "window", definition: definition, in: root)
+    let window = box(
+      in: root, name: "window-shroud", minimum: [0, 1.1, 1], maximum: [0.1, 1.9, 2])
+    let interior = box(in: root, name: "concealed-room", minimum: [1, 0, 1], maximum: [2, 1, 2])
+    section.register(
+      entity: window, role: .opening, minimum: [0, 1.1, 1], maximum: [0.1, 1.9, 2], storey: 0)
+    section.register(
+      entity: interior, role: .interior, minimum: [1, 0, 1], maximum: [2, 1, 2], storey: 0)
+    let hero = SectionCutaway.Body(at: [-1, 0, -1])
+    let threat = SectionCutaway.Body(at: [0.05, 0, 1.5])
+    for full in [true, false] {
+      section.present(
+        bodies: [hero], projection: view, deltaTime: 0, interiorEligible: false, forceFull: full,
+        openingBodies: [threat])
+      #expect(window.isEnabledInHierarchy && !interior.isEnabledInHierarchy)
+      #expect(section.capVisible == !full)
+      #expect((window.components[ClippingComponent.self] == nil) == full)
+      #expect(window.components[CollisionComponent.self] == nil)
+      #expect(window.components[OpacityComponent.self] == nil)
+    }
+    section.present(
+      bodies: [], projection: view, deltaTime: 0, interiorEligible: true, openingBodies: [threat])
+    #expect(!window.isEnabledInHierarchy && interior.isEnabledInHierarchy && !section.capVisible)
+    #expect(window.components[ClippingComponent.self] == nil)
+    section.present(
+      bodies: [hero], projection: view, deltaTime: 0, interiorEligible: false, forceFull: true,
+      openingBodies: [threat])
+    #expect(window.isEnabledInHierarchy && !interior.isEnabledInHierarchy)
+    #expect(section.validationErrors.isEmpty)
+  }
+
+  @Test func aFloatingLintelNeedsNoFakeBaseToFollowTheSealedSection() {
+    let root = Entity()
+    let section = SealedSectionPresentation(id: "lintel", definition: definition, in: root)
+    let lintel = box(in: root, name: "header", minimum: [0, 2.2, 0], maximum: [4, 2.8, 0.3])
+    section.register(
+      entity: lintel, role: .exterior, minimum: [0, 2.2, 0], maximum: [4, 2.8, 0.3], storey: 0)
+    section.present(
+      bodies: [], projection: view, deltaTime: 0, interiorEligible: false, forceFull: true)
+    #expect(lintel.isEnabledInHierarchy && section.validationErrors.isEmpty)
+    section.present(
+      bodies: [.init(at: [-1, 0, -1])], projection: view, deltaTime: 0, interiorEligible: false)
+    #expect(!lintel.isEnabledInHierarchy && section.capVisible && section.height == 0.28)
+    #expect(section.registeredEntities.count == 1)
+    section.present(bodies: [], projection: view, deltaTime: 0, interiorEligible: true)
+    #expect(lintel.isEnabledInHierarchy && !section.capVisible)
   }
 
   @Test func ownershipAndUnsplitCrossingErrorsIdentifyTheOffendingPiece() {

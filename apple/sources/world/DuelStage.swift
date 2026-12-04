@@ -284,7 +284,8 @@ final class DuelStage {
 
     func presentSpriteFixtureContext(
       _ fighter: DuelFighter, projection: CameraProjection, forceFullExterior: Bool = false,
-      opponents: [DuelOpponent] = [], shortcutOpen: Bool = false
+      opponents: [DuelOpponent] = [], shortcutOpen: Bool = false,
+      suppliesRecovered: Bool = false, healingUsed: Bool = false
     ) {
       // Static doorway comparisons reuse the real guard and the same body bounds as gameplay.
       // Do not re-pose the hero: its selected sprite frame belongs to presentSpriteFixture.
@@ -309,11 +310,13 @@ final class DuelStage {
         fighter: fighter, projection: projection,
         // Both depth arms use the same pose-independent body and section visibility.
         forceFullExterior: forceFullExterior, threats: threats)
+      let inside = environment.interiorVisible
+      presentInteriorProps(
+        inside: inside, level: fighter.location.level, recovered: suppliesRecovered,
+        healed: healingUsed, shortcutOpen: shortcutOpen)
       shortcutDoor.isEnabled = !shortcutOpen && fighter.location.level == .ground
       applyLighting(
-        hero: fighter,
-        heroInside: InteriorMembership(position: fighter.position, level: fighter.location.level)
-          .inside,
+        hero: fighter, heroInside: inside,
         opponents: opponents, shortcutOpen: shortcutOpen, deltaTime: 0)
 
     }
@@ -548,15 +551,10 @@ final class DuelStage {
       }
     }
     shortcutDoor.isEnabled = !run.shortcutOpen && run.visibilityLevel == .ground
-    let atHealingLevel = run.currentLevel == DungeonLayout.healingLevel
-    let atSuppliesLevel = run.currentLevel == DungeonLayout.suppliesLevel
-    suppliesAvailable.isEnabled = !run.suppliesRecovered && atSuppliesLevel
-    suppliesRecovered.isEnabled = run.suppliesRecovered && atSuppliesLevel
-    healingAvailable.isEnabled = !run.healingUsed && atHealingLevel
-    healingSpent.isEnabled = run.healingUsed && atHealingLevel
-    shortcutControl.isEnabled = run.currentLevel == .ground
-    shortcutControlLocked.isEnabled = !run.shortcutOpen
-    shortcutControlOpen.isEnabled = run.shortcutOpen
+    presentInteriorProps(
+      inside: environment.interiorVisible, level: run.currentLevel,
+      recovered: run.suppliesRecovered,
+      healed: run.healingUsed, shortcutOpen: run.shortcutOpen)
     exitMarker.isEnabled = run.currentLevel == DungeonLayout.exitLevel && !run.isOnStairs
     exitLocked.isEnabled = !run.suppliesRecovered
     exitReady.isEnabled = run.suppliesRecovered
@@ -567,6 +565,20 @@ final class DuelStage {
     applyLighting(
       hero: run.hero, heroInside: run.heroInsideBuilding, opponents: visible,
       shortcutOpen: run.shortcutOpen, deltaTime: deltaTime)
+  }
+
+  private func presentInteriorProps(
+    inside: Bool, level: DungeonLayout.Level, recovered: Bool, healed: Bool, shortcutOpen: Bool
+  ) {
+    let atHealingLevel = inside && level == DungeonLayout.healingLevel
+    let atSuppliesLevel = inside && level == DungeonLayout.suppliesLevel
+    suppliesAvailable.isEnabled = !recovered && atSuppliesLevel
+    suppliesRecovered.isEnabled = recovered && atSuppliesLevel
+    healingAvailable.isEnabled = !healed && atHealingLevel
+    healingSpent.isEnabled = healed && atHealingLevel
+    shortcutControl.isEnabled = inside && level == .ground
+    shortcutControlLocked.isEnabled = !shortcutOpen
+    shortcutControlOpen.isEnabled = shortcutOpen
   }
 
   func resetMotion() {

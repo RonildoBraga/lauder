@@ -10,7 +10,7 @@ sys.path.insert(0, str(ROOT / "blender"))
 from lighting.profile import PROFILE_TOOL, validate_profile
 SOURCE = "blender/levels/house/house.blend"
 OUTPUT = "apple/sources/content/house-level.json"
-TOOLS = ["blender/levels/house/" + name for name in ("build.py", "export.py", "level.py", "shell.py")]
+TOOLS = ["blender/levels/house/" + name for name in ("build.py", "export.py", "level.py", "shell.py", "wall_shell.py")]
 TOOLS += ["blender/scripts/privacy.py", PROFILE_TOOL]
 LEVELS = {-1, 0, 1}
 

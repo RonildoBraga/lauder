@@ -53,7 +53,8 @@ struct DungeonStageTests {
     #expect(exit.isEnabled && lockedExit.isEnabled && !readyExit.isEnabled)
     run.retry()
     stage.present(run, deltaTime: 0)
-    #expect(control.isEnabled && openControl.isEnabled && !door.isEnabled)
+    #expect(!control.isEnabled && openControl.isEnabled && !door.isEnabled)
+    #expect(!run.suppliesRecovered && !run.healingUsed)
     try MissionTestRoute.recoverSupplies(&run)
     try #require(run.suppliesRecovered && !run.healingUsed)
     let hero = run.hero
@@ -71,13 +72,61 @@ struct DungeonStageTests {
     stage.resetMotion()
     stage.present(run, deltaTime: 0)
     #expect(exit.isEnabled && lockedExit.isEnabled && !readyExit.isEnabled)
-    #expect(supplies.isEnabled && !recovered.isEnabled && medical.isEnabled && !spent.isEnabled)
+    #expect(!supplies.isEnabled && !recovered.isEnabled && !medical.isEnabled && !spent.isEnabled)
+    #expect(!run.suppliesRecovered && !run.healingUsed)
     #expect(!door.isEnabled && openControl.isEnabled)
     run.restart()
     stage.resetMotion()
     stage.present(run, deltaTime: 0)
     #expect(door.isEnabled && lockedControl.isEnabled && !openControl.isEnabled)
   }
+
+  #if DEBUG
+    @Test func consumedInteriorPropsStayConcealedOutsideAndRestoreAfterRealReentry() throws {
+      var run = DungeonRun()
+      try MissionTestRoute.enterWorkshop(&run)
+      for _ in 0..<1800 where run.simulation.hitsTaken == 0 {
+        run.step(.neutral, deltaTime: DuelSimulation.fixedStep)
+      }
+      try #require(run.hero.health == 60)
+      try MissionTestRoute.defeatActiveEnemy(&run)
+      for point: SIMD2<Float> in [
+        [-4, -1.8], [-8, -1.8], DungeonLayout.healingPosition, DungeonLayout.shortcutControl,
+      ] {
+        try MissionTestRoute.walk(&run, to: point, avoidingCombat: true)
+      }
+      try MissionTestRoute.recoverSupplies(&run)
+      try #require(run.suppliesRecovered && run.healingUsed && run.shortcutOpen)
+      let stage = DuelStage()
+      let names = [
+        "dungeon.supplies.available", "dungeon.supplies.recovered", "dungeon.healing.available",
+        "dungeon.healing.spent", "environment.shortcut-control",
+      ]
+      let props = try names.map { try #require(stage.root.findEntity(named: $0)) }
+      stage.present(run, deltaTime: 0)
+      #expect(
+        stage.interiorVisible && props[1].isEnabledInHierarchy && props[3].isEnabledInHierarchy)
+      #expect(!props[0].isEnabledInHierarchy && !props[2].isEnabledInHierarchy)
+      for point: SIMD2<Float> in [
+        [-17, -1.2], [-17, -3], [-20, -3], [-20, -8.2], [-15.25, -8.2],
+      ] {
+        try MissionTestRoute.walk(&run, to: point, avoidingCombat: true)
+      }
+      stage.present(run, deltaTime: 0)
+      #expect(!stage.interiorVisible && stage.cutawayLevels["house"] == 0.28)
+      #expect(props.allSatisfy { !$0.isEnabledInHierarchy })
+      let exit = try #require(stage.root.findEntity(named: "dungeon.exit"))
+      #expect(exit.isEnabledInHierarchy && run.suppliesRecovered && run.healingUsed)
+      for point: SIMD2<Float> in [[-20, -8.2], [-20, -3], [-17, -3], [-15.5, -1.2]] {
+        try MissionTestRoute.walk(&run, to: point, avoidingCombat: true)
+      }
+      stage.present(run, deltaTime: 0)
+      #expect(
+        stage.interiorVisible && props[1].isEnabledInHierarchy && props[3].isEnabledInHierarchy)
+      #expect(!props[0].isEnabledInHierarchy && !props[2].isEnabledInHierarchy)
+      #expect(props[4].isEnabledInHierarchy && run.suppliesRecovered && run.healingUsed)
+    }
+  #endif
 
   @Test
   func packageAndMedicalGeometryKeepSeparateSupportedTriggersAndAreNeverSolid() throws {
@@ -111,25 +160,33 @@ struct DungeonStageTests {
   @Test
   func buildingWallsRetainSharedFootprintsWhileOnlyTheirVisualTopsCutAway() throws {
     let stage = DuelStage()
-    for storey in DungeonLayout.levels {
-      for (index, wall) in storey.walls.enumerated() {
-        let base = try #require(
-          stage.root.findEntity(named: "environment.wall-base.\(storey.id).\(index)"))
-        let top = try #require(
-          stage.root.findEntity(named: "environment.wall-top.\(storey.id).\(index)"))
-        let b = base.visualBounds(relativeTo: stage.root)
-        let t = top.visualBounds(relativeTo: stage.root)
-        for bounds in [b, t] {
-          #expect(simd_distance(SIMD2(bounds.min.x, bounds.min.z), wall.bounds.minimum) < 0.0001)
-          #expect(simd_distance(SIMD2(bounds.max.x, bounds.max.z), wall.bounds.maximum) < 0.0001)
-        }
-        #expect(abs(b.min.y - storey.elevation) < 0.0001)
-        #expect(abs(b.max.y - storey.elevation - 0.28) < 0.0001)
-        #expect(abs(t.min.y - b.max.y) < 0.0001)
-        #expect(abs(t.max.y - storey.elevation - wall.height) < 0.0001)
-        #expect(base.components[CollisionComponent.self] == nil)
-        #expect(top.components[CollisionComponent.self] == nil)
+    let data = WorldPresentationDefinition.shared.environment
+    let models = try data.nodes.filter { $0.box != nil }.map { node in
+      try #require(stage.root.findEntity(named: node.name))
+    }
+    for authored in data.wallTops {
+      let top = try #require(stage.root.findEntity(named: authored.node))
+      let t = top.visualBounds(relativeTo: stage.root)
+      #expect(
+        simd_distance(t.min, WorldPresentationDefinition.Bounds.vector(authored.minimum)) < 0.0001)
+      #expect(
+        simd_distance(t.max, WorldPresentationDefinition.Bounds.vector(authored.maximum)) < 0.0001)
+      let bases = models.filter { model in
+        let b = model.visualBounds(relativeTo: stage.root)
+        return abs(b.max.y - t.min.y) < 0.0001 && b.min.y < b.max.y
+          && simd_distance(SIMD2(b.min.x, b.min.z), SIMD2(t.min.x, t.min.z)) < 0.0001
+          && simd_distance(SIMD2(b.max.x, b.max.z), SIMD2(t.max.x, t.max.z)) < 0.0001
       }
+      let startsAtCut = authored.cut.levels.contains { abs($0 - t.min.y) < 0.0001 }
+      #expect(
+        bases.count == (startsAtCut ? 1 : 0), "Floating headers must keep their real apertures")
+      if let base = bases.first {
+        let b = base.visualBounds(relativeTo: stage.root)
+        #expect(abs(b.min.y - authored.cut.minimum[1]) < 0.0001)
+        #expect(abs(b.max.y - b.min.y - 0.28) < 0.0001)
+        #expect(base.components[CollisionComponent.self] == nil)
+      }
+      #expect(top.components[CollisionComponent.self] == nil)
     }
     #expect(stage.root.findEntity(named: "environment.roof") != nil)
     #expect(stage.root.findEntity(named: "duel.blocker.0") == nil)
@@ -188,8 +245,11 @@ struct DungeonStageTests {
     #expect(stage.environmentRoofVisible)
     #expect(stage.root.findEntity(named: "environment.floor.upper") == nil)
     #expect(stage.root.findEntity(named: "environment.floor.cellar") == nil)
-    let wall = try #require(stage.root.findEntity(named: "environment.wall-top.ground.5"))
-    #expect(wall.isEnabledInHierarchy && wall.components[OpacityComponent.self] == nil)
+    let walls = try HousePresentationFixture.tops(for: 5, in: stage.root)
+    #expect(
+      walls.allSatisfy {
+        $0.isEnabledInHierarchy && $0.components[OpacityComponent.self] == nil
+      })
   }
 
   @Test

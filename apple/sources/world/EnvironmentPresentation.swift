@@ -154,6 +154,7 @@ final class EnvironmentPresentation {
       id: definition.id, definition: definition.definition.runtime, in: root,
       capColour: UIColor(
         red: CGFloat(rgb[0]), green: CGFloat(rgb[1]), blue: CGFloat(rgb[2]), alpha: 1))
+    // Only real doorway shrouds reveal for exposed threats; windows stay sealed outdoors.
     for piece in definition.pieces {
       let value = SealedSectionPresentation.Piece(
         entity: models.entity(piece.node),
@@ -163,7 +164,8 @@ final class EnvironmentPresentation {
       sectionPieces.append(value)
       controller.register(
         entity: value.entity, role: value.role, minimum: value.minimum, maximum: value.maximum,
-        storey: value.storey)
+        storey: value.storey,
+        exposesForThreats: data.openings.contains { $0.shroud == piece.node })
     }
     section = controller
     spriteExtras.append(

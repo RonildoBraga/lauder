@@ -28,6 +28,7 @@ ASSETS = (
     "sprites/atlas/environment/house/house-sprites.json",
     "sprites/atlas/environment/house/house-sprites-0.png",
     "sprites/atlas/environment/house/house-sprites-1.png",
+    "sprites/atlas/environment/house/house-sprites-2.png",
     "apple/sources/content/sounds/prepare-sweep.wav",
     "apple/sources/content/sounds/prepare-thrust.wav",
     "apple/sources/content/sounds/strike-block.wav",

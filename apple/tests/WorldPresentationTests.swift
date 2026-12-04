@@ -28,13 +28,9 @@ struct WorldPresentationTests {
   }
 
   @Test func removingAnExteriorWallOwnerIsRejectedBeforeCutawayConstruction() throws {
-    let root = try document()
-    let presentation = root["presentation"] as! [String: Any]
-    let env = presentation["environment"] as! [String: Any]
     let target = try #require(
-      (env["nodes"] as! [[String: Any]]).first {
-        $0["name"] as? String == "environment.wall-top.ground.6"
-      }?["id"] as? String)
+      WorldPresentationDefinition.shared.environment.wallTops.first { $0.building && $0.exterior }
+    ).node
     let data = try changed(
       environment { env in
         var section = env["section"] as! [String: Any]
@@ -49,11 +45,14 @@ struct WorldPresentationTests {
   }
 
   @Test func aStructuralWallCannotLoseItsSpriteAndFallBackToNativeRendering() throws {
+    let target = try #require(
+      WorldPresentationDefinition.shared.environment.wallTops.first { $0.building && $0.exterior }
+    ).node
     let data = try changed(
       environment { env in
         var nodes = env["nodes"] as! [[String: Any]]
         for index in nodes.indices
-        where nodes[index]["name"] as? String == "environment.wall-top.ground.6" {
+        where nodes[index]["id"] as? String == target {
           nodes[index]["spriteID"] = NSNull()
         }
         env["nodes"] = nodes
@@ -262,6 +261,26 @@ struct WorldPresentationTests {
       #expect(!ids.isEmpty && Set(ids).count == ids.count && ids.allSatisfy { !$0.isEmpty })
       #expect(ids.contains("environment.section.house.cap"))
     #endif
+  }
+
+  @Test func windowShroudsAreNotDoorwaysAndDoNotCreateFloorCues() throws {
+    let data = WorldPresentationDefinition.shared.environment
+    let doors = Set(data.openings.map(\.shroud))
+    let windows = data.section.pieces.filter { $0.role == "opening" && !doors.contains($0.node) }
+    #expect(windows.count == 2)
+    #expect(
+      data.openings.count == DungeonLayout.doorways.filter { $0.spaces.contains("outdoors") }.count)
+    for window in windows {
+      #expect(window.minimum[1] == 1.1 && window.maximum[1] == 1.9)
+      #expect(!data.openings.contains { $0.shroud == window.node || $0.floor == window.node })
+      let centre = SIMD2<Float>(
+        (window.minimum[0] + window.maximum[0]) / 2,
+        (window.minimum[2] + window.maximum[2]) / 2)
+      #expect(!DungeonLayout.isExposedAtExteriorDoor(centre, level: .ground))
+      let node = try #require(data.nodes.first { $0.id == window.node })
+      let seal = try #require(node.box)
+      #expect(seal.unlit && !node.enabled && node.spriteID == nil)
+    }
   }
   @Test func rotatedOpeningAndGateOwnersCannotReachTheAxisAlignedClipper() throws {
     for domain in ["environment", "stage"] {

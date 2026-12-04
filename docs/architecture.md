@@ -29,6 +29,14 @@ Input is sampled once into the shared rules. Accepted commands and the fixed-ste
 
 The saved house supplies one ground floor, connected rooms, a roof and section metadata. The reusable level schema can describe ramps and additional floors, but the playable source has neither; navigation indexes only authored floors. Runtime movement, navigation, interior membership and camera-cutaway algorithms consume that checked data. Keep floors and routes freely traversable; danger comes from pursuing enemies, not artificial combat gates. The [walkthrough](gameplay-script.md) owns the playable route.
 
+## House authoring and delivery
+
+[ADR 0040](decisions/0040-connected-exterior-wall-mesh.md) assigns one connected hollow exterior-wall mesh with real door/window apertures as the editable authority. Roof, floor and interior partitions remain separate. This corrects the earlier numeric-control assembly; implementation and verification status belong to the [plan](prototype-plan.md#connected-exterior-wall-authoring--in-progress).
+
+An explicit **Update house shell** derives an exact-box delivery cache from the evaluated source mesh for the existing level exporter, sprite capture and cutaway owners. The cache is generated, hidden and selection-locked; it is not another editable layout. Export rejects stale geometry, unsupported topology/material assignments and source/cache disagreement instead of silently repairing or approximating them. Stable runtime roles and material ownership remain validated. No arbitrary-mesh physics or new runtime schema is introduced.
+
+Blender displays the connected source while the cache collection is hidden from viewport/render. Cache objects retain their individual enablement flags for export; bake tools copy the validated delivery geometry into a disposable scene. The source mesh has a separate authoring role and no sprite identity, so it cannot become a second exported visual or shadow caster. Camera-only window seals conceal interiors when viewed outside; they are presentation helpers and never fill the physical apertures used for lighting. Ground-level collision still prevents actors passing through window sills.
+
 ## Rendering and asset ownership
 
 Hero, sentries and house use pre-rendered images on capture-matched depth surfaces. Movement and body facing remain continuous; image selection uses eight headings and sampled poses. The orthographic camera stays at 35° downward pitch and 45° yaw. Images require that fixed capture basis and cannot support arbitrary camera orbit.

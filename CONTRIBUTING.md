@@ -67,7 +67,7 @@ If Apple's Simulator PosterBoard crashes before Lauder launches, use a fresh Sim
 
 ## World and animation authoring
 
-Blender is the editable authority. Follow the [house guide](blender/levels/house/README.md) for complete-floor inspection and explicit shell updates, and the [animation guide](blender/animations/mannequin/README.md) for rig/Actions. Preserve the current ground-floor shell, clear openings and stable ownership IDs. The one-floor prototype has no stairs or additional storeys. Editor inspection presets must not change exported data.
+Blender is the editable authority. Follow the [house guide](blender/levels/house/README.md) for complete-floor inspection and explicit shell updates, and the [animation guide](blender/animations/mannequin/README.md) for rig/Actions. Edit the connected exterior-wall mesh with real door/window holes; its hidden delivery pieces are generated, not manually assembled. Keep the floor, roof and internal partitions separate. Preserve the ground-floor footprint, clear routes and stable ownership. The one-floor prototype has no stairs or additional storeys. Editor inspection presets must not change exported data.
 
 Use the installed Blender executable (shown as `blender` below) in a separate headless process. Never save or replace the open artist document as a test/export side effect. Use fresh scratch directories, preserve failed evidence and deliberately publish only validated outputs:
 

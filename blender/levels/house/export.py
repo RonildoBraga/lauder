@@ -184,7 +184,7 @@ def complete_scene():
             yield from descendants(child)
     collections = [(item, item.hide_viewport) for item in descendants(bpy.context.scene.collection)]
     layer_collections = [(item, item.exclude, item.hide_viewport) for item in descendants(layer.layer_collection)]
-    objects = [(obj, obj.hide_viewport) for obj in bpy.context.scene.objects]
+    objects = [(obj.name, obj.hide_viewport) for obj in bpy.context.scene.objects]
     hidden_objects = []
     try:
         for item, _ in collections:
@@ -192,19 +192,21 @@ def complete_scene():
         for item, _, _ in layer_collections:
             item.exclude = False
             item.hide_viewport = False
-        for obj, _ in objects:
-            obj.hide_viewport = False
+        for name, _ in objects:
+            bpy.data.objects[name].hide_viewport = False
         layer.update()
-        hidden_objects = [(obj, obj.hide_get(view_layer=layer)) for obj in layer.objects]
-        for obj, _ in hidden_objects:
-            obj.hide_set(False, view_layer=layer)
+        hidden_objects = [(obj.name, obj.hide_get(view_layer=layer)) for obj in layer.objects]
+        for name, _ in hidden_objects:
+            bpy.data.objects[name].hide_set(False, view_layer=layer)
         layer.update()
         yield
     finally:
-        for obj, hidden in hidden_objects:
-            obj.hide_set(hidden, view_layer=layer)
-        for obj, hidden in objects:
-            obj.hide_viewport = hidden
+        for name, hidden in hidden_objects:
+            if obj := bpy.data.objects.get(name):
+                obj.hide_set(hidden, view_layer=layer)
+        for name, hidden in objects:
+            if obj := bpy.data.objects.get(name):
+                obj.hide_viewport = hidden
         for item, excluded, hidden in layer_collections:
             item.exclude = excluded
             item.hide_viewport = hidden

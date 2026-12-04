@@ -82,6 +82,12 @@
       case "outside-north":
         position = [-8, -8.2]
         location = .init()
+      case "outside-window-workshop":
+        position = [-3.25, -8.2]
+        location = .init()
+      case "outside-window-rear":
+        position = [-15.25, -8.2]
+        location = .init()
       case "outside-south":
         position = [-8, 3.2]
         location = .init()
@@ -96,6 +102,12 @@
         location = .init()
       case "hall":
         position = [-8, -2]
+        location = .init()
+      case "window-workshop":
+        position = [-3.25, -5.7]
+        location = .init()
+      case "window-rear":
+        position = [-15.25, -5.7]
         location = .init()
       case "supplies":
         position = DungeonLayout.suppliesPosition

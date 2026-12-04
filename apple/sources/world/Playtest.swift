@@ -316,11 +316,18 @@
         }
         collect(environment)
         cutawayCap = world.root.findEntity(named: "environment.section.house.cap")
-        var names = ["environment.workshop-mark", "environment.service-mark"]
-        for (index, wall) in DungeonLayout.groundWalls.enumerated() where wall.role == .partition {
-          names += [
-            "environment.wall-base.ground.\(index)", "environment.wall-top.ground.\(index)",
-          ]
+        let data = WorldPresentationDefinition.shared
+        var names = data.environment.section.pieces
+          .filter { $0.role == "interior" }.map(\.node)
+        for role in [
+          "suppliesAvailable", "suppliesRecovered", "healingAvailable", "healingSpent",
+          "shortcutControl",
+        ] {
+          guard let name = data.stage.bindings[role] else {
+            fail("Cutaway route cannot find interior role \(role)", world: world)
+            return false
+          }
+          names.append(name)
         }
         for name in names {
           guard let entity = world.root.findEntity(named: name) else {
@@ -356,8 +363,16 @@
     /// Push into the actual solid wall, release and repeat, then slide through changing gaits.
     private func wallContactInput(_ world: GameWorld) -> InputRules.Raw {
       let hero = world.run.hero.position
-      let contact =
-        DungeonLayout.groundWalls[6].bounds.maximum.x + DuelArena.radius + PartyMotion.skin
+      guard
+        let eastWall = DungeonLayout.groundWalls.first(where: {
+          $0.role == .shell && $0.bounds.minimum.x >= DungeonLayout.buildingBounds.maximum.x - 0.001
+            && $0.bounds.minimum.y <= -2 && $0.bounds.maximum.y >= -2
+        })
+      else {
+        fail("Wall-contact route cannot find its solid east-wall target", world: world)
+        return .init()
+      }
+      let contact = eastWall.bounds.maximum.x + DuelArena.radius + PartyMotion.skin
       switch stage {
       case 0:
         if let input = walk(world, through: [[5, 5.2], [3.2, 5.2], [3.2, -2]]) { return input }
@@ -1311,7 +1326,16 @@
           fail("Wall-contact route entered the house or activated an encounter", world: world)
           return
         }
-        for name in ["environment.wall-top.ground.6", "environment.roof"] {
+        let data = WorldPresentationDefinition.shared.environment
+        let eastWalls = data.wallTops.filter {
+          $0.building && $0.exterior
+            && $0.minimum[0] >= DungeonLayout.buildingBounds.maximum.x - 0.001
+        }.map(\.node)
+        guard !eastWalls.isEmpty else {
+          fail("Wall-contact route has no exterior east-wall presentation", world: world)
+          return
+        }
+        for name in eastWalls + [data.roof] {
           guard let entity = world.root.findEntity(named: name) else {
             fail("Wall-contact route cannot find \(name)", world: world)
             return

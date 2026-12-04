@@ -23,6 +23,7 @@ TOOLS = [RECIPE, 'sprites/scripts/house-export.py', 'sprites/scripts/house-bake.
          'blender/animations/mannequin/verify.py',
          'blender/levels/house/house.blend', 'blender/levels/house/manifest.json',
          'blender/levels/house/export.py', 'blender/levels/house/level.py',
+         'blender/levels/house/shell.py', 'blender/levels/house/wall_shell.py',
          'apple/sources/content/house-level.json']
 TOOLS += [PROFILE_TOOL, "blender/lighting/house/source.py", "blender/lighting/house/house-lighting.blend"]
 CODE = ['apple/sources/world/EnvironmentPresentation.swift', 'apple/sources/world/DuelStage.swift',
@@ -151,7 +152,9 @@ def section_appearance(world, boxes):
             if all(abs(low[i]-top['minimum'][i])<.00005 and abs(high[i]-top['maximum'][i])<.00005 for i in (0,2)) \
                     and abs(high[1]-top['minimum'][1])<.00005 and low[1]<high[1]:
                 matches.append(identity)
-        require(len(matches)==1, 'each captured building wall top requires one section base')
+        starts_at_cut = any(abs(top['minimum'][1]-level)<.00005 for level in top['cut']['levels'])
+        require(len(matches)==(1 if starts_at_cut else 0),
+                'a wall starting at its cut requires one base; a floating header must retain its opening')
         bases += matches
     jambs = []
     for doorway in stage['doorways']:

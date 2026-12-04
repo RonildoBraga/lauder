@@ -42,7 +42,7 @@ assert section['wallBaseUpFaces'] and len(section['doorwayJambs'])==8, section
 frames=export.plan(source,recipe)
 by_owner={f['placement']['id']:f for f in frames}
 # These are deliberately named regression samples, not production policy exceptions.
-base='environment.wall-base.ground.5'
+base=section['wallBaseUpFaces'][0]
 jamb='dungeon.doorway.hall.part0'
 cue='dungeon.doorway.hall.part1'
 floor='environment.ground.0.inside'

@@ -62,8 +62,8 @@ class LAUDERHOUSE_PT_shell(bpy.types.Panel):
         layout.operator(LAUDER_HOUSE_OT_update_shell.bl_idname)
         if context.mode != "OBJECT":
             layout.label(text="Finish Edit Mode before updating.", icon="INFO")
-        layout.label(text="Footprint, exterior and stairs are fixed references.")
-        layout.label(text="Generated sections retain separate cutaways.")
+        layout.label(text="Edit exterior orthogonal mesh; footprint/doors fixed.")
+        layout.label(text="Windows derive from mesh; delivery cache is locked.")
         layout.label(text="Update, save, export, then refresh affected captures.")
 
 
