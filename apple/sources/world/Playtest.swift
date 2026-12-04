@@ -511,14 +511,15 @@
           fail("The guard never followed through the hall doorway", world: world)
         }
       case 3:
-        if var input = walk(world, through: [[-8, -1.8], [-4, -1.8], [-3, 1.2]]) {
+        if var input = walk(world, through: [[-9.5, -3.5], [-9.5, -1], [-4, -1], [-3, 1.2]]) {
           input.keyboardSprint = true
           return input
         }
         advance()
       default:
         if let enemy = world.run.enemies.first, enemy.fighter.position.x > -5.5,
-          seenWarnings.count == 2 {
+          seenWarnings.count == 2
+        {
           guard enemy.id == 0 && world.run.clearedEncounters.isEmpty && world.run.hero.health > 0
           else {
             fail("Room pursuit lost a living actor or awarded a clear", world: world)
@@ -542,10 +543,9 @@
         completed = 1
         advance()
       case 1:
-        if var input = walk(
+        if let input = walk(
           world, through: [[-4, 1.2], [-4, -1.8], [-10.1, -1.8], [-12, -1.8]])
         {
-          input.keyboardSprint = true
           return input
         }
         guard Set(world.run.enemies.map(\.id)) == [0, 1] else {
@@ -556,10 +556,9 @@
         mark("both room guards pursue together")
         advance()
       case 2:
-        if var input = walk(
-          world, through: [[-12.5, 0.4], [-15.5, 0.4]])
+        if let input = walk(
+          world, through: [[-13.5, 0.8]])
         {
-          input.keyboardSprint = true
           return input
         }
         guard world.run.currentLevel == .ground, !world.run.isOnStairs else {
@@ -1364,7 +1363,7 @@
       maximumActiveEnemies = max(maximumActiveEnemies, world.run.enemies.count)
       attackingEnemyIDs.formUnion(world.simulation.opponentAttackCounts.keys)
       for opponent in world.run.enemies {
-        if opponent.fighter.position.x < -14.5 && opponent.fighter.location.stair == nil {
+        if opponent.fighter.position.x < -11.4 && opponent.fighter.location.stair == nil {
           roomPursuerIDs.insert(opponent.id)
         }
       }

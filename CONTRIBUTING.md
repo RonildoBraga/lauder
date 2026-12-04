@@ -59,7 +59,7 @@ Normal checks require no signing credentials or running Blender. Missing LFS pay
 
 Debug and Release use the same sprite renderer; there is no renderer-selection flag or native fallback. Use WASD movement, F Attack, Q Guard, Space Dodge, Tab Focus, Shift Sprint, E menu confirm and Escape Pause/Resume. Enable **Capture Keyboard** in Device Hub; holding Escape releases capture. Controller enumeration has not established live Simulator stick delivery, so use keyboard for everyday testing.
 
-Scripted routes send ordinary input through shared rules and record marked screenshots, video and trace/summary evidence under `.local/`. They cover gameplay, stairs, pursuit, visibility and recovery; they do not establish physical multitouch, controller forwarding, enjoyment or phone efficiency. Keep exact current results in the plan rather than duplicating inventories here.
+Scripted routes send ordinary input through shared rules and record marked screenshots, video and trace/summary evidence under `.local/`. They cover gameplay, doorway navigation, pursuit, visibility and recovery; they do not establish physical multitouch, controller forwarding, enjoyment or phone efficiency. Keep exact current results in the plan rather than duplicating inventories here.
 
 At an authorised phone milestone, verify affected controller/touch behaviour, visibility and lifecycle. Preserve captures through Pause until every finger lifts, including centred-stick contacts. Session/source changes cancel commands and require neutral input. The foreground game stays awake, Pause included, and leaving restores normal locking. Keep performance claims tied to real phone evidence and recorded conditions.
 

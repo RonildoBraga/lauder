@@ -49,7 +49,7 @@ The sprite-only migration [#356](https://github.com/RonildoBraga/lauder/pull/356
 
 The isolated shadow study rejected an occlusion-material overlay because it changed floor pixels without a caster. Initial grounding controls had no positive result. A later near-contact fixture produces a thin floor shadow with a lit receiver in both camera types, but none on its unlit receiver; the phone reproduces that material distinction. Additional Simulator emissive-receiver and unlit-caster controls establish no production-compatible shadow method; see the [shadow follow-up](reviews/sprite-only-migration.md#near-contact-shadow-follow-up).
 
-The native runtime/comparison paths are removed in this change. The maintainer also specifically approved the retired room source and the three unused canonical candle-pilot objects; these are removed while preserving actual house geometry, floor inspection presets, animation sources and the production lighting rig. The open artist document and unrelated audio work remain untouched. The [migration review](reviews/sprite-only-migration.md) records the removal controls and verification.
+The earlier sprite migration removed the native runtime/comparison paths. The maintainer also specifically approved the retired room source and the three unused canonical candle-pilot objects; these are removed while preserving actual house geometry, floor inspection presets, animation sources and the production lighting rig. The open artist document and unrelated audio work remain untouched. The [migration review](reviews/sprite-only-migration.md) records the removal controls and verification.
 
 ## Next gate
 
