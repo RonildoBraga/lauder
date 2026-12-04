@@ -250,10 +250,6 @@ class HouseShellTests(unittest.TestCase):
             for x, z in itertools.product((-23.75 + i * .5 for i in range(69)),
                                            (-11.75 + i * .5 for i in range(52))):
                 expected = sum(rect_contains(rect, x, z) for rect in level["floors"])
-                if -7.3 < z < -7 and (-16 < x < -14.5 or -4 < x < -2.5) and 1.1 < y < 1.9:
-                    expected = 0
-                if 2.2 < y < 2.8 and ((2 < x < 2.3 and -.5 < z < 2) or (-18.3 < x < -18 and -4.5 < z < -1.5)):
-                    expected = 1
                 actual = sum(contains(low, high, (x, y, z)) for low, high in boxes)
                 self.assertEqual(actual, expected, (level["id"], x, y, z))
         levels = {row["id"]: row for row in data["layout"]["levels"]}

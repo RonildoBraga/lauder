@@ -161,7 +161,7 @@
             points: points, projection: projection))
         stage.presentSpriteFixtureContext(fighter, projection: projection)
         let tops = try HousePresentationFixture.tops(for: index, in: stage.root)
-        #expect(tops.allSatisfy(\.isEnabledInHierarchy))
+        #expect(tops.allSatisfy { $0.isEnabledInHierarchy })
       }
     }
 
@@ -196,7 +196,7 @@
             "Wall \(index) is clear of the outside body at \(position)")
           stage.presentSpriteFixtureContext(fighter, projection: projection)
           let entities = try HousePresentationFixture.tops(for: index, in: stage.root)
-          #expect(entities.allSatisfy(\.isEnabledInHierarchy))
+          #expect(entities.allSatisfy { $0.isEnabledInHierarchy })
         }
       }
     }
@@ -214,7 +214,7 @@
         #expect(tops.allSatisfy { $0.isEnabledInHierarchy == visible })
         if DungeonLayout.groundWalls[index].role == .shell {
           let bases = try HousePresentationFixture.bases(for: index, in: stage.root)
-          #expect(bases.allSatisfy(\.isEnabledInHierarchy))
+          #expect(bases.allSatisfy { $0.isEnabledInHierarchy })
         }
         #expect(
           tops.allSatisfy { $0.components[OpacityComponent.self] == nil },
