@@ -6,7 +6,15 @@
 *.md text eol=lf
 *.obj text eol=lf
 *.blend filter=lfs diff=lfs merge=lfs -text
-# Add an explicit LFS path for generated images larger than 1 MiB.
+# Selected library source maps and portable runtime derivatives.
+blender/library/sources/** filter=lfs diff=lfs merge=lfs -text
+blender/library/environments/*.hdr filter=lfs diff=lfs merge=lfs -text
+blender/library/runtime-textures/*.png filter=lfs diff=lfs merge=lfs -text
+blender/library/runtime-textures/*.jpg filter=lfs diff=lfs merge=lfs -text
+blender/library/sources/**/*.gltf -filter diff merge text eol=lf
+assets/desert-lookdev/**/*.glb filter=lfs diff=lfs merge=lfs -text
+assets/desert-lookdev/**/*.hdr filter=lfs diff=lfs merge=lfs -text
 
 # Review the exporter/source; these reproducible products are generated.
 assets/prototype/** linguist-generated=true
+assets/desert-lookdev/** linguist-generated=true

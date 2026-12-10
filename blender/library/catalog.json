@@ -1,0 +1,723 @@
+{
+  "schema_version": 1,
+  "title": "Lauder desert starter library",
+  "policy": "Reviewed CC0 source subset. Fetch exact pinned files only. Originals are immutable; derived assets belong outside sources.",
+  "assets": [
+    {
+      "id": "sandstone_cracks",
+      "name": "Sandstone Cracks",
+      "kind": "material",
+      "source_url": "https://polyhaven.com/a/sandstone_cracks",
+      "metadata_url": "https://api.polyhaven.com/info/sandstone_cracks",
+      "file_index_url": "https://api.polyhaven.com/files/sandstone_cracks",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "license_evidence_url": "https://polyhaven.com/license",
+      "license_verified_on": "2026-12-10",
+      "authors": [
+        {
+          "name": "Rob Tuytel",
+          "role": "All"
+        }
+      ],
+      "downloaded_on": "2026-12-10",
+      "physical_size_m": [
+        2.0,
+        2.0
+      ],
+      "physical_size_source": "Poly Haven API dimensions in millimetres",
+      "files": [
+        {
+          "role": "base_color",
+          "path": "blender/library/sources/sandstone_cracks/sandstone_cracks_diff_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/sandstone_cracks/sandstone_cracks_diff_2k.jpg",
+          "source_md5": "bc08fe111536bf9b12fa89b43ae90561",
+          "bytes": 2870078,
+          "color_space": "sRGB",
+          "sha256": "6d3f99604c85a818277150db784ac66e67a4d91ddc255dabf61b3e956564090d",
+          "resolution": [
+            2048,
+            2048
+          ],
+          "bit_depth": 8
+        },
+        {
+          "role": "roughness",
+          "path": "blender/library/sources/sandstone_cracks/sandstone_cracks_rough_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/sandstone_cracks/sandstone_cracks_rough_2k.jpg",
+          "source_md5": "242c27221af41d559dfc0281345bba6f",
+          "bytes": 1569280,
+          "color_space": "Non-Color",
+          "sha256": "45347870225f1f1b223968e8fc0ac2125374c0b1e0907cda7ad93b1c5dda39f4",
+          "resolution": [
+            2048,
+            2048
+          ],
+          "bit_depth": 8
+        },
+        {
+          "role": "normal",
+          "path": "blender/library/sources/sandstone_cracks/sandstone_cracks_nor_gl_2k.png",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/sandstone_cracks/sandstone_cracks_nor_gl_2k.png",
+          "source_md5": "90999a9752e0871d9df8a069058b61a5",
+          "bytes": 8801869,
+          "color_space": "Non-Color",
+          "normal_convention": "OpenGL +Y",
+          "sha256": "59dc2d5f1cad0b2e5ba5ce3050e3253ff1a59596122ce12e35af2f642764d717",
+          "resolution": [
+            2048,
+            2048
+          ],
+          "bit_depth": 8
+        },
+        {
+          "role": "height",
+          "path": "blender/library/sources/sandstone_cracks/sandstone_cracks_disp_2k.png",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/sandstone_cracks/sandstone_cracks_disp_2k.png",
+          "source_md5": "d9a2ee3a5abcd66a45c5e43924c4a72a",
+          "bytes": 7644915,
+          "color_space": "Non-Color",
+          "sha256": "de23ba7a4e038741ef82fe1eaf2d4cded5c5fd857159c6c914c4014405c575e5",
+          "resolution": [
+            2048,
+            2048
+          ],
+          "bit_depth": 16
+        }
+      ],
+      "metallic": 0.0,
+      "maps": {
+        "base_color": "blender/library/sources/sandstone_cracks/sandstone_cracks_diff_2k.jpg",
+        "roughness": "blender/library/sources/sandstone_cracks/sandstone_cracks_rough_2k.jpg",
+        "normal": "blender/library/sources/sandstone_cracks/sandstone_cracks_nor_gl_2k.png",
+        "height": "blender/library/sources/sandstone_cracks/sandstone_cracks_disp_2k.png"
+      }
+    },
+    {
+      "id": "sand_01",
+      "name": "Sand 01",
+      "kind": "material",
+      "source_url": "https://polyhaven.com/a/sand_01",
+      "metadata_url": "https://api.polyhaven.com/info/sand_01",
+      "file_index_url": "https://api.polyhaven.com/files/sand_01",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "license_evidence_url": "https://polyhaven.com/license",
+      "license_verified_on": "2026-12-10",
+      "authors": [
+        {
+          "name": "Rob Tuytel",
+          "role": "All"
+        }
+      ],
+      "downloaded_on": "2026-12-10",
+      "physical_size_m": [
+        1.5,
+        1.5
+      ],
+      "physical_size_source": "Poly Haven API dimensions in millimetres",
+      "files": [
+        {
+          "role": "base_color",
+          "path": "blender/library/sources/sand_01/sand_01_diff_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/sand_01/sand_01_diff_2k.jpg",
+          "source_md5": "e5b22b6d5c2bbe3b6ec0b9dfa137bea1",
+          "bytes": 1984816,
+          "color_space": "sRGB",
+          "sha256": "f311767ab68e132cb9de4160493a71ff17ec765c699d411facd5154d9a9a9c18",
+          "resolution": [
+            2048,
+            2048
+          ],
+          "bit_depth": 8
+        },
+        {
+          "role": "roughness",
+          "path": "blender/library/sources/sand_01/sand_01_rough_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/sand_01/sand_01_rough_2k.jpg",
+          "source_md5": "ae89a58489a0cf49e899fb6abd5f65c9",
+          "bytes": 757435,
+          "color_space": "Non-Color",
+          "sha256": "60ec73993d245be5dab83f9debb67cab4303a0af9d4cec3f28868a58f939f8db",
+          "resolution": [
+            2048,
+            2048
+          ],
+          "bit_depth": 8
+        },
+        {
+          "role": "normal",
+          "path": "blender/library/sources/sand_01/sand_01_nor_gl_2k.png",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/sand_01/sand_01_nor_gl_2k.png",
+          "source_md5": "b58a19090377dacf161a1c6b6dfc07d5",
+          "bytes": 21778772,
+          "color_space": "Non-Color",
+          "normal_convention": "OpenGL +Y",
+          "sha256": "fc1d2f1af4c6166cbc0dc696999f7a92a207b8fbd22208fa384a6c03299b942f",
+          "resolution": [
+            2048,
+            2048
+          ],
+          "bit_depth": 16
+        },
+        {
+          "role": "height",
+          "path": "blender/library/sources/sand_01/sand_01_disp_2k.png",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/sand_01/sand_01_disp_2k.png",
+          "source_md5": "b3405a4242951301a76de11359ea4f79",
+          "bytes": 7088526,
+          "color_space": "Non-Color",
+          "sha256": "3a2cfb70b8e688f4b9d09b08684e94e4dfb5ad934d042c8d71879b8b612f3b7a",
+          "resolution": [
+            2048,
+            2048
+          ],
+          "bit_depth": 16
+        }
+      ],
+      "metallic": 0.0,
+      "maps": {
+        "base_color": "blender/library/sources/sand_01/sand_01_diff_2k.jpg",
+        "roughness": "blender/library/sources/sand_01/sand_01_rough_2k.jpg",
+        "normal": "blender/library/sources/sand_01/sand_01_nor_gl_2k.png",
+        "height": "blender/library/sources/sand_01/sand_01_disp_2k.png"
+      }
+    },
+    {
+      "id": "aerial_sand",
+      "name": "Aerial Sand",
+      "kind": "material",
+      "source_url": "https://polyhaven.com/a/aerial_sand",
+      "metadata_url": "https://api.polyhaven.com/info/aerial_sand",
+      "file_index_url": "https://api.polyhaven.com/files/aerial_sand",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "license_evidence_url": "https://polyhaven.com/license",
+      "license_verified_on": "2026-12-10",
+      "authors": [
+        {
+          "name": "Rob Tuytel",
+          "role": "All"
+        }
+      ],
+      "downloaded_on": "2026-12-10",
+      "physical_size_m": [
+        15.0,
+        15.0
+      ],
+      "physical_size_source": "Poly Haven API dimensions in millimetres",
+      "files": [
+        {
+          "role": "base_color",
+          "path": "blender/library/sources/aerial_sand/aerial_sand_diff_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/aerial_sand/aerial_sand_diff_2k.jpg",
+          "source_md5": "5071857be3645fec2f85b49e4112199f",
+          "bytes": 1790070,
+          "color_space": "sRGB",
+          "sha256": "98eddd01834e996cda3fa20dbc769ae38e87277ad0c62650604572fb2e646cd1",
+          "resolution": [
+            2048,
+            2048
+          ],
+          "bit_depth": 8
+        },
+        {
+          "role": "roughness",
+          "path": "blender/library/sources/aerial_sand/aerial_sand_rough_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/aerial_sand/aerial_sand_rough_2k.jpg",
+          "source_md5": "f8fe99fa041fbd9e8d76769da05f3a72",
+          "bytes": 756532,
+          "color_space": "Non-Color",
+          "sha256": "d6b80e523363c7960f3dc59d02e8ca902e4b9ea642353cc01c3b39eb1a5063c5",
+          "resolution": [
+            2048,
+            2048
+          ],
+          "bit_depth": 8
+        },
+        {
+          "role": "normal",
+          "path": "blender/library/sources/aerial_sand/aerial_sand_nor_gl_2k.png",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/aerial_sand/aerial_sand_nor_gl_2k.png",
+          "source_md5": "a61c32cb144b28555a03ffbad6c4b3b7",
+          "bytes": 24305919,
+          "color_space": "Non-Color",
+          "normal_convention": "OpenGL +Y",
+          "sha256": "a5aa69825dc831e18a471cefff441942e5232ceeed75110688e516f04923206d",
+          "resolution": [
+            2048,
+            2048
+          ],
+          "bit_depth": 16
+        },
+        {
+          "role": "height",
+          "path": "blender/library/sources/aerial_sand/aerial_sand_disp_2k.png",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/aerial_sand/aerial_sand_disp_2k.png",
+          "source_md5": "d9f79d8dcd767dd49b487e0e62ef5950",
+          "bytes": 7569229,
+          "color_space": "Non-Color",
+          "sha256": "64d20442b9b28c5d9a7d8cd3ff85d7ba247335bcfc8ccfb2c9789742dd8debe6",
+          "resolution": [
+            2048,
+            2048
+          ],
+          "bit_depth": 16
+        }
+      ],
+      "metallic": 0.0,
+      "maps": {
+        "base_color": "blender/library/sources/aerial_sand/aerial_sand_diff_2k.jpg",
+        "roughness": "blender/library/sources/aerial_sand/aerial_sand_rough_2k.jpg",
+        "normal": "blender/library/sources/aerial_sand/aerial_sand_nor_gl_2k.png",
+        "height": "blender/library/sources/aerial_sand/aerial_sand_disp_2k.png"
+      },
+      "usage_note": "Coastal rippled sand includes foot and tyre ruts; suitable for disturbed terrain, not an untouched dune reference."
+    },
+    {
+      "id": "rock_boulder_dry",
+      "name": "Rock Boulder Dry",
+      "kind": "material",
+      "source_url": "https://polyhaven.com/a/rock_boulder_dry",
+      "metadata_url": "https://api.polyhaven.com/info/rock_boulder_dry",
+      "file_index_url": "https://api.polyhaven.com/files/rock_boulder_dry",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "license_evidence_url": "https://polyhaven.com/license",
+      "license_verified_on": "2026-12-10",
+      "authors": [
+        {
+          "name": "Dimitrios Savva",
+          "role": "Photography"
+        },
+        {
+          "name": "Rico Cilliers",
+          "role": "Processing"
+        }
+      ],
+      "downloaded_on": "2026-12-10",
+      "physical_size_m": [
+        1.8,
+        1.8
+      ],
+      "physical_size_source": "Poly Haven API dimensions in millimetres",
+      "files": [
+        {
+          "role": "base_color",
+          "path": "blender/library/sources/rock_boulder_dry/rock_boulder_dry_diff_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_boulder_dry/rock_boulder_dry_diff_2k.jpg",
+          "source_md5": "fbc9cf377db427f54381f463c0639e1f",
+          "bytes": 3437626,
+          "color_space": "sRGB",
+          "sha256": "c66de7f7b48ef1ba542c17af780787ca6d43da2160a46ff3544dd9fcdf65ca30",
+          "resolution": [
+            2048,
+            2048
+          ],
+          "bit_depth": 8
+        },
+        {
+          "role": "roughness",
+          "path": "blender/library/sources/rock_boulder_dry/rock_boulder_dry_rough_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_boulder_dry/rock_boulder_dry_rough_2k.jpg",
+          "source_md5": "f69a2caafb58d427cb17cab31c202e0e",
+          "bytes": 2706723,
+          "color_space": "Non-Color",
+          "sha256": "63bb4105e6f60b5968da785afc292b94026a5afa6f18388e98b00232e9e2c433",
+          "resolution": [
+            2048,
+            2048
+          ],
+          "bit_depth": 8
+        },
+        {
+          "role": "normal",
+          "path": "blender/library/sources/rock_boulder_dry/rock_boulder_dry_nor_gl_2k.png",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/rock_boulder_dry/rock_boulder_dry_nor_gl_2k.png",
+          "source_md5": "b2194a35fed98675ad217a22d4e21535",
+          "bytes": 21992752,
+          "color_space": "Non-Color",
+          "normal_convention": "OpenGL +Y",
+          "sha256": "bee644c2d15f0b0f031d5699fc83e05a19c969541baa72533e136641ad9e7318",
+          "resolution": [
+            2048,
+            2048
+          ],
+          "bit_depth": 16
+        },
+        {
+          "role": "height",
+          "path": "blender/library/sources/rock_boulder_dry/rock_boulder_dry_disp_2k.png",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/rock_boulder_dry/rock_boulder_dry_disp_2k.png",
+          "source_md5": "d0311db1a3b0fe68b7e634abfdbccef6",
+          "bytes": 8088495,
+          "color_space": "Non-Color",
+          "sha256": "e07b06123bda2156f2a0fef79b0edb77280295135cb5063e7794998ff3e69a90",
+          "resolution": [
+            2048,
+            2048
+          ],
+          "bit_depth": 16
+        }
+      ],
+      "metallic": 0.0,
+      "maps": {
+        "base_color": "blender/library/sources/rock_boulder_dry/rock_boulder_dry_diff_2k.jpg",
+        "roughness": "blender/library/sources/rock_boulder_dry/rock_boulder_dry_rough_2k.jpg",
+        "normal": "blender/library/sources/rock_boulder_dry/rock_boulder_dry_nor_gl_2k.png",
+        "height": "blender/library/sources/rock_boulder_dry/rock_boulder_dry_disp_2k.png"
+      }
+    },
+    {
+      "id": "rusty_metal_04",
+      "name": "Rusty Metal 04",
+      "kind": "material",
+      "source_url": "https://polyhaven.com/a/rusty_metal_04",
+      "metadata_url": "https://api.polyhaven.com/info/rusty_metal_04",
+      "file_index_url": "https://api.polyhaven.com/files/rusty_metal_04",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "license_evidence_url": "https://polyhaven.com/license",
+      "license_verified_on": "2026-12-10",
+      "authors": [
+        {
+          "name": "Amal Kumar",
+          "role": "All"
+        }
+      ],
+      "downloaded_on": "2026-12-10",
+      "physical_size_m": [
+        2.0,
+        2.0
+      ],
+      "physical_size_source": "Poly Haven API dimensions in millimetres",
+      "files": [
+        {
+          "role": "base_color",
+          "path": "blender/library/sources/rusty_metal_04/rusty_metal_04_diff_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rusty_metal_04/rusty_metal_04_diff_2k.jpg",
+          "source_md5": "4506564abb3ff16ff7a3dfecf0386ba8",
+          "bytes": 3463347,
+          "color_space": "sRGB",
+          "sha256": "dc17baa7c113af0a8db59a7166dbebd1d8bc842e69b1f07b89d9e90531ebbd22",
+          "resolution": [
+            2048,
+            2048
+          ],
+          "bit_depth": 8
+        },
+        {
+          "role": "roughness",
+          "path": "blender/library/sources/rusty_metal_04/rusty_metal_04_rough_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rusty_metal_04/rusty_metal_04_rough_2k.jpg",
+          "source_md5": "bf8eb527dd96b3491add04fc07c92455",
+          "bytes": 2548882,
+          "color_space": "Non-Color",
+          "sha256": "b59cb33b478c70404b14294e39979c7a12db25e8f7fac3688cf665fcb0fdd19d",
+          "resolution": [
+            2048,
+            2048
+          ],
+          "bit_depth": 8
+        },
+        {
+          "role": "normal",
+          "path": "blender/library/sources/rusty_metal_04/rusty_metal_04_nor_gl_2k.png",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/rusty_metal_04/rusty_metal_04_nor_gl_2k.png",
+          "source_md5": "bfdc50724e48e42ed170efb473ce1161",
+          "bytes": 21918173,
+          "color_space": "Non-Color",
+          "normal_convention": "OpenGL +Y",
+          "sha256": "e29386e08affdb512887e54ac527303ccb7d1f7e5abf5620681fb5f49d1c0b6d",
+          "resolution": [
+            2048,
+            2048
+          ],
+          "bit_depth": 16
+        },
+        {
+          "role": "metallic",
+          "path": "blender/library/sources/rusty_metal_04/rusty_metal_04_metal_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rusty_metal_04/rusty_metal_04_metal_2k.jpg",
+          "source_md5": "634987bd77bb7c08cdb102c053b85891",
+          "bytes": 3278371,
+          "color_space": "Non-Color",
+          "sha256": "9085f395c40ce3860353d77c2a55a4e9b5b370abc5756784330ed3e890654097",
+          "resolution": [
+            2048,
+            2048
+          ],
+          "bit_depth": 8
+        }
+      ],
+      "metallic": 1.0,
+      "maps": {
+        "base_color": "blender/library/sources/rusty_metal_04/rusty_metal_04_diff_2k.jpg",
+        "roughness": "blender/library/sources/rusty_metal_04/rusty_metal_04_rough_2k.jpg",
+        "normal": "blender/library/sources/rusty_metal_04/rusty_metal_04_nor_gl_2k.png",
+        "metallic": "blender/library/sources/rusty_metal_04/rusty_metal_04_metal_2k.jpg"
+      },
+      "metallic_note": "Use the metallic map for paint/rust/bare-metal variation; the scalar is its multiplier, not a measured average."
+    },
+    {
+      "id": "hessian_230",
+      "name": "Hessian 230",
+      "kind": "material",
+      "source_url": "https://polyhaven.com/a/hessian_230",
+      "metadata_url": "https://api.polyhaven.com/info/hessian_230",
+      "file_index_url": "https://api.polyhaven.com/files/hessian_230",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "license_evidence_url": "https://polyhaven.com/license",
+      "license_verified_on": "2026-12-10",
+      "authors": [
+        {
+          "name": "colormass",
+          "role": "Photography"
+        },
+        {
+          "name": "Rico Cilliers",
+          "role": "Processing"
+        }
+      ],
+      "downloaded_on": "2026-12-10",
+      "physical_size_m": [
+        0.268754,
+        0.2672
+      ],
+      "physical_size_source": "Poly Haven API dimensions in millimetres",
+      "files": [
+        {
+          "role": "base_color",
+          "path": "blender/library/sources/hessian_230/hessian_230_diff_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/hessian_230/hessian_230_diff_2k.jpg",
+          "source_md5": "e73dcb7ae06f7267f74fc5869c63233c",
+          "bytes": 3828573,
+          "color_space": "sRGB",
+          "sha256": "1c1d66e3764dded1cfafa5147ea56a28ef7648e3c5cae6892b8dada92d408685",
+          "resolution": [
+            2048,
+            2036
+          ],
+          "bit_depth": 8
+        },
+        {
+          "role": "roughness",
+          "path": "blender/library/sources/hessian_230/hessian_230_rough_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/hessian_230/hessian_230_rough_2k.jpg",
+          "source_md5": "ecb347b5a4299c3c39fed62b8393e008",
+          "bytes": 3755640,
+          "color_space": "Non-Color",
+          "sha256": "6c5be8aff1a36df639bf690e5acdc9116d12389614fb0db26a75ea31b65dd597",
+          "resolution": [
+            2048,
+            2036
+          ],
+          "bit_depth": 8
+        },
+        {
+          "role": "normal",
+          "path": "blender/library/sources/hessian_230/hessian_230_nor_gl_2k.png",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/hessian_230/hessian_230_nor_gl_2k.png",
+          "source_md5": "8f0ecd0dbbcdda92469d2eb034ba37a6",
+          "bytes": 21834132,
+          "color_space": "Non-Color",
+          "normal_convention": "OpenGL +Y",
+          "sha256": "a15dc22dfdc3a57715afca999ae417266096146f63a1f6219066a91d58d65b9d",
+          "resolution": [
+            2048,
+            2036
+          ],
+          "bit_depth": 16
+        }
+      ],
+      "metallic": 0.0,
+      "maps": {
+        "base_color": "blender/library/sources/hessian_230/hessian_230_diff_2k.jpg",
+        "roughness": "blender/library/sources/hessian_230/hessian_230_rough_2k.jpg",
+        "normal": "blender/library/sources/hessian_230/hessian_230_nor_gl_2k.png"
+      },
+      "usage_note": "Opaque simplified cloth shader; source transparency and anisotropy maps are outside this kit."
+    },
+    {
+      "id": "goegap",
+      "name": "Goegap",
+      "kind": "hdri",
+      "source_url": "https://polyhaven.com/a/goegap",
+      "metadata_url": "https://api.polyhaven.com/info/goegap",
+      "file_index_url": "https://api.polyhaven.com/files/goegap",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "license_evidence_url": "https://polyhaven.com/license",
+      "license_verified_on": "2026-12-10",
+      "authors": [
+        {
+          "name": "Greg Zaal",
+          "role": "All"
+        }
+      ],
+      "downloaded_on": "2026-12-10",
+      "physical_size_m": null,
+      "physical_size_source": "Environment at infinity",
+      "files": [
+        {
+          "role": "environment",
+          "path": "blender/library/sources/goegap/goegap_2k.hdr",
+          "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/goegap_2k.hdr",
+          "source_md5": "99549da700310e1ea12e7cdabe50841f",
+          "bytes": 5445362,
+          "color_space": "Linear",
+          "projection": "equirectangular",
+          "sha256": "734bd0fa0ec0241a0fc08a2ffefd6f2f1180d53da51bb740c3bf70512e6679e0",
+          "resolution": [
+            2048,
+            1024
+          ],
+          "bit_depth": 32
+        }
+      ],
+      "path": "blender/library/sources/goegap/goegap_2k.hdr"
+    },
+    {
+      "id": "the_lost_city",
+      "name": "The Lost City",
+      "kind": "hdri",
+      "source_url": "https://polyhaven.com/a/the_lost_city",
+      "metadata_url": "https://api.polyhaven.com/info/the_lost_city",
+      "file_index_url": "https://api.polyhaven.com/files/the_lost_city",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "license_evidence_url": "https://polyhaven.com/license",
+      "license_verified_on": "2026-12-10",
+      "authors": [
+        {
+          "name": "Greg Zaal",
+          "role": "All"
+        }
+      ],
+      "downloaded_on": "2026-12-10",
+      "physical_size_m": null,
+      "physical_size_source": "Environment at infinity",
+      "files": [
+        {
+          "role": "environment",
+          "path": "blender/library/sources/the_lost_city/the_lost_city_2k.hdr",
+          "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/the_lost_city_2k.hdr",
+          "source_md5": "36e063f838f297bb5861366d534e5b4c",
+          "bytes": 6000491,
+          "color_space": "Linear",
+          "projection": "equirectangular",
+          "sha256": "2b4d72adcce6a3064754898a929ef06e24f6077a3a3e3af0ad5795b8a54a5569",
+          "resolution": [
+            2048,
+            1024
+          ],
+          "bit_depth": 32
+        }
+      ],
+      "path": "blender/library/sources/the_lost_city/the_lost_city_2k.hdr"
+    },
+    {
+      "id": "namaqualand_boulder_05",
+      "name": "Namaqualand Boulder 05",
+      "kind": "model",
+      "source_url": "https://polyhaven.com/a/namaqualand_boulder_05",
+      "metadata_url": "https://api.polyhaven.com/info/namaqualand_boulder_05",
+      "file_index_url": "https://api.polyhaven.com/files/namaqualand_boulder_05",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "license_evidence_url": "https://polyhaven.com/license",
+      "license_verified_on": "2026-12-10",
+      "authors": [
+        {
+          "name": "Jenelle van Heerden",
+          "role": "modeling"
+        },
+        {
+          "name": "Dario Barresi",
+          "role": "Photography"
+        }
+      ],
+      "downloaded_on": "2026-12-10",
+      "physical_size_m": [
+        1.364031,
+        0.748739,
+        0.538322
+      ],
+      "physical_size_source": "Poly Haven API dimensions in millimetres",
+      "files": [
+        {
+          "role": "model",
+          "path": "blender/library/sources/namaqualand_boulder_05/namaqualand_boulder_05_2k.gltf",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/namaqualand_boulder_05/namaqualand_boulder_05_2k.gltf",
+          "source_md5": "988e318ea252f5a4cb80ec1c98551b96",
+          "bytes": 2872,
+          "sha256": "d2e1f687c01176703e76b6c6d9ff7a98c868a3c6402c7d97bc17a613e9c64fcc"
+        },
+        {
+          "role": "arm",
+          "path": "blender/library/sources/namaqualand_boulder_05/textures/namaqualand_boulder_05_arm_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/namaqualand_boulder_05/namaqualand_boulder_05_arm_2k.jpg",
+          "source_md5": "32c6fa3dd92d2090968b1f6cd6cad05e",
+          "bytes": 2657942,
+          "color_space": "Non-Color",
+          "channels": {
+            "R": "ambient_occlusion",
+            "G": "roughness",
+            "B": "metallic"
+          },
+          "sha256": "ee4c689c7e2f33942b2bccd8a231f300236a30eb4b465ccf1bc73c5bd8a2bdff",
+          "resolution": [
+            2048,
+            2048
+          ],
+          "bit_depth": 8
+        },
+        {
+          "role": "normal",
+          "path": "blender/library/sources/namaqualand_boulder_05/textures/namaqualand_boulder_05_nor_gl_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/namaqualand_boulder_05/namaqualand_boulder_05_nor_gl_2k.jpg",
+          "source_md5": "04a861f1481d0bc6f77d03d65d5ca79e",
+          "bytes": 4038861,
+          "color_space": "Non-Color",
+          "normal_convention": "OpenGL +Y",
+          "sha256": "c06189c42343caf3985cda8e123423414e6f7f777c46363c6a39e8164158cf2e",
+          "resolution": [
+            2048,
+            2048
+          ],
+          "bit_depth": 8
+        },
+        {
+          "role": "model_buffer",
+          "path": "blender/library/sources/namaqualand_boulder_05/namaqualand_boulder_05.bin",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/namaqualand_boulder_05/namaqualand_boulder_05.bin",
+          "source_md5": "64bca194605dee7e361d43beabb3d4b7",
+          "bytes": 2015628,
+          "sha256": "a60ade71de8612c873f9112159ed5d93dcba58979007a0915bc10d551a9ed03c"
+        },
+        {
+          "role": "base_color",
+          "path": "blender/library/sources/namaqualand_boulder_05/textures/namaqualand_boulder_05_diff_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/namaqualand_boulder_05/namaqualand_boulder_05_diff_2k.jpg",
+          "source_md5": "741f6992b52e91007470d76eccf9465d",
+          "bytes": 3222354,
+          "color_space": "sRGB",
+          "sha256": "2645ed1fb098c26edd1e578cf21168f35ae99dfb91125cc0984bb48290741cd1",
+          "resolution": [
+            2048,
+            2048
+          ],
+          "bit_depth": 8
+        }
+      ],
+      "path": "blender/library/sources/namaqualand_boulder_05/namaqualand_boulder_05_2k.gltf",
+      "maps": {
+        "arm": "blender/library/sources/namaqualand_boulder_05/textures/namaqualand_boulder_05_arm_2k.jpg",
+        "normal": "blender/library/sources/namaqualand_boulder_05/textures/namaqualand_boulder_05_nor_gl_2k.jpg",
+        "base_color": "blender/library/sources/namaqualand_boulder_05/textures/namaqualand_boulder_05_diff_2k.jpg"
+      },
+      "usage_note": "Original glTF mesh and 2K textures. Generate reduced copies for runtime; keep these source files unchanged."
+    }
+  ]
+}

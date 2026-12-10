@@ -20,20 +20,31 @@ Repository entry points:
 ./scripts/build
 ./scripts/run
 ./scripts/export
+./scripts/assets verify
+./scripts/export-library
 ./scripts/check
 ./scripts/check --render --blender
 ```
 
 `build` creates the Release executable and tests in `build/`. `run` builds first and selects `assets/prototype/`. `export` reads the saved scene and replaces its generated mesh package only after success. Keep scratch captures in `.local/`. Ask before installing missing system tooling unless the assignment already authorises it.
 
-`run` forwards `--assets DIRECTORY`, `--debug`, `--smoke`, `--replay`, `--input-check` and `--capture PNG`. Choose at most one automated mode. For example:
+`run` forwards `--assets DIRECTORY`, `--lighting clear|warm`, `--debug`, `--smoke`, `--replay`, `--input-check`, `--benchmark FRAMES` and `--capture PNG`. Choose at most one automated mode. For example:
 
 ```sh
 ./scripts/run --smoke --capture .local/startup.png
 ./scripts/run --replay --capture .local/return.png
+./scripts/run --assets assets/desert-lookdev --lighting warm
+./scripts/run --assets assets/desert-lookdev --lighting warm --benchmark 1200
 ```
 
 `--smoke` loads and draws the package; `--replay` completes the pursuit/fight/package/return route through simulation commands and also saves `doorway.png` and `package.png` beside the requested capture. `--input-check` injects synthetic raylib keyboard events through normal polling to check movement, Pause, held/opposing-input suppression, fresh attack and Retry. It does not operate a physical keyboard. Automated modes create a hidden graphics window and need a working display/OpenGL context. On a headless Linux runner, use `xvfb-run -a ./scripts/check --render`.
+
+`--benchmark` instead uses a visible window, holds the startup scene, skips 60 warmup
+frames and measures 120–36,000 frames. It reports actual framebuffer dimensions,
+CPU wall time including present/GPU completion, completed OpenGL GPU timings, load
+time and a texture allocation estimate. A tiling desktop can resize the window;
+record the reported resolution. The static workload is not a mission or sustained
+performance test. Compare presets under the same desktop conditions.
 
 ## GPU rendering
 
@@ -51,7 +62,7 @@ need a GPU render.
 
 ## Validation
 
-`./scripts/check` checks C++ formatting, portable export contracts, document links, the Release build and CTest simulation/exported-scene tests. `--render` adds actual startup, synthetic keyboard-path and mission replay checks. `--blender` enables actual saved-source controls for geometry/collision and material edits, actor origin/pose/privacy handling, and preservation of unrelated output files. Ordinary checks report those optional controls as skipped.
+`./scripts/check` checks C++ formatting, portable export/material contracts, source asset hashes, document links, the Release build and CTest simulation/exported-scene tests. `--render` adds actual startup, synthetic keyboard-path and mission replay checks for the coloured prototype, plus both material lighting presets and its replay. `--blender` enables actual saved-source controls for geometry/collision and material edits, actor origin/pose/privacy handling, and preservation of unrelated output files, including a textured export and rejected missing-UV edit. Ordinary checks report those optional controls as skipped.
 
 Test behaviour at its owning boundary: simulation for movement/pursuit, exported data for camera/geometry agreement, and rendered play for actual occlusion/ground contact. A compiler pass cannot establish the latter. The CI workflow's existence does not establish a remote CI pass; report local and hosted results separately.
 
@@ -62,6 +73,13 @@ For documentation changes, check relative links and distinguish implemented beha
 ## Authoring
 
 Blender is the single editable authority for visible geometry and poses. The direct exporter produces coloured meshes and spatial data without rendering sprites, compiling or launching the game. The prototype transfers material viewport/base colours and normals; arbitrary Blender shader graphs are not runtime materials. Collision shapes and navigation metadata are simplified derivatives, not another editable layout. Follow the [asset pipeline](docs/asset-pipeline.md).
+
+The separate [desert library workflow](docs/asset-library.md) prepares supported
+image-based metallic/roughness materials and lighting. `scripts/export-library`
+reads its saved `lookdev.blend` without saving it, stages GLBs, actor poses and HDR
+presets, then publishes only after validation. Keep manual art experiments in separate
+files before rebuilding the generated library scenes. No source downloads or Blender
+renders occur during normal game startup.
 
 Edit and save `blender/prototype/prototype.blend`, then run `./scripts/export`. Its exporter uses a separate headless Blender process and stages output before publication. It never saves the source. See the [authoring contract](blender/prototype/README.md), including source privacy cleanup. `create.py` recreates the original scene and must not run over ordinary authored edits. Missing or invalid assets must produce a clear failure, not an unrelated fallback scene.
 

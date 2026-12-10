@@ -7,6 +7,7 @@
 #include <set>
 #include <stdexcept>
 
+#include "glb_data.hpp"
 #include "mesh_data.hpp"
 namespace lauder {
 namespace {
@@ -74,8 +75,10 @@ Package loadPackage(const std::filesystem::path& root) {
   std::ifstream stream(root / "level.json");
   if (!stream) throw std::runtime_error("Cannot open exported assets/prototype/level.json");
   Json data = Json::parse(stream);
-  if (data.at("version") != 2 || data.at("generator") != "lauder-blender-prototype-v2")
-    throw std::runtime_error("Expected a version 2 full-3D Blender package");
+  bool textured = data.at("version") == 3 && data.at("generator") == "lauder-blender-material-v3";
+  if (!textured &&
+      (data.at("version") != 2 || data.at("generator") != "lauder-blender-prototype-v2"))
+    throw std::runtime_error("Expected a version 2 or 3 full-3D Blender package");
   if (data.contains("geometry_only"))
     throw std::runtime_error("Diagnostic sprite exports are not full-3D packages");
   Package package;
@@ -84,6 +87,37 @@ Package loadPackage(const std::filesystem::path& root) {
   package.verticalSize = number(data.at("camera").at("vertical_size"));
   if (package.pitch <= 0 || package.pitch >= 90 || package.verticalSize <= 0)
     throw std::runtime_error("Invalid orthographic camera");
+  if (textured) {
+    package.cameraTarget = vector3(data.at("camera").at("target"));
+    package.defaultLighting = data.at("default_lighting");
+    if (!data.at("lighting").is_object() || data.at("lighting").size() > 8)
+      throw std::runtime_error("Invalid lighting presets");
+    for (const auto& [name, value] : data.at("lighting").items()) {
+      Lighting light;
+      light.environment = asset(root, value.at("environment"));
+      validateEnvironment(light.environment);
+      light.sunDirection = vector3(value.at("sun_direction"));
+      light.sunColor = vector3(value.at("sun_color"));
+      light.rotation = number(value.at("rotation_degrees"));
+      light.strength = number(value.at("strength"));
+      light.exposure = number(value.at("exposure"));
+      light.sunEnergy = number(value.at("sun_energy"));
+      light.ambientClamp = number(value.at("ambient_clamp"));
+      light.shadowExtent = number(value.at("shadow_extent"));
+      auto d = light.sunDirection;
+      float length = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+      if (length < .9f || length > 1.1f || d.y <= .05f || light.strength < 0 ||
+          light.strength > 8 || light.exposure < -8 || light.exposure > 8 || light.sunEnergy < 0 ||
+          light.sunEnergy > 20 || light.ambientClamp <= 0 || light.ambientClamp > 32 ||
+          light.shadowExtent < 8 || light.shadowExtent > 100 || light.sunColor.x < 0 ||
+          light.sunColor.y < 0 || light.sunColor.z < 0 || light.sunColor.x > 1 ||
+          light.sunColor.y > 1 || light.sunColor.z > 1)
+        throw std::runtime_error("Invalid lighting value");
+      package.lighting.emplace(name, light);
+    }
+    if (!package.lighting.contains(package.defaultLighting))
+      throw std::runtime_error("Missing default lighting preset");
+  }
   package.scene.bounds = bounds(data.at("bounds"));
   package.roomBounds = bounds(data.at("room_bounds"));
   package.scene.heroSpawn = point(data.at("spawns").at("hero"));
@@ -109,7 +143,12 @@ Package loadPackage(const std::filesystem::path& root) {
   for (const auto& visual : package.visuals) meshes.insert(visual.mesh);
   for (const auto* actor : {&package.heroFrames, &package.enemyFrames})
     for (const auto& frame : *actor) meshes.insert(frame.mesh);
-  for (const auto& path : meshes) (void)readMesh(path);
+  for (const auto& path : meshes) {
+    if (textured && path.extension() == ".glb")
+      (void)readGlb(path);
+    else
+      (void)readMesh(path);
+  }
   for (auto p : {package.scene.heroSpawn, package.scene.enemySpawn, package.scene.packagePosition,
                  package.scene.exitPosition})
     if (!circleClear(package.scene, p))

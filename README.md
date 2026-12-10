@@ -36,6 +36,25 @@ The prototype contains one room, a doorway, a hero and a pursuing enemy. Blender
 
 The room, movement/combat rules and package-return loop are implemented. The presentation now uses coloured 3D meshes, runtime lighting and continuous character facing; sprite images and atlas baking are removed. Validation for this conversion is tracked separately from the earlier sprite prototype. The [prototype plan](docs/prototype-plan.md) records the evidence and remaining play/hardware evaluation.
 
+## Desert materials and lighting
+
+Run the separate textured material demonstration with the same controls and mission:
+
+```sh
+./scripts/run --assets assets/desert-lookdev --lighting warm
+```
+
+Use `--lighting clear` for the midday comparison. This scene adds scanned stone,
+sand, metal and cloth, reduced rock models, environment lighting and sun shadows.
+The original coloured prototype remains available through `./scripts/run`.
+
+The reusable Blender library is in `blender/library/`. Open
+`blender/library/lookdev.blend` to inspect the matching authoring scene, or add that
+directory in Blender's Asset Libraries preferences to browse its materials, rocks,
+masks and lighting assets. See the [asset workflow](docs/asset-library.md) for source
+verification, rebuilding, export and adding new assets. Large source files use
+Git LFS; normal game builds use the committed exports.
+
 To run development checks (formatting, assets, documentation, build and tests):
 
 ```sh
@@ -48,7 +67,9 @@ To run development checks (formatting, assets, documentation, build and tests):
 src/                 Game-specific C++ runtime
 tests/               Simulation and asset-contract checks
 blender/prototype/   Saved source scene and direct exporter
+blender/library/     Curated desert assets, lighting and material lookdev
 assets/prototype/    Generated 3D meshes and spatial data
+assets/desert-lookdev/ Generated textured scene and HDR lighting
 scripts/             build, run, export and check entry points
 docs/                Current scope, contracts and decisions
 ```

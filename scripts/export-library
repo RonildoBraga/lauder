@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+exec blender --background --factory-startup --python-exit-code 1 --python "$root/blender/library/export.py" -- "$@"

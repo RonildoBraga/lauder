@@ -1,0 +1,532 @@
+{
+  "version": 3,
+  "generator": "lauder-blender-material-v3",
+  "camera": {
+    "pitch": 35.0,
+    "yaw": 45.0,
+    "vertical_size": 15.0,
+    "target": [
+      0.0,
+      0.15,
+      1.0
+    ]
+  },
+  "bounds": {
+    "min": [
+      -6.0,
+      -5.0
+    ],
+    "max": [
+      6.0,
+      7.0
+    ]
+  },
+  "room_bounds": {
+    "min": [
+      -3.75,
+      -3.25
+    ],
+    "max": [
+      3.75,
+      3.25
+    ]
+  },
+  "spawns": {
+    "hero": [
+      0.0,
+      0.0,
+      5.5
+    ],
+    "enemy": [
+      1.700000048,
+      0.0,
+      -1.799999952
+    ]
+  },
+  "goal": {
+    "position": [
+      -2.299999952,
+      0.0,
+      -1.700000048
+    ],
+    "radius": 0.65
+  },
+  "exit": {
+    "position": [
+      0.0,
+      0.0,
+      5.699999809
+    ],
+    "radius": 0.85
+  },
+  "colliders": [
+    {
+      "id": "Boulder_variant_0",
+      "min": [
+        -5.700687408,
+        0.004952661,
+        2.767052412
+      ],
+      "max": [
+        -4.200167656,
+        0.53189081,
+        3.584635973
+      ]
+    },
+    {
+      "id": "Boulder_variant_1",
+      "min": [
+        4.45855999,
+        0.003827056,
+        2.54203105
+      ],
+      "max": [
+        5.618052483,
+        0.41100654,
+        3.218024015
+      ]
+    },
+    {
+      "id": "Boulder_variant_2",
+      "min": [
+        4.135613918,
+        0.005402903,
+        -3.038429499
+      ],
+      "max": [
+        5.772544861,
+        0.580244541,
+        -2.021652699
+      ]
+    },
+    {
+      "id": "Boulder_variant_3",
+      "min": [
+        -5.445891857,
+        0.003151693,
+        -2.333369732
+      ],
+      "max": [
+        -4.491015434,
+        0.338475972,
+        -1.703830361
+      ]
+    },
+    {
+      "id": "crate",
+      "min": [
+        0.62499994,
+        0.0,
+        -0.275000006
+      ],
+      "max": [
+        1.974999905,
+        0.899999976,
+        0.975000024
+      ]
+    },
+    {
+      "id": "door_left_jamb",
+      "min": [
+        -1.289999962,
+        0.0,
+        3.160000086
+      ],
+      "max": [
+        -1.049999952,
+        1.899999976,
+        3.839999914
+      ]
+    },
+    {
+      "id": "door_lintel",
+      "min": [
+        -1.289999962,
+        1.899999857,
+        3.160000086
+      ],
+      "max": [
+        1.289999962,
+        2.25999999,
+        3.839999914
+      ]
+    },
+    {
+      "id": "door_right_jamb",
+      "min": [
+        1.049999952,
+        0.0,
+        3.160000086
+      ],
+      "max": [
+        1.289999962,
+        1.899999976,
+        3.839999914
+      ]
+    },
+    {
+      "id": "east_base",
+      "min": [
+        3.75,
+        0.0,
+        -3.5
+      ],
+      "max": [
+        4.25,
+        0.449999988,
+        3.5
+      ]
+    },
+    {
+      "id": "east_wall",
+      "min": [
+        3.75,
+        0.449999928,
+        -3.5
+      ],
+      "max": [
+        4.25,
+        2.400000095,
+        3.5
+      ]
+    },
+    {
+      "id": "north_base",
+      "min": [
+        -4.25,
+        0.0,
+        -3.75
+      ],
+      "max": [
+        4.25,
+        0.449999988,
+        -3.25
+      ]
+    },
+    {
+      "id": "north_wall",
+      "min": [
+        -4.25,
+        0.449999928,
+        -3.75
+      ],
+      "max": [
+        4.25,
+        2.400000095,
+        -3.25
+      ]
+    },
+    {
+      "id": "pillar",
+      "min": [
+        -1.924999952,
+        0.0,
+        0.324999988
+      ],
+      "max": [
+        -1.275000095,
+        1.5,
+        0.974999964
+      ]
+    },
+    {
+      "id": "south_left_base",
+      "min": [
+        -4.0,
+        0.0,
+        3.25
+      ],
+      "max": [
+        -1.300000072,
+        0.449999988,
+        3.75
+      ]
+    },
+    {
+      "id": "south_left_wall",
+      "min": [
+        -4.0,
+        0.449999928,
+        3.25
+      ],
+      "max": [
+        -1.300000072,
+        2.400000095,
+        3.75
+      ]
+    },
+    {
+      "id": "south_right_base",
+      "min": [
+        1.300000072,
+        0.0,
+        3.25
+      ],
+      "max": [
+        4.0,
+        0.449999988,
+        3.75
+      ]
+    },
+    {
+      "id": "south_right_wall",
+      "min": [
+        1.300000072,
+        0.449999928,
+        3.25
+      ],
+      "max": [
+        4.0,
+        2.400000095,
+        3.75
+      ]
+    },
+    {
+      "id": "west_base",
+      "min": [
+        -4.25,
+        0.0,
+        -3.5
+      ],
+      "max": [
+        -3.75,
+        0.449999988,
+        3.5
+      ]
+    },
+    {
+      "id": "west_wall",
+      "min": [
+        -4.25,
+        0.449999928,
+        -3.5
+      ],
+      "max": [
+        -3.75,
+        2.400000095,
+        3.5
+      ]
+    }
+  ],
+  "visuals": [
+    {
+      "id": "desert-static",
+      "mesh": "meshes/desert-static.glb",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "cutaway": false
+    },
+    {
+      "id": "desert-cutaway",
+      "mesh": "meshes/desert-cutaway.glb",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "cutaway": true
+    },
+    {
+      "id": "package",
+      "mesh": "meshes/package.glb",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "cutaway": false
+    },
+    {
+      "id": "package_band",
+      "mesh": "meshes/package_band.glb",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "cutaway": false
+    }
+  ],
+  "actors": {
+    "hero": {
+      "frames": [
+        {
+          "clip": "idle",
+          "sample": 0,
+          "mesh": "meshes/hero-idle-0.obj"
+        },
+        {
+          "clip": "walk",
+          "sample": 0,
+          "mesh": "meshes/hero-walk-0.obj"
+        },
+        {
+          "clip": "walk",
+          "sample": 1,
+          "mesh": "meshes/hero-walk-1.obj"
+        },
+        {
+          "clip": "walk",
+          "sample": 2,
+          "mesh": "meshes/hero-walk-2.obj"
+        },
+        {
+          "clip": "walk",
+          "sample": 3,
+          "mesh": "meshes/hero-walk-3.obj"
+        },
+        {
+          "clip": "attack",
+          "sample": 0,
+          "mesh": "meshes/hero-attack-0.obj"
+        },
+        {
+          "clip": "attack",
+          "sample": 1,
+          "mesh": "meshes/hero-attack-1.obj"
+        },
+        {
+          "clip": "attack",
+          "sample": 2,
+          "mesh": "meshes/hero-attack-2.obj"
+        },
+        {
+          "clip": "guard",
+          "sample": 0,
+          "mesh": "meshes/hero-guard-0.obj"
+        }
+      ]
+    },
+    "enemy": {
+      "frames": [
+        {
+          "clip": "idle",
+          "sample": 0,
+          "mesh": "meshes/enemy-idle-0.obj"
+        },
+        {
+          "clip": "walk",
+          "sample": 0,
+          "mesh": "meshes/enemy-walk-0.obj"
+        },
+        {
+          "clip": "walk",
+          "sample": 1,
+          "mesh": "meshes/enemy-walk-1.obj"
+        },
+        {
+          "clip": "walk",
+          "sample": 2,
+          "mesh": "meshes/enemy-walk-2.obj"
+        },
+        {
+          "clip": "walk",
+          "sample": 3,
+          "mesh": "meshes/enemy-walk-3.obj"
+        },
+        {
+          "clip": "attack",
+          "sample": 0,
+          "mesh": "meshes/enemy-attack-0.obj"
+        },
+        {
+          "clip": "attack",
+          "sample": 1,
+          "mesh": "meshes/enemy-attack-1.obj"
+        },
+        {
+          "clip": "attack",
+          "sample": 2,
+          "mesh": "meshes/enemy-attack-2.obj"
+        },
+        {
+          "clip": "guard",
+          "sample": 0,
+          "mesh": "meshes/enemy-guard-0.obj"
+        }
+      ]
+    }
+  },
+  "source": {
+    "file": "blender/library/lookdev.blend",
+    "sha256": "ec0d70860b445a0b105d7e7c5bbaf0a2ba1f2c66369262e482038ab8fbe8fb9f",
+    "exporter_sha256": "cfcaac06df51875212968a3bcb2d19184413e122ccab05fd87603437d2b3b2fb",
+    "blender": "5.3.0",
+    "prototype_exporter_sha256": "0500de0da77850fc0fd49070d367c1b02cbb22d7aec2281f525b0d43bbcaa6fc",
+    "license": "MIT original geometry; CC0-1.0 scanned materials and lighting",
+    "creator": "Lauder contributors and credited asset authors",
+    "catalog": "blender/library/catalog.json",
+    "catalog_sha256": "07b9909767c46a3d632b88fe8932aef05ca2c872296cdfe7c22976d97d7b3b90",
+    "materials": "glTF 2.0 opaque metallic/roughness; sRGB colour, linear data, OpenGL tangent normals"
+  },
+  "files": {
+    "environments/clear.hdr": "186e6ba522a455cb859f828e5b9c0e59c72f5286dcd7837ef9febc96ee01c97b",
+    "environments/warm.hdr": "ab45c9a532ebe9697ab9560a62695151a2573f1e98c86ffa9de7f66a305df678",
+    "meshes/desert-cutaway.glb": "7248447e6bdafaf1177398adf6823eb600b6bd086c2db7e751638eab82921603",
+    "meshes/desert-static.glb": "8f85cb3c569f6b63d7c0c26c0683ff9aa5bc6759317e9b02a7472b6d11d9932d",
+    "meshes/enemy-attack-0.obj": "9002f0fd8364c2451d54403400f7b5163e35eed29fafe7ef6dde60a986fe5c24",
+    "meshes/enemy-attack-1.obj": "35688bc51d5300127fc68a56af46f46a11995be5b597aab6fc7e7985266ede06",
+    "meshes/enemy-attack-2.obj": "012225db538de3a3ebf07eed5c6c37afc000c63148f14d82dc269ab306500231",
+    "meshes/enemy-guard-0.obj": "de61ebf1d48234ddb30eaa3f2b7f005114074bd998a53f4cd474e52111caff2c",
+    "meshes/enemy-idle-0.obj": "891f6dc50857b19ae11ab6456c84279b84d202d2ae4ac269c7a0e4039ea4858a",
+    "meshes/enemy-walk-0.obj": "891f6dc50857b19ae11ab6456c84279b84d202d2ae4ac269c7a0e4039ea4858a",
+    "meshes/enemy-walk-1.obj": "661d69533c7f68317c513d4f351675654dddef376f8fb826ae3f2d0399e762ab",
+    "meshes/enemy-walk-2.obj": "891f6dc50857b19ae11ab6456c84279b84d202d2ae4ac269c7a0e4039ea4858a",
+    "meshes/enemy-walk-3.obj": "e5dae4bbf2bba695e93582a1f95cfe2db33a617a46892e7c893664f1f0888d85",
+    "meshes/hero-attack-0.obj": "df4b46dba0c309ff50ad9f0b6b73e27fbfb0845609c53066471c2ebb07c5f8f1",
+    "meshes/hero-attack-1.obj": "87cd79882f0ef291fac197a3c2ba3d0c25eb9b270a101388200c0252aca64371",
+    "meshes/hero-attack-2.obj": "40e256f63e8a9e086d7cef4f58a74f35ec42b38ab0bb93a5c80ffc0cc31d5156",
+    "meshes/hero-guard-0.obj": "e699b95e4be1e91cdc609190c22cde78dd9fe2ffed590b03f8e088e43eac2c4d",
+    "meshes/hero-idle-0.obj": "83bbb9539380331bd054d3c3cbb61dd30929c6a2923f9c738d82cb5f3c7fe0e4",
+    "meshes/hero-walk-0.obj": "83bbb9539380331bd054d3c3cbb61dd30929c6a2923f9c738d82cb5f3c7fe0e4",
+    "meshes/hero-walk-1.obj": "5ede198179ea39a4dbee5dd9c55cf4d5cd2c205988e6d9648a318505c9054ad2",
+    "meshes/hero-walk-2.obj": "83bbb9539380331bd054d3c3cbb61dd30929c6a2923f9c738d82cb5f3c7fe0e4",
+    "meshes/hero-walk-3.obj": "316bbbc3bdd50286df4a068aab4c6e1763b440c1eedf45c8e1c545b3cb212c16",
+    "meshes/package.glb": "77b9caad8e1dad8b723df3a8edccb55e4c769ac25c1b23aaf17358b6b85cc9d7",
+    "meshes/package_band.glb": "66176b5de5521762662e02c57dac967a8bd0a6943388b278ac5247d919203d32"
+  },
+  "lighting": {
+    "clear": {
+      "environment": "environments/clear.hdr",
+      "rotation_degrees": 0,
+      "strength": 0.45,
+      "exposure": 0,
+      "sun_direction": [
+        0.5346577008831866,
+        0.7260333509067248,
+        0.43245429383630535
+      ],
+      "sun_color": [
+        1,
+        0.95,
+        0.88
+      ],
+      "sun_energy": 2.2,
+      "ambient_clamp": 4,
+      "shadow_extent": 24
+    },
+    "warm": {
+      "environment": "environments/warm.hdr",
+      "rotation_degrees": 0,
+      "strength": 0.45,
+      "exposure": 0,
+      "sun_direction": [
+        0.7981470416804901,
+        0.1665544705919987,
+        0.578982649293138
+      ],
+      "sun_color": [
+        1,
+        0.78,
+        0.54
+      ],
+      "sun_energy": 1.8,
+      "ambient_clamp": 4,
+      "shadow_extent": 24
+    }
+  },
+  "default_lighting": "warm"
+}

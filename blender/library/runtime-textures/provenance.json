@@ -1,0 +1,379 @@
+{
+  "generator": "blender/library/build.py",
+  "assets": [
+    {
+      "path": "blender/library/runtime-textures/aerial_sand_diff_2k_runtime.png",
+      "source": "blender/library/sources/aerial_sand/aerial_sand_diff_2k.jpg",
+      "source_sha256": "98eddd01834e996cda3fa20dbc769ae38e87277ad0c62650604572fb2e646cd1",
+      "sha256": "db4634c7ee7fff1c6b07d64e0219ae1aaa5bf37ef600e40f21a79404016f4171",
+      "source_resolution": [
+        2048,
+        2048
+      ],
+      "resolution": [
+        1024,
+        1024
+      ],
+      "bit_depth": 8,
+      "color_space": "sRGB",
+      "operation": "Blender image resize; 8-bit quantization; source unchanged"
+    },
+    {
+      "path": "blender/library/runtime-textures/aerial_sand_rough_2k_runtime.png",
+      "source": "blender/library/sources/aerial_sand/aerial_sand_rough_2k.jpg",
+      "source_sha256": "d6b80e523363c7960f3dc59d02e8ca902e4b9ea642353cc01c3b39eb1a5063c5",
+      "sha256": "99404abca7f31fbbf8940bed7f204da215ecaf0dcf8580323ffb975235ebf881",
+      "source_resolution": [
+        2048,
+        2048
+      ],
+      "resolution": [
+        1024,
+        1024
+      ],
+      "bit_depth": 8,
+      "color_space": "Non-Color",
+      "operation": "Blender image resize; 8-bit quantization; source unchanged"
+    },
+    {
+      "path": "blender/library/runtime-textures/aerial_sand_nor_gl_2k_runtime.png",
+      "source": "blender/library/sources/aerial_sand/aerial_sand_nor_gl_2k.png",
+      "source_sha256": "a5aa69825dc831e18a471cefff441942e5232ceeed75110688e516f04923206d",
+      "sha256": "8fa1281d4de49b95f64e33d714c02f6264df30e287f8fcbbde27797614243b1c",
+      "source_resolution": [
+        2048,
+        2048
+      ],
+      "resolution": [
+        1024,
+        1024
+      ],
+      "bit_depth": 8,
+      "color_space": "Non-Color",
+      "operation": "Blender image resize; 8-bit quantization; source unchanged"
+    },
+    {
+      "path": "blender/library/runtime-textures/sand_01_diff_2k_runtime.png",
+      "source": "blender/library/sources/sand_01/sand_01_diff_2k.jpg",
+      "source_sha256": "f311767ab68e132cb9de4160493a71ff17ec765c699d411facd5154d9a9a9c18",
+      "sha256": "0ac4f38fa9b70460f14c8f9bfbbdf7ba048f52c8f4d0f92e78a5915c9ffa310e",
+      "source_resolution": [
+        2048,
+        2048
+      ],
+      "resolution": [
+        1024,
+        1024
+      ],
+      "bit_depth": 8,
+      "color_space": "sRGB",
+      "operation": "Blender image resize; 8-bit quantization; source unchanged"
+    },
+    {
+      "path": "blender/library/runtime-textures/sand_01_rough_2k_runtime.png",
+      "source": "blender/library/sources/sand_01/sand_01_rough_2k.jpg",
+      "source_sha256": "60ec73993d245be5dab83f9debb67cab4303a0af9d4cec3f28868a58f939f8db",
+      "sha256": "b5e4ef6c5bc7d50d42464cc1eb2f0654dbfbed375464fb1e6ca5b282178352cc",
+      "source_resolution": [
+        2048,
+        2048
+      ],
+      "resolution": [
+        1024,
+        1024
+      ],
+      "bit_depth": 8,
+      "color_space": "Non-Color",
+      "operation": "Blender image resize; 8-bit quantization; source unchanged"
+    },
+    {
+      "path": "blender/library/runtime-textures/sand_01_nor_gl_2k_runtime.png",
+      "source": "blender/library/sources/sand_01/sand_01_nor_gl_2k.png",
+      "source_sha256": "fc1d2f1af4c6166cbc0dc696999f7a92a207b8fbd22208fa384a6c03299b942f",
+      "sha256": "193a95513e1cfbb519793b355adad1f56991699e1e5c09ea6f1ff1d64714c73e",
+      "source_resolution": [
+        2048,
+        2048
+      ],
+      "resolution": [
+        1024,
+        1024
+      ],
+      "bit_depth": 8,
+      "color_space": "Non-Color",
+      "operation": "Blender image resize; 8-bit quantization; source unchanged"
+    },
+    {
+      "path": "blender/library/runtime-textures/sandstone_cracks_diff_2k_runtime.png",
+      "source": "blender/library/sources/sandstone_cracks/sandstone_cracks_diff_2k.jpg",
+      "source_sha256": "6d3f99604c85a818277150db784ac66e67a4d91ddc255dabf61b3e956564090d",
+      "sha256": "22f8b50620a43320464c9553df769b3e2dd0d33570f3041be20bb094ed67b955",
+      "source_resolution": [
+        2048,
+        2048
+      ],
+      "resolution": [
+        1024,
+        1024
+      ],
+      "bit_depth": 8,
+      "color_space": "sRGB",
+      "operation": "Blender image resize; 8-bit quantization; source unchanged"
+    },
+    {
+      "path": "blender/library/runtime-textures/sandstone_cracks_rough_2k_runtime.png",
+      "source": "blender/library/sources/sandstone_cracks/sandstone_cracks_rough_2k.jpg",
+      "source_sha256": "45347870225f1f1b223968e8fc0ac2125374c0b1e0907cda7ad93b1c5dda39f4",
+      "sha256": "ade3e1b34223d3ecb9186338a9aec9eeb9bc7116f741e3f29766fa20e1261ae9",
+      "source_resolution": [
+        2048,
+        2048
+      ],
+      "resolution": [
+        1024,
+        1024
+      ],
+      "bit_depth": 8,
+      "color_space": "Non-Color",
+      "operation": "Blender image resize; 8-bit quantization; source unchanged"
+    },
+    {
+      "path": "blender/library/runtime-textures/sandstone_cracks_nor_gl_2k_runtime.png",
+      "source": "blender/library/sources/sandstone_cracks/sandstone_cracks_nor_gl_2k.png",
+      "source_sha256": "59dc2d5f1cad0b2e5ba5ce3050e3253ff1a59596122ce12e35af2f642764d717",
+      "sha256": "f84ddbdf089e72e1689246bba24cd6ecd867d2bbafdad9fec439ba96cc4ef2ee",
+      "source_resolution": [
+        2048,
+        2048
+      ],
+      "resolution": [
+        1024,
+        1024
+      ],
+      "bit_depth": 8,
+      "color_space": "Non-Color",
+      "operation": "Blender image resize; 8-bit quantization; source unchanged"
+    },
+    {
+      "path": "blender/library/runtime-textures/hessian_230_diff_2k_runtime.png",
+      "source": "blender/library/sources/hessian_230/hessian_230_diff_2k.jpg",
+      "source_sha256": "1c1d66e3764dded1cfafa5147ea56a28ef7648e3c5cae6892b8dada92d408685",
+      "sha256": "6bd4117328183f224e2e3d3d9d24f96f194bf11ec7c93a5acfbe00717237094d",
+      "source_resolution": [
+        2048,
+        2036
+      ],
+      "resolution": [
+        1024,
+        1018
+      ],
+      "bit_depth": 8,
+      "color_space": "sRGB",
+      "operation": "Blender image resize; 8-bit quantization; source unchanged"
+    },
+    {
+      "path": "blender/library/runtime-textures/hessian_230_rough_2k_runtime.png",
+      "source": "blender/library/sources/hessian_230/hessian_230_rough_2k.jpg",
+      "source_sha256": "6c5be8aff1a36df639bf690e5acdc9116d12389614fb0db26a75ea31b65dd597",
+      "sha256": "fc43745c4ddec6a634cf564b04289ffb298ee274f8609dd62423407db156beb4",
+      "source_resolution": [
+        2048,
+        2036
+      ],
+      "resolution": [
+        1024,
+        1018
+      ],
+      "bit_depth": 8,
+      "color_space": "Non-Color",
+      "operation": "Blender image resize; 8-bit quantization; source unchanged"
+    },
+    {
+      "path": "blender/library/runtime-textures/hessian_230_nor_gl_2k_runtime.png",
+      "source": "blender/library/sources/hessian_230/hessian_230_nor_gl_2k.png",
+      "source_sha256": "a15dc22dfdc3a57715afca999ae417266096146f63a1f6219066a91d58d65b9d",
+      "sha256": "a92ebfda5fc9c174835f965c41a2a24849361deee9e0bdad595e597fe1c16c73",
+      "source_resolution": [
+        2048,
+        2036
+      ],
+      "resolution": [
+        1024,
+        1018
+      ],
+      "bit_depth": 8,
+      "color_space": "Non-Color",
+      "operation": "Blender image resize; 8-bit quantization; source unchanged"
+    },
+    {
+      "path": "blender/library/runtime-textures/rusty_metal_04_diff_2k_runtime.png",
+      "source": "blender/library/sources/rusty_metal_04/rusty_metal_04_diff_2k.jpg",
+      "source_sha256": "dc17baa7c113af0a8db59a7166dbebd1d8bc842e69b1f07b89d9e90531ebbd22",
+      "sha256": "20db90caba68c1433bb0f2fd24a2628adc9d33a1a0e27c0e68bda2ecd5ac1715",
+      "source_resolution": [
+        2048,
+        2048
+      ],
+      "resolution": [
+        1024,
+        1024
+      ],
+      "bit_depth": 8,
+      "color_space": "sRGB",
+      "operation": "Blender image resize; 8-bit quantization; source unchanged"
+    },
+    {
+      "path": "blender/library/runtime-textures/rusty_metal_04_rough_2k_runtime.png",
+      "source": "blender/library/sources/rusty_metal_04/rusty_metal_04_rough_2k.jpg",
+      "source_sha256": "b59cb33b478c70404b14294e39979c7a12db25e8f7fac3688cf665fcb0fdd19d",
+      "sha256": "c6c5fc6c48bed656f89861bd32bb15ac6d66b8e5af6d6752ffef88eede2a7fbb",
+      "source_resolution": [
+        2048,
+        2048
+      ],
+      "resolution": [
+        1024,
+        1024
+      ],
+      "bit_depth": 8,
+      "color_space": "Non-Color",
+      "operation": "Blender image resize; 8-bit quantization; source unchanged"
+    },
+    {
+      "path": "blender/library/runtime-textures/rusty_metal_04_metal_2k_runtime.png",
+      "source": "blender/library/sources/rusty_metal_04/rusty_metal_04_metal_2k.jpg",
+      "source_sha256": "9085f395c40ce3860353d77c2a55a4e9b5b370abc5756784330ed3e890654097",
+      "sha256": "6e16bc6ffd79dd9463ae9e614c632119882681699ccd3db514afc696cd0bfbc8",
+      "source_resolution": [
+        2048,
+        2048
+      ],
+      "resolution": [
+        1024,
+        1024
+      ],
+      "bit_depth": 8,
+      "color_space": "Non-Color",
+      "operation": "Blender image resize; 8-bit quantization; source unchanged"
+    },
+    {
+      "path": "blender/library/runtime-textures/rusty_metal_04_nor_gl_2k_runtime.png",
+      "source": "blender/library/sources/rusty_metal_04/rusty_metal_04_nor_gl_2k.png",
+      "source_sha256": "e29386e08affdb512887e54ac527303ccb7d1f7e5abf5620681fb5f49d1c0b6d",
+      "sha256": "048e61ad338a702659275eac874d71e030ba2b00547618ad425a43724a9f0779",
+      "source_resolution": [
+        2048,
+        2048
+      ],
+      "resolution": [
+        1024,
+        1024
+      ],
+      "bit_depth": 8,
+      "color_space": "Non-Color",
+      "operation": "Blender image resize; 8-bit quantization; source unchanged"
+    },
+    {
+      "path": "blender/library/runtime-textures/rock_boulder_dry_diff_2k_runtime.png",
+      "source": "blender/library/sources/rock_boulder_dry/rock_boulder_dry_diff_2k.jpg",
+      "source_sha256": "c66de7f7b48ef1ba542c17af780787ca6d43da2160a46ff3544dd9fcdf65ca30",
+      "sha256": "0e59a7bed0bcf545aa70f46b2c17ed87cd03b6542e88450e4745e7c4f7e1c517",
+      "source_resolution": [
+        2048,
+        2048
+      ],
+      "resolution": [
+        1024,
+        1024
+      ],
+      "bit_depth": 8,
+      "color_space": "sRGB",
+      "operation": "Blender image resize; 8-bit quantization; source unchanged"
+    },
+    {
+      "path": "blender/library/runtime-textures/rock_boulder_dry_rough_2k_runtime.png",
+      "source": "blender/library/sources/rock_boulder_dry/rock_boulder_dry_rough_2k.jpg",
+      "source_sha256": "63bb4105e6f60b5968da785afc292b94026a5afa6f18388e98b00232e9e2c433",
+      "sha256": "b4563ba76906285a74aa499910f44e51baf708e5c50523f8dddeb02cb88080ef",
+      "source_resolution": [
+        2048,
+        2048
+      ],
+      "resolution": [
+        1024,
+        1024
+      ],
+      "bit_depth": 8,
+      "color_space": "Non-Color",
+      "operation": "Blender image resize; 8-bit quantization; source unchanged"
+    },
+    {
+      "path": "blender/library/runtime-textures/rock_boulder_dry_nor_gl_2k_runtime.png",
+      "source": "blender/library/sources/rock_boulder_dry/rock_boulder_dry_nor_gl_2k.png",
+      "source_sha256": "bee644c2d15f0b0f031d5699fc83e05a19c969541baa72533e136641ad9e7318",
+      "sha256": "07291876958a6f5339092895f7ef23849a01af49f859ff79202ed0ecdb8f4220",
+      "source_resolution": [
+        2048,
+        2048
+      ],
+      "resolution": [
+        1024,
+        1024
+      ],
+      "bit_depth": 8,
+      "color_space": "Non-Color",
+      "operation": "Blender image resize; 8-bit quantization; source unchanged"
+    },
+    {
+      "path": "blender/library/runtime-textures/namaqualand_boulder_05_diff_2k_runtime.png",
+      "source": "blender/library/sources/namaqualand_boulder_05/textures/namaqualand_boulder_05_diff_2k.jpg",
+      "source_sha256": "2645ed1fb098c26edd1e578cf21168f35ae99dfb91125cc0984bb48290741cd1",
+      "sha256": "ec82d405cd0e4dc49db6b6e19b3c0056af7a34dd1f9a531fc103bdefacfa59df",
+      "source_resolution": [
+        2048,
+        2048
+      ],
+      "resolution": [
+        1024,
+        1024
+      ],
+      "bit_depth": 8,
+      "color_space": "sRGB",
+      "operation": "Blender image resize; 8-bit quantization; source unchanged"
+    },
+    {
+      "path": "blender/library/runtime-textures/namaqualand_boulder_05_arm_2k_runtime.png",
+      "source": "blender/library/sources/namaqualand_boulder_05/textures/namaqualand_boulder_05_arm_2k.jpg",
+      "source_sha256": "ee4c689c7e2f33942b2bccd8a231f300236a30eb4b465ccf1bc73c5bd8a2bdff",
+      "sha256": "fc1c73f2bd2017294dc3a62f00fcead2d8b99a06c7d2ecfe84fad57ef71ce7d2",
+      "source_resolution": [
+        2048,
+        2048
+      ],
+      "resolution": [
+        1024,
+        1024
+      ],
+      "bit_depth": 8,
+      "color_space": "Non-Color",
+      "operation": "Blender image resize; 8-bit quantization; source unchanged"
+    },
+    {
+      "path": "blender/library/runtime-textures/namaqualand_boulder_05_nor_gl_2k_runtime.png",
+      "source": "blender/library/sources/namaqualand_boulder_05/textures/namaqualand_boulder_05_nor_gl_2k.jpg",
+      "source_sha256": "c06189c42343caf3985cda8e123423414e6f7f777c46363c6a39e8164158cf2e",
+      "sha256": "0cee5c416a92be46d49bbed5e9d3869728eb6358cd9d413f435c276e7ba89e9b",
+      "source_resolution": [
+        2048,
+        2048
+      ],
+      "resolution": [
+        1024,
+        1024
+      ],
+      "bit_depth": 8,
+      "color_space": "Non-Color",
+      "operation": "Blender image resize; 8-bit quantization; source unchanged"
+    }
+  ]
+}
