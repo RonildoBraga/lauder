@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+cd "$root"
+render=false
+blender=false
+for argument in "$@"; do
+  case "$argument" in
+    --render) render=true ;;
+    --blender) blender=true ;;
+    *) echo "Usage: scripts/check [--render] [--blender]" >&2; exit 2 ;;
+  esac
+done
+clang-format --dry-run --Werror src/*.hpp src/*.cpp tests/*.cpp
+python3 tests/test_export.py
+python3 tests/test_docs.py
+./scripts/build
+ctest --test-dir build --output-on-failure
+if "$blender"; then python3 tests/test_export.py --blender; fi
+if "$render"; then
+  mkdir -p .local/validation
+  ./build/lauder --assets assets/prototype --smoke --capture .local/validation/startup.png
+  ./build/lauder --assets assets/prototype --input-check
+  ./build/lauder --assets assets/prototype --replay --capture .local/validation/return.png
+fi

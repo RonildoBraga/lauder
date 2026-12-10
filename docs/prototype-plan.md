@@ -2,44 +2,54 @@
 
 ## Current scope and status
 
-The maintainer authorised a C++/raylib Linux reset on 10 December 2026: one room, a doorway, a hero and a pursuing enemy, with direct Blender export. [ADR 0039](decisions/0039-linux-prototype.md) records the exact assignment and preservation boundary.
+The maintainer authorised the C++/raylib Linux reset on 10 December 2026: one room, a doorway, a hero and a pursuing enemy, with direct Blender export. [ADR 0039](decisions/0039-linux-prototype.md) records the exact assignment and preservation boundary.
 
-Active documentation has been reset. Runtime implementation and verification are pending. Old Apple builds/tests do not establish results for this prototype. No Linux release, merge or external review is claimed.
+The C++20 runtime, saved Blender scene, generated package and build/check commands are implemented. On 10 December 2026, `./scripts/check --render --blender` passed the complete local prototype check, including actual rendering and direct-export controls. No Linux release, merge, remote CI pass or external review is claimed.
 
-The [walkthrough](gameplay-script.md) owns the player route. Keep one floor, a fixed camera, simple shapes, simplified colliders and a small navigation grid. The short loop is to collect a package in the room and return to the yard exit, avoiding or defeating the pursuer with Attack, Guard and Dodge. No wider mission, combat catalogue, art production, general engine framework or platform port is required.
+The [walkthrough](gameplay-script.md) owns the short loop: collect the package in the room and return to the yard exit, avoiding or defeating the pursuer with Attack, Guard and Dodge. Walking/navigation use one horizontal plane, simplified collider boxes and a small grid. Ramps, multiple floors, a combat catalogue, further art and a general engine framework are outside this slice.
 
 ## Input
 
-Expose one shared action path. These are the planned bindings; implementation and live delivery remain pending. Gamepad support is claimed only after delivered input is verified. Mouse, touch and inherited phone mappings are not requirements.
+The implemented mappings feed one action path. Gamepad code is present but physical controller delivery remains untested. Mouse/touch controls are outside scope.
 
 | Action | Keyboard | Standard gamepad |
 | --- | --- | --- |
 | Move | WASD or arrows | Left stick |
 | Attack | F | RB / right shoulder |
-| Guard | Q | LB / left shoulder |
+| Hold Guard | Q | LB / left shoulder |
 | Dodge | Space | B / right face button |
-| Pause | Escape | Start |
-| Retry | R | A / bottom face button |
-| Debug overlay | F1 | — |
+| Pause / resume | Escape | Start |
+| Retry | R | A / bottom face button while paused or after outcome |
+| Quit from Pause / outcome | X | — |
+| Toggle sound | M | — |
+| Collision/navigation overlay | F1 | — |
 
-Movement is camera-relative. Pause and lost window focus stop simulation/input as appropriate; returning requires deliberate fresh input. The repeated test route needs a clear reset command. This contract does not imply those controls have passed a live check yet.
+Movement is camera-relative. Losing window focus pauses play. Pause, Retry and controller connection changes require neutral input before gameplay commands resume; held attacks must not replay. Source inspection and automated keyboard events do not establish physical gamepad behaviour.
 
-## Acceptance checks
+## Implementation acceptance
 
-| Gate | Required evidence | Current result |
-| --- | --- | --- |
-| Direct assets | Saved Blender scene exports camera, meshes, images and colliders without the runtime | Pending |
-| Build | Pinned raylib dependency and C++20 runtime build on Linux | Pending |
-| Simulation | Movement/collision, reachable doorway and enemy pursuit checks | Pending |
-| Presentation | Real rendered room, ground contact, front/behind occlusion and stable pose pivots | Pending |
-| Input | Keyboard route, reset, pause/focus-loss recovery; gamepad only if implemented | Pending |
-| Performance | Frame timing and resource use on the actual Linux workload, with conditions recorded | Unmeasured |
-| Human feedback | Room readability, control and understandable pursuit | Unreceived |
+These checks establish the assigned prototype. Record results against the actual assets/code; historical Apple results do not transfer.
 
-Build products, screenshots and private machine details remain outside public source. Report failures and limitations alongside passes. A headless logic test cannot substitute for the displayed route.
+| Check | Evidence and current result |
+| --- | --- |
+| Direct export | Saved Blender 5.3.0 scene produces JSON, OBJ meshes and PNG sprites without the runtime. All nine export-contract tests pass with `--blender`; ordinary checks run six and explicitly skip the three Blender controls. |
+| Build | Release build with GCC 16.2.1, C++20 and pinned raylib 5.5 passes. |
+| Simulation | Six behavioural groups pass: doorway/corner clearance, movement/height filtering, committed attack, Guard/Dodge/Pause/Retry, mission/pursuit and fixed-step cadence. |
+| Actual exported scene | Collision and doorway path, malformed/missing package rejection and the ordinary-command mission pass. Pursuit crosses the doorway; the enemy is defeated and the package returned in 666 frames with hero health 70. This is simulation evidence. |
+| Rendered startup / route | Actual graphics-context startup loads 26 visual owners. Rendered replay passes in 666 frames: doorway pursuit, defeated enemy, recovered/returned package and hero health 70. Startup, package and return captures were inspected for sprite/mesh agreement and cutaway restoration. |
+| Keyboard path | Synthetic events enter raylib's actual key-state/polling path. Movement, Pause, held-F suppression, opposing A+D neutral-release handling, fresh attack/movement and Retry pass. This is not a physical keyboard or manual focus-loss test. |
+| Source authoring/publication | Real Blender controls pass for temporary source edits changing both visual/collision data, actor origin/pose/privacy handling and refusal to overwrite unrelated output. The canonical scene is preserved. |
 
-## Next gate
+The successful run includes C++ formatting, link checks across 12 Markdown files and both CTest executables (simulation and actual exported scene), followed by the opt-in Blender controls and rendered checks. See [CONTRIBUTING](../CONTRIBUTING.md#validation) for commands, prerequisites and interpretation.
 
-Complete the minimum runtime, export real saved Blender inputs, run checks, then inspect the actual rendered route. Update this page with implementation, commands, bindings and measured results before proposing more content.
+Build products, captures and private machine details remain outside public source. The configured GitHub workflow is not itself a remote CI result. Report failures and limitations alongside passes.
 
-The previous main tree is preserved at `def15c97a360c7e94546c60b65a1f748a02df44b`; see [history](history/README.md). Existing issues/PRs remain untouched. Their Apple tests, review requests and device questions are historical context for this branch, not evidence that the new prototype is accepted.
+## Follow-up evaluation
+
+Human play feedback, physical keyboard/gamepad delivery, manual desktop focus transitions, audio audition and sustained hardware performance remain unverified follow-up evaluation. They are not claimed by build tests, synthetic input or the rendered replay. The bounded implementation is established without claiming those results.
+
+The next useful step is human play of this short route: assess doorway readability, control and understandable pursuit before adding content. Measure frame/resource behaviour on a recorded hardware workload before making sustained-performance claims. Dynamic actor shadows and physical relighting remain unimplemented.
+
+## Preservation
+
+The previous main tree remains at `def15c97a360c7e94546c60b65a1f748a02df44b`, also named by local tag `milestone/apple-before-linux-2026-12-10`; see [history](history/README.md). Existing issues, PRs, branches and worktrees remain untouched. Their old test results and review requests are historical context, not acceptance of the new runtime.

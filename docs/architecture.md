@@ -1,6 +1,6 @@
 # Architecture
 
-The authorised target is a Linux-only, game-specific C++20 runtime using raylib, as recorded in [ADR 0039](decisions/0039-linux-prototype.md). The [prototype plan](prototype-plan.md) distinguishes this contract from verified implementation.
+The implementation is a Linux-only, game-specific C++20 runtime using raylib, as recorded in [ADR 0039](decisions/0039-linux-prototype.md). The [prototype plan](prototype-plan.md) records verified behaviour separately from untested hardware and performance.
 
 ## Responsibilities
 
@@ -18,13 +18,15 @@ Keep one small executable and concrete systems. raylib supplies platform/renderi
 
 Sample input into actions, advance a fixed-step simulation and render its state. Movement/contact use explicit simplified colliders exported from Blender. The enemy pursues over a small grid derived from the same spatial data and must pass through the doorway rather than through walls.
 
+The walking surface is one horizontal plane. Height filtering allows passage below the doorway lintel; it is not ramp traversal, arbitrary triangle collision or multilevel navigation.
+
 Simulation is independent of textures, animation frame selection and draw order. Pictures cannot award hits or define collision. Keep the first interaction bounded to movement, pursuit, a small attack/guard/dodge loop and a package-return objective. The previous combat implementation is a reference, not a wholesale port requirement. Pause and loss of window focus cancel pending input and require deliberate resumption.
 
 ## Rendering
 
 Use a fixed orthographic camera with the same basis, scale and projection as the Blender capture. Baked colour images are unlit at runtime and map onto the corresponding pose/environment geometry. Normal depth testing and alpha rejection establish occlusion; whole-object sorting alone is insufficient at doorways and intersections.
 
-The authored visible mesh and simplified collision representation share a source but serve different purposes. Environment sections retain stable identities so a later visibility rule can hide necessary owners without changing collision. Prove the first room's required occlusion before adding a general cutaway system.
+The authored visible mesh and simplified collision representation share a source but serve different purposes. Tagged foreground upper-wall pieces hide while the hero is inside the authored room bounds; collision stays active. This bounded visibility rule is not a general cutaway system.
 
 Blender exports directly to the runtime package. The package uses `assets/prototype/level.json` with OBJ meshes and PNG images. No runtime-resolved geometry is sent back to Blender for a second bake. Camera units, pivots, mesh transforms and sprite frames have one contract in the [asset pipeline](sprite-asset-pipeline.md).
 

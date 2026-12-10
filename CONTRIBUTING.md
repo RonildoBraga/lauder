@@ -4,22 +4,42 @@ Read the [README](README.md), [architecture](docs/architecture.md), [prototype p
 
 ## Build and run
 
-The target is Linux with a C++20 compiler and CMake. The build pins raylib 5.5 (`c1ab645ca298a2801097931d1079b10ff7eb9df8`) and nlohmann/json 3.12.0 (`55f93686c01528224f448c19128836e7df245f72`) through hash-checked source archives. Python 3 supports asset checks; Blender is needed to author or regenerate assets. Normal runtime builds consume committed exports and should not launch Blender.
+Use a C++20 compiler, CMake 3.24 or later, Ninja, Python 3 and clang-format. The build pins raylib 5.5 (`c1ab645ca298a2801097931d1079b10ff7eb9df8`) and nlohmann/json 3.12.0 (`55f93686c01528224f448c19128836e7df245f72`) through hash-checked source archives. The first configure needs network access; dependencies are cached under ignored `build/`. A system raylib package is not needed. See [THIRD_PARTY.md](THIRD_PARTY.md) for notices.
 
-The implementation is establishing these repository entry points:
+The current build uses OpenGL 3.3 and X11; a Wayland desktop needs XWayland. Install the compiler/build tools and OpenGL/X11 development headers through the distribution's package manager when authorised. The [Ubuntu 24.04 CI configuration](.github/workflows/check.yml) names its exact prerequisites:
+
+```sh
+sudo apt-get install cmake ninja-build g++ clang-format python3 libgl1-mesa-dev libx11-dev libxrandr-dev libxi-dev libxinerama-dev libxcursor-dev xvfb
+```
+
+On Arch, the corresponding packages are `base-devel`, `cmake`, `ninja`, `clang`, `python`, `mesa`, `libx11`, `libxrandr`, `libxi`, `libxinerama` and `libxcursor`; `xorg-server-xvfb` supplies optional headless rendering. Blender is required only for authoring/export and the saved-source mutation check. The first package was generated with Blender 5.3.0. Normal builds use committed exports without launching Blender.
+
+Repository entry points:
 
 ```sh
 ./scripts/build
 ./scripts/run
 ./scripts/export
 ./scripts/check
+./scripts/check --render --blender
 ```
 
-Their existence and successful execution are tracked in the [prototype plan](docs/prototype-plan.md). Do not infer a build pass from this interface description. Keep build products and scratch captures outside source directories. Ask before installing missing system tooling unless the assignment already authorises it.
+`build` creates the Release executable and tests in `build/`. `run` builds first and selects `assets/prototype/`. `export` reads the saved scene and replaces its generated package only after success. Keep scratch captures in `.local/`. Ask before installing missing system tooling unless the assignment already authorises it.
+
+`run` forwards `--assets DIRECTORY`, `--debug`, `--smoke`, `--replay`, `--input-check` and `--capture PNG`. Choose at most one automated mode. For example:
+
+```sh
+./scripts/run --smoke --capture .local/startup.png
+./scripts/run --replay --capture .local/return.png
+```
+
+`--smoke` loads and draws the package; `--replay` completes the pursuit/fight/package/return route through simulation commands and also saves `package.png` when capture is requested. `--input-check` injects synthetic raylib keyboard events through normal polling to check movement, Pause, held/opposing-input suppression, fresh attack and Retry. It does not operate a physical keyboard. Automated modes create a hidden graphics window and need a working display/OpenGL context. On a headless Linux runner, use `xvfb-run -a ./scripts/check --render`.
 
 ## Validation
 
-Use `./scripts/check` for the current build, simulation and asset-contract checks once available. Test behaviour at its owning boundary: simulation for movement and pursuit, exported data for camera/geometry agreement, and rendered play for actual occlusion and ground contact. A compiler pass cannot establish the latter.
+`./scripts/check` checks C++ formatting, portable export contracts, document links, the Release build and CTest simulation/exported-scene tests. `--render` adds actual startup, synthetic keyboard-path and mission replay checks. `--blender` enables three actual Blender controls: saved-source mesh/collision edits, actor origin/pose/privacy handling, and preservation of unrelated output files. Ordinary checks report those optional controls as skipped.
+
+Test behaviour at its owning boundary: simulation for movement/pursuit, exported data for camera/geometry agreement, and rendered play for actual occlusion/ground contact. A compiler pass cannot establish the latter. The CI workflow's existence does not establish a remote CI pass; report local and hosted results separately.
 
 For renderer changes, inspect the real room/doorway route, including an actor passing in front of and behind geometry. For input changes, test focus loss, pause and deliberate resumption. Only claim gamepad support after input is delivered through the playable path. Record machine, build and workload for performance; automated movement is not evidence of enjoyment.
 
@@ -29,7 +49,7 @@ For documentation changes, check relative links and distinguish implemented beha
 
 Blender is the single editable authority for visible geometry and poses. The direct exporter produces runtime assets without compiling or launching the game. Collision shapes and navigation metadata are simplified derivatives, not another editable layout. Follow the [asset pipeline](docs/sprite-asset-pipeline.md).
 
-Use a separate headless Blender process against the saved source for export/checks. Do not overwrite a live artist document as a side effect. Generate into a fresh temporary directory, validate, then deliberately publish the complete output set. Missing or invalid assets must produce a clear failure, not an unrelated fallback scene.
+Edit and save `blender/prototype/prototype.blend`, then run `./scripts/export`. Its exporter uses a separate headless Blender process and stages output before publication. It never saves the source. See the [authoring contract](blender/prototype/README.md), including source privacy cleanup. `create.py` recreates the original scene and must not run over ordinary authored edits. Missing or invalid assets must produce a clear failure, not an unrelated fallback scene.
 
 ## Changes and review
 

@@ -2,6 +2,8 @@
 
 The active project is the [small Linux prototype](../prototype-plan.md). The 10 December 2026 reset removes obsolete tracked files from its branch while preserving the previous project at immutable commit [`def15c97a360c7e94546c60b65a1f748a02df44b`](https://github.com/RonildoBraga/lauder/tree/def15c97a360c7e94546c60b65a1f748a02df44b). It does not delete other branches, worktrees, releases, issues or PRs.
 
+The local checkpoint tag `milestone/apple-before-linux-2026-12-10` also names that exact tree. Cleanup commit `e0ff404` retires the old active implementation before the new runtime is added. Neither operation rewrites the previous commits.
+
 ## Previous implementation and evidence
 
 | Preserved record | Context |

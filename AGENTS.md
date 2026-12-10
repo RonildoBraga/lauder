@@ -41,7 +41,7 @@ The Linux reset retires obsolete tracked implementation and documentation from i
 
 Use focused branches and PRs. Do not merge or publish releases without applicable maintainer authorisation. The earlier [permission for Claude to merge its own PRs](https://github.com/RonildoBraga/lauder/pull/50#issuecomment-6997456643) does not transfer to other agents; checks and review findings still apply.
 
-Follow [validation](CONTRIBUTING.md#validation). Run checks appropriate to the actual change and report what ran. Do not claim a successful build, rendered route, input path or performance result from inspection alone. Keep simulation tests independent of rendering where possible. A real displayed frame is needed to establish sprite/depth behaviour.
+Follow [validation](CONTRIBUTING.md#validation). Run checks appropriate to the actual change and report what ran. Do not claim a successful build, rendered route, input path or performance result from inspection alone. Keep simulation tests independent of rendering where possible. A real rendered frame is needed to establish sprite/depth behaviour.
 
 Use the current [input contract](docs/prototype-plan.md#input). Route devices through one action path. Focus loss, pause and source changes must cancel pending actions and require deliberate fresh input. Do not reintroduce retired Apple lifecycle or phone-test requirements into Linux work.
 
