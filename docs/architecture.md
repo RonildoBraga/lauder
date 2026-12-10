@@ -1,14 +1,14 @@
 # Architecture
 
-The implementation is a Linux-only, game-specific C++20 runtime using raylib, as recorded in [ADR 0039](decisions/0039-linux-prototype.md). The [prototype plan](prototype-plan.md) records verified behaviour separately from untested hardware and performance.
+The game is a Linux-only, game-specific C++20 runtime using raylib. [ADR 0039](decisions/0039-linux-prototype.md) owns platform/scope; [ADR 0040](decisions/0040-full-3d-isometric.md) selects full 3D rendering from a fixed isometric view. The [prototype plan](prototype-plan.md) separates verified behaviour from outstanding hardware and play evaluation.
 
 ## Responsibilities
 
 | Owner | Responsibility |
 | --- | --- |
-| `blender/prototype/` | Saved room, doorway, actor shapes/poses and fixed camera; direct export |
-| `assets/prototype/` | Generated meshes, baked images and spatial/pose metadata |
-| `src/` | Input actions, fixed-step simulation, collision, grid navigation, pursuit and raylib presentation |
+| `blender/prototype/` | Saved room, doorway, material colours, actor shapes/poses and fixed camera; direct export |
+| `assets/prototype/` | Generated coloured meshes and spatial/pose metadata |
+| `src/` | Input actions, fixed-step simulation, collision, grid navigation, pursuit and lit 3D presentation |
 | `tests/` | Deterministic rule checks and runtime asset-contract tests |
 | `scripts/` | Reproducible build, run, export and check entry points |
 
@@ -18,20 +18,22 @@ Keep one small executable and concrete systems. raylib supplies platform/renderi
 
 Sample input into actions, advance a fixed-step simulation and render its state. Movement/contact use explicit simplified colliders exported from Blender. The enemy pursues over a small grid derived from the same spatial data and must pass through the doorway rather than through walls.
 
-The walking surface is one horizontal plane. Height filtering allows passage below the doorway lintel; it is not ramp traversal, arbitrary triangle collision or multilevel navigation.
+The walking surface is one horizontal plane. Height filtering allows passage below the doorway lintel; it is not ramp traversal, arbitrary triangle collision or multilevel navigation. Full 3D rendering does not change that gameplay scope.
 
-Simulation is independent of textures, animation frame selection and draw order. Pictures cannot award hits or define collision. The interaction consists of movement, pursuit, a small attack/guard/dodge loop and a package-return objective. Pause and loss of window focus cancel pending input and require deliberate resumption.
+Simulation is independent of materials, animation pose selection and draw order. Visuals cannot award hits or define collision. The interaction consists of movement, pursuit, a small attack/guard/dodge loop and a package-return objective. Pause and loss of window focus cancel pending input and require deliberate resumption.
 
 ## Rendering
 
-Use a fixed orthographic camera with the same basis, scale and projection as the Blender capture. Baked colour images are unlit at runtime and map onto the corresponding pose/environment geometry. Normal depth testing and alpha rejection establish occlusion; whole-object sorting alone is insufficient at doorways and intersections.
+Use the fixed orthographic camera authored through Blender scene properties. Draw actual coloured 3D meshes with ambient and directional diffuse lighting and normal depth testing. Mesh normals transform with actor facing. Lighting is computed at runtime; there are no baked sprites, atlases or alpha-cutout sprite shaders.
 
-The authored visible mesh and simplified collision representation share a source but serve different purposes. Tagged foreground upper-wall pieces hide while the hero is inside the authored room bounds; collision stays active. This bounded visibility rule is not a general cutaway system.
+The prototype uses simple per-face material colours and nine sampled local pose meshes per actor. Models turn continuously at runtime instead of selecting one of eight baked headings. Pose samples remain discrete; no skeletal animation or pose interpolation is implied.
 
-Blender exports directly to the runtime package. The package uses `assets/prototype/level.json` with OBJ meshes and PNG images. No runtime-resolved geometry is sent back to Blender for a second bake. Camera units, pivots, mesh transforms and sprite frames have one contract in the [asset pipeline](sprite-asset-pipeline.md).
+Authored visible meshes and simplified colliders share a source but serve different purposes. Tagged foreground upper-wall pieces hide while the hero is inside the authored room bounds; collision stays active. This bounded visibility rule is not a general cutaway system.
 
-Dynamic shadows, physical relighting, multiple floors and arbitrary camera rotation are outside this prototype's scope.
+Blender exports `assets/prototype/level.json` and coloured OBJ meshes directly. The bounded loader validates this versioned subset before graphics upload. Camera units, local origins, transforms, materials and poses follow the [asset contract](asset-pipeline.md). No runtime-resolved geometry is returned to Blender, and export does not render images.
+
+The current shader does not reproduce arbitrary Blender materials or offline lighting. Textured/PBR materials, dynamic shadows, multiple floors and player-controlled camera rotation are outside the current implementation.
 
 ## Verification
 
-Build/simulation tests establish code behaviour. Asset tests establish package consistency. Rendered doorway traversal establishes depth, pivots and ground contact. Human play establishes readability and control. Hardware measurements establish performance only for their recorded build/workload. Keep these results separate in the [plan](prototype-plan.md).
+Build/simulation tests establish code behaviour. Asset tests establish package consistency and source-derived geometry/materials. Rendered doorway traversal establishes occlusion, local origins and ground contact; actor turning checks lighting under rotation. Human play establishes readability and control. Hardware measurements establish performance only for their recorded build/workload. Keep these results separate in the [plan](prototype-plan.md).

@@ -2,6 +2,8 @@
 
 **Date:** 10 December 2026. **Status:** accepted maintainer assignment; implementation and validation tracked in the [prototype plan](../prototype-plan.md).
 
+**Presentation superseded:** [ADR 0040](0040-full-3d-isometric.md) replaces the baked-image and heading-capture requirements below with full 3D rendering. The platform, ownership and gameplay scope remain active. The original decision is retained here as history.
+
 ## Assignment
 
 The maintainer stated in project chat on 10 December 2026 (no public permalink):

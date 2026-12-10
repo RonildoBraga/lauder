@@ -50,24 +50,23 @@ std::filesystem::path asset(const std::filesystem::path& root, const Json& value
     throw std::runtime_error("Git LFS pointer in package: " + path.string());
   return full;
 }
-std::vector<SpriteFrame> frames(const std::filesystem::path& root, const Json& values) {
-  std::vector<SpriteFrame> result;
-  std::set<std::tuple<std::string, int, int>> unique;
+std::vector<PoseFrame> frames(const std::filesystem::path& root, const Json& values) {
+  std::vector<PoseFrame> result;
+  std::set<std::pair<std::string, int>> unique;
   const std::map<std::string, int> samples{{"idle", 1}, {"walk", 4}, {"attack", 3}, {"guard", 1}};
   for (auto& frame : values.at("frames")) {
-    SpriteFrame f{frame.at("clip"), frame.at("heading"), frame.at("sample"),
-                  asset(root, frame.at("mesh")), asset(root, frame.at("texture"))};
+    if (frame.contains("heading") || frame.contains("texture") || frame.contains("capture"))
+      throw std::runtime_error("Pose meshes must not contain sprite capture metadata");
+    PoseFrame f{frame.at("clip"), frame.at("sample"), asset(root, frame.at("mesh"))};
     auto clip = samples.find(f.clip);
-    if (clip == samples.end() || f.heading < 0 || f.heading >= 8 || f.sample < 0 ||
-        f.sample >= clip->second || !unique.emplace(f.clip, f.heading, f.sample).second)
-      throw std::runtime_error("Invalid or duplicate sprite frame");
+    if (clip == samples.end() || f.sample < 0 || f.sample >= clip->second ||
+        !unique.emplace(f.clip, f.sample).second)
+      throw std::runtime_error("Invalid or duplicate actor pose");
     result.push_back(f);
   }
-  for (int heading = 0; heading < 8; ++heading)
-    for (const auto& [clip, count] : samples)
-      for (int sample = 0; sample < count; ++sample)
-        if (!unique.contains({clip, heading, sample}))
-          throw std::runtime_error("Missing actor clip/heading/sample");
+  for (const auto& [clip, count] : samples)
+    for (int sample = 0; sample < count; ++sample)
+      if (!unique.contains({clip, sample})) throw std::runtime_error("Missing actor clip/sample");
   return result;
 }
 }  // namespace
@@ -75,9 +74,10 @@ Package loadPackage(const std::filesystem::path& root) {
   std::ifstream stream(root / "level.json");
   if (!stream) throw std::runtime_error("Cannot open exported assets/prototype/level.json");
   Json data = Json::parse(stream);
-  if (data.at("version") != 1) throw std::runtime_error("Unsupported Blender package version");
-  if (data.value("geometry_only", false))
-    throw std::runtime_error("Geometry-only exports cannot be used as playable packages");
+  if (data.at("version") != 2 || data.at("generator") != "lauder-blender-prototype-v2")
+    throw std::runtime_error("Expected a version 2 full-3D Blender package");
+  if (data.contains("geometry_only"))
+    throw std::runtime_error("Diagnostic sprite exports are not full-3D packages");
   Package package;
   package.pitch = number(data.at("camera").at("pitch"));
   package.yaw = number(data.at("camera").at("yaw"));
@@ -95,19 +95,21 @@ Package loadPackage(const std::filesystem::path& root) {
   for (auto& box : data.at("colliders")) package.scene.colliders.push_back(bounds(box));
   std::set<std::string> ids;
   for (auto& entry : data.at("visuals")) {
-    Visual visual{entry.at("id"), asset(root, entry.at("mesh")), asset(root, entry.at("texture")),
-                  vector3(entry.at("position")), entry.value("cutaway", false)};
+    if (entry.contains("texture") || entry.contains("capture"))
+      throw std::runtime_error("Visual meshes must not contain sprite capture metadata");
+    Visual visual{entry.at("id"), asset(root, entry.at("mesh")), vector3(entry.at("position")),
+                  entry.value("cutaway", false)};
     if (!ids.emplace(visual.id).second) throw std::runtime_error("Duplicate visual identity");
     package.visuals.push_back(visual);
   }
   if (package.visuals.empty()) throw std::runtime_error("Exported room has no visuals");
   package.heroFrames = frames(root, data.at("actors").at("hero"));
   package.enemyFrames = frames(root, data.at("actors").at("enemy"));
-  std::set<std::filesystem::path> captureMeshes;
-  for (const auto& visual : package.visuals) captureMeshes.insert(visual.mesh);
+  std::set<std::filesystem::path> meshes;
+  for (const auto& visual : package.visuals) meshes.insert(visual.mesh);
   for (const auto* actor : {&package.heroFrames, &package.enemyFrames})
-    for (const auto& frame : *actor) captureMeshes.insert(frame.mesh);
-  for (const auto& path : captureMeshes) (void)readCaptureMesh(path);
+    for (const auto& frame : *actor) meshes.insert(frame.mesh);
+  for (const auto& path : meshes) (void)readMesh(path);
   for (auto p : {package.scene.heroSpawn, package.scene.enemySpawn, package.scene.packagePosition,
                  package.scene.exitPosition})
     if (!circleClear(package.scene, p))
