@@ -1,25 +1,9 @@
-# macOS and Xcode
-.DS_Store
 build/
-DerivedData/
-xcuserdata/
-*.xcuserstate
-.swiftpm/
-
-# Python bytecode from the scripts' tests
-__pycache__/
-
-# Blender's automatic backups of a saved file
-*.blend[0-9]*
-
-# Local work: worktrees, playtest results and experiments. Authoring sources live in blender/.
 .local/
-
-# Local configuration and signing material
+__pycache__/
+*.pyc
+*.blend[0-9]*
+.cache/
+compile_commands.json
 .env
 .env.*
-!.env.example
-*.p12
-*.p8
-*.mobileprovision
-*.provisionprofile

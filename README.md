@@ -1,50 +1,26 @@
 # Lauder
 
-An open-source Apple game prototype combining deliberate sword combat, exploration and a nostalgic isometric presentation.
+A small Linux game prototype in C++20 and raylib, with a fixed isometric camera and Blender-authored 3D geometry presented through baked sprites.
 
-## Current prototype
+## Current work
 
-One hero explores an outdoor site and a house with aligned cellar, ground and upper floors. Recover the cellar package and return to the street exit while two sentries pursue through doors and stairs. An optional upstairs medical reserve creates a recovery detour. Movement, sprint, Guard, Dodge, Focus, stamina and combat remain governed by shared rules; the [walkthrough](docs/gameplay-script.md) describes the route.
+The authorised reset is one room, a doorway, a hero and a pursuing enemy. Its purpose is to prove direct Blender export, grounded movement and correct sprite occlusion before expanding the game. Blender owns editable geometry and poses; the runtime owns input, collision, pursuit and simulation. [ADR 0039](docs/decisions/0039-linux-prototype.md) records the decision.
 
-Hero, sentries and house use baked sprites on capture-matched depth surfaces. Blender owns geometry, lighting and animation sources; Swift/RealityKit retains gameplay, elevation, collision, navigation and selective cutaways. The fixed orthographic camera uses 35° pitch / 45° yaw. Bake sunset outside and candlelight inside; actor tint is approximate colour modulation. Ordinary terrain and gameplay cues retain simple 3D presentation. [ADR 0038](docs/decisions/0038-sprite-only-presentation.md) retires the native-house renderer and permanent comparison modes.
+The Linux implementation is being built. A working build, rendered route, controller support and performance are not yet claimed. The [prototype plan](docs/prototype-plan.md) records verification and the next gate.
 
-Latest delivered internal TestFlight build: **0.1.0 (61)**, using the sprite presentation. Apple processing and existing tester access are verified in the [delivery report](docs/reviews/sprite-stabilization-testflight.md); installation and physical acceptance remain separate. The [prototype plan](docs/prototype-plan.md) owns checks and outstanding gates. The earlier [sprite phone check](docs/reviews/sprite-phone-validation.md) measures a different source's short smooth route; production actor shadows and sustained efficiency remain unresolved.
-
-## Play and contribute
-
-Use Xcode 27.2 and an iOS 27 or later iPhone Simulator. Follow [CONTRIBUTING.md](CONTRIBUTING.md) for setup, authoring, validation and releases.
-
-```sh
-./scripts/check
-./apple/scripts/play
-./apple/scripts/playtest --list
-```
-
-Keyboard: WASD move, F Attack, Q Guard, Space Dodge, Tab Focus, Shift Sprint, E confirm and Escape Pause. Phone controls support PS5/Xbox extended controllers and touch; see the [input contract](docs/prototype-plan.md#input-and-interaction-contract). Simulator controller enumeration does not prove live stick delivery.
-
-## Project structure
+## Layout
 
 ```text
-apple/
-  sources/
-    app/          Stable world lifetime and activity
-    gameplay/     Level loading, navigation, combat and mission rules
-    interface/    Shared input, touch capture and HUD
-    world/        Camera, depth, sprites, visibility and feedback
-    content/      Generated level/pose/light-field data and current sounds
-  tests/          Swift Testing
-  scripts/        Validation, Simulator, capture and release tools
-blender/          Saved house/lighting/rig sources and exporters
-sprites/          Shared capture/packing tools, recipes and canonical atlases
-sounds/           Validated CC0/CC BY candidates; not yet packaged
-docs/             Current contracts, decisions and source-bound evidence
-scripts/check     Standard verification command
+src/                 Game-specific C++ runtime
+tests/               Simulation and asset-contract checks
+blender/prototype/   Saved source scene and direct exporter
+assets/prototype/    Generated runtime data and sprites
+scripts/             build, run, export and check entry points
+docs/                Current scope, contracts and decisions
 ```
 
-Keep one app/module and one hosted test target. Authoring sources and scratch output never join app resources.
+Use [CONTRIBUTING.md](CONTRIBUTING.md) for build and authoring instructions. The [walkthrough](docs/gameplay-script.md), [architecture](docs/architecture.md) and [asset pipeline](docs/sprite-asset-pipeline.md) define this prototype. Coding agents follow [AGENTS.md](AGENTS.md).
 
-## Documents and licence
+The previous Apple project and its authored material remain in Git at the immutable checkpoint linked from [history](docs/history/README.md). They are not dependencies of the Linux prototype. This reset does not merge or close its existing GitHub work.
 
-[Architecture](docs/architecture.md), [asset pipeline](docs/sprite-asset-pipeline.md), [prototype plan](docs/prototype-plan.md), [decisions](docs/decisions/README.md) and [touch controls](docs/touch-controls.md) own current behaviour and workflow. [History](docs/history/README.md) separates retired experiments from current requirements. Coding agents follow [AGENTS.md](AGENTS.md).
-
-MIT for original contributions. Preserve contributed assets' provenance and separate terms; the [sound library](sounds/README.md) and immutable [historical asset record](https://github.com/RonildoBraga/lauder/blob/0b596ad9a1cf46007bbfec9379f62a29fff637de/art/README.md) retain attribution.
+MIT for original contributions. Third-party dependencies and assets retain their own licences; see [contribution requirements](CONTRIBUTING.md#assets-and-licensing) and [historical provenance](docs/history/README.md#authored-material-and-provenance).
