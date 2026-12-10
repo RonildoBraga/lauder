@@ -8,7 +8,13 @@ The maintainer stated in project chat on 10 December 2026 (no public permalink):
 
 > Let’s proceed with C++ and raylib. Build the small Linux prototype with a direct Blender export, one room, a doorway, a hero and a pursuing enemy. Preserve the existing project in Git but first update the documentation and code to remove everything that is stale and no longer used so we have clean project and organized accordingly
 
-This authorises the Linux prototype and retirement of obsolete active code/documentation. It does not authorise deleting Git history, other branches/worktrees, private evidence, GitHub discussions or required historical LFS objects. No merge or release is implied.
+This authorises the Linux prototype and retirement of obsolete active code/documentation. It does not authorise deleting Git history, other branches/worktrees, private evidence, GitHub discussions or required historical LFS objects.
+
+After confirming local operation, the maintainer stated in the same project chat on 10 December 2026:
+
+> This is now the original project so we should merge to main
+
+This authorises merging [PR #364](https://github.com/RonildoBraga/lauder/pull/364) into `main` and establishes the Linux implementation as the primary project. The previous Apple implementation remains preserved history. No release is authorised by this decision.
 
 ## Decision
 

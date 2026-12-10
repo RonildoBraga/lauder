@@ -4,9 +4,11 @@
 
 The maintainer authorised the C++/raylib Linux reset on 10 December 2026: one room, a doorway, a hero and a pursuing enemy, with direct Blender export. [ADR 0039](decisions/0039-linux-prototype.md) records the exact assignment and preservation boundary.
 
-The C++20 runtime, saved Blender scene, generated package and build/check commands are implemented. On 10 December 2026, `./scripts/check --render --blender` passed the complete local prototype check, including actual rendering and direct-export controls. The Linux GitHub Actions check also passed on `e998f39` ([run](https://github.com/RonildoBraga/lauder/actions/runs/48470392631)); no release, merge or external review is claimed.
+The C++20 runtime, saved Blender scene, generated package and build/check commands are implemented. On 10 December 2026, `./scripts/check --render --blender` passed the complete local prototype check, including actual rendering and direct-export controls. The Linux GitHub Actions check also passed on `da75e4e` ([run](https://github.com/RonildoBraga/lauder/actions/runs/48473132296)).
 
 The maintainer confirmed “it works” in project chat on 10 December 2026 (no public permalink). This establishes basic local operation. It does not specify which controls or mission steps were exercised; detailed play feedback and hardware measurements remain follow-up work.
+
+The maintainer then designated this Linux implementation as the primary project and authorised merging [PR #364](https://github.com/RonildoBraga/lauder/pull/364) into `main`. [ADR 0039](decisions/0039-linux-prototype.md#assignment) records that decision. The previous Apple implementation remains historical material.
 
 The [walkthrough](gameplay-script.md) owns the short loop: collect the package in the room and return to the yard exit, avoiding or defeating the pursuer with Attack, Guard and Dodge. Walking/navigation use one horizontal plane, simplified collider boxes and a small grid. Ramps, multiple floors, a combat catalogue, further art and a general engine framework are outside this slice.
 
@@ -55,4 +57,4 @@ Use further play of this short route to identify a concrete gameplay need before
 
 ## Preservation
 
-The previous main tree remains at `def15c97a360c7e94546c60b65a1f748a02df44b`, also named by the pushed tag `milestone/apple-before-linux-2026-12-10`; see [history](history/README.md). Existing issues, PRs, branches and worktrees remain untouched. Their old test results and review requests are historical context, not acceptance of the new runtime.
+The previous main tree remains at `def15c97a360c7e94546c60b65a1f748a02df44b`, also named by the pushed tag `milestone/apple-before-linux-2026-12-10`; see [history](history/README.md). Unrelated issues, PRs, branches and worktrees remain untouched. Their old test results and review requests are historical context, not acceptance of the new runtime.
