@@ -30,6 +30,34 @@ Normal builds consume committed meshes without Blender. All normal exports are n
 
 Use the existing room/doorway route to prove scale, local actor origins, continuous facing, material colours, collision boundaries and front/behind occlusion. The [walkthrough](gameplay-script.md) remains the gameplay acceptance route.
 
-The runtime's simple lighting is not a Cycles reproduction and does not yet cast dynamic shadows. Detailed art, textured/PBR materials, skeletal animation, ramps, multiple floors and general cutaways require their own concrete implementation work. The separate desert art study is not part of this package.
+The version 2 prototype's simple lighting is not a Cycles reproduction and does not
+cast dynamic shadows. The separately authorised material proof below adds textured
+surfaces and shadows without replacing this original package. Skeletal animation,
+ramps, multiple floors and general cutaways remain outside both. The large separate
+desert art study is not the playable material-test layout.
+
+## Version 3 desert material proof
+
+[ADR 0041](decisions/0041-desert-material-library.md) authorises the curated library
+and matching textured runtime scene. Follow the [asset workflow](asset-library.md).
+`blender/library/lookdev.blend` supplies the separate package exported by
+`scripts/export-library` into `assets/desert-lookdev/`. Version 2 remains supported.
+
+Static GLBs embed standard opaque metallic/roughness materials, PNG/JPEG maps, UV0,
+normals and tangents. Transforms are baked in metres with the same Blender-to-runtime
+axis conversion. Cutaway geometry and pickup visuals retain separate visibility
+ownership; other static objects share maps within their GLB. Actors use the existing
+local OBJ poses. Markers and simplified colliders still derive from the saved scene.
+
+The package records two lighting presets with HDR environment, rotation, strength,
+exposure, explicit sun direction/colour/energy and shadow extent. A clamped HDR
+derivative limits source-sun double counting. The renderer implements the lighting;
+GLB alone does not carry it. Arbitrary shader graphs, transparency, glTF extensions,
+skinning, external model dependencies and unsupported map channels fail validation.
+
+The exporter validates staged GLB dependencies, hashes source/catalog/exporter inputs
+and output files, and verifies the source has not changed before publishing. Failed
+exports preserve the previous package and unrelated files. Render previews and
+runtime texture derivatives are separate preparation steps, never sprite baking.
 
 Original work is MIT. Third-party assets need source, licence and attribution before entering the package. Retired assets and their terms remain recoverable through [history](history/README.md#authored-material-and-provenance).

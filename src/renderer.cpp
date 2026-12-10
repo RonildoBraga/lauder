@@ -1,11 +1,21 @@
 #include "renderer.hpp"
 
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wmissing-field-initializers"
+#include <raymath.h>
+#pragma GCC diagnostic pop
+#include <rlgl.h>
+// Use the OpenGL loader already compiled and linked by pinned raylib.
+#include <external/glad.h>
+
 #include <algorithm>
 #include <cmath>
+#include <set>
 #include <stdexcept>
 #include <string>
 
 #include "mesh_data.hpp"
+#include "pbr_shader.hpp"
 namespace lauder {
 namespace {
 constexpr Color ink{23, 28, 34, 255};
@@ -21,7 +31,14 @@ void panel(int x, int y, int w, int h) {
   DrawRectangleRounded({float(x), float(y), float(w), float(h)}, .12f, 6, {20, 25, 30, 235});
 }
 }  // namespace
-Renderer::Renderer(const Package& package) : package_(package) {
+Renderer::Renderer(const Package& package, const std::string& preset) : package_(package) {
+  if (!package.lighting.empty()) {
+    auto selected = package.lighting.find(preset.empty() ? package.defaultLighting : preset);
+    if (selected == package.lighting.end())
+      throw std::runtime_error("Unknown lighting preset: " + preset);
+    lighting_ = &selected->second;
+  } else if (!preset.empty())
+    throw std::runtime_error("This package has no lighting presets");
   constexpr auto vertex = R"GLSL(#version 330
 in vec3 vertexPosition;
 in vec3 vertexNormal;
@@ -51,9 +68,45 @@ void main() {
   vec3 light = vec3(0.18, 0.22, 0.27) + diffuse * vec3(0.80, 0.73, 0.61);
   finalColor = vec4(srgb(fragColor.rgb * colDiffuse.rgb * light), 1.0);
 })GLSL";
-  shader_ = LoadShaderFromMemory(vertex, fragment);
+  shader_ =
+      LoadShaderFromMemory(lighting_ ? pbrVertex : vertex, lighting_ ? pbrFragment : fragment);
   if (!shader_.id || GetShaderLocation(shader_, "matNormal") < 0)
     throw std::runtime_error("Cannot create full-3D lighting shader");
+  if (lighting_) {
+    shader_.locs[SHADER_LOC_MAP_NORMAL] = GetShaderLocation(shader_, "texture2");
+    shader_.locs[SHADER_LOC_MAP_ROUGHNESS] = GetShaderLocation(shader_, "texture3");
+    shader_.locs[SHADER_LOC_MAP_OCCLUSION] = GetShaderLocation(shader_, "texture4");
+    environment_ = loadEnvironment(*lighting_);
+    SetShaderValueV(shader_, GetShaderLocation(shader_, "sh"), environment_.irradiance.data(),
+                    SHADER_UNIFORM_VEC3, 9);
+    Vector3 sun = Vector3Normalize(v3(lighting_->sunDirection));
+    Vector3 radiance = Vector3Scale(v3(lighting_->sunColor), lighting_->sunEnergy);
+    SetShaderValue(shader_, GetShaderLocation(shader_, "sunDirection"), &sun, SHADER_UNIFORM_VEC3);
+    SetShaderValue(shader_, GetShaderLocation(shader_, "sunRadiance"), &radiance,
+                   SHADER_UNIFORM_VEC3);
+    float rotation = lighting_->rotation * DEG2RAD;
+    SetShaderValue(shader_, GetShaderLocation(shader_, "environmentRotation"), &rotation,
+                   SHADER_UNIFORM_FLOAT);
+    SetShaderValue(shader_, GetShaderLocation(shader_, "environmentStrength"), &lighting_->strength,
+                   SHADER_UNIFORM_FLOAT);
+    SetShaderValue(shader_, GetShaderLocation(shader_, "exposure"), &lighting_->exposure,
+                   SHADER_UNIFORM_FLOAT);
+    depthShader_ = LoadShaderFromMemory(
+        "#version 330\nin vec3 vertexPosition; uniform mat4 mvp; void "
+        "main(){gl_Position=mvp*vec4(vertexPosition,1);}",
+        "#version 330\nvoid main(){}");
+    shadowMap_.id = rlLoadFramebuffer();
+    shadowMap_.texture.width = shadowMap_.texture.height = 2048;
+    shadowMap_.depth = {rlLoadTextureDepth(2048, 2048, false), 2048, 2048, 1, 19};
+    rlEnableFramebuffer(shadowMap_.id);
+    rlFramebufferAttach(shadowMap_.id, shadowMap_.depth.id, RL_ATTACHMENT_DEPTH,
+                        RL_ATTACHMENT_TEXTURE2D, 0);
+    bool complete = rlFramebufferComplete(shadowMap_.id);
+    rlDisableFramebuffer();
+    if (!complete || !depthShader_.id)
+      throw std::runtime_error("Cannot create directional shadow map");
+    SetTextureWrap(shadowMap_.depth, TEXTURE_WRAP_CLAMP);
+  }
   for (const auto& visual : package_.visuals) model(visual.mesh);
   for (const auto* frames : {&package_.heroFrames, &package_.enemyFrames})
     for (const auto& frame : *frames) model(frame.mesh);
@@ -61,12 +114,70 @@ void main() {
   camera_.projection = CAMERA_ORTHOGRAPHIC;
 }
 Renderer::~Renderer() {
-  for (auto& [name, value] : models_) UnloadModel(value);
+  if (timerQuery_) glDeleteQueries(1, &timerQuery_);
+  std::set<unsigned> textures;
+  for (auto& [name, value] : models_) {
+    for (int m = 0; m < value.materialCount; ++m)
+      for (int map = 0; map < 12; ++map) {
+        auto texture = value.materials[m].maps[map].texture;
+        if (texture.id && texture.id != rlGetTextureIdDefault() &&
+            textures.insert(texture.id).second)
+          UnloadTexture(texture);
+      }
+    UnloadModel(value);
+  }
+  if (environment_.reflections.id) UnloadTexture(environment_.reflections);
+  if (shadowMap_.id) {
+    rlUnloadTexture(shadowMap_.depth.id);
+    rlUnloadFramebuffer(shadowMap_.id);
+  }
+  if (depthShader_.id) UnloadShader(depthShader_);
   UnloadShader(shader_);
 }
 Model& Renderer::model(const std::filesystem::path& mesh) {
   auto key = mesh.string();
   if (auto it = models_.find(key); it != models_.end()) return it->second;
+  if (mesh.extension() == ".glb") {
+    auto materials = readGlb(mesh);
+    Model value = LoadModel(mesh.c_str());
+    if (value.meshCount <= 0 || value.materialCount != int(materials.size()))
+      throw std::runtime_error("Cannot load validated GLB: " + key);
+    for (int i = 0; i < value.materialCount; ++i) {
+      value.materials[i].shader = shader_;
+      const auto& p = materials[i];
+      for (auto [index, expected] : {std::pair{MATERIAL_MAP_ALBEDO, p.albedoMap},
+                                     {MATERIAL_MAP_NORMAL, p.normalMap},
+                                     {MATERIAL_MAP_ROUGHNESS, p.ormMap},
+                                     {MATERIAL_MAP_OCCLUSION, p.occlusionMap}}) {
+        auto& texture = value.materials[i].maps[index].texture;
+        if (expected && (!texture.id || texture.id == rlGetTextureIdDefault()))
+          throw std::runtime_error("Cannot decode GLB material texture");
+        if (expected) {
+          if (index == MATERIAL_MAP_ALBEDO) {
+            // Decode sRGB before filtering/mipmap generation. Other maps contain linear data.
+            Image image = LoadImageFromTexture(texture);
+            ImageFormat(&image, PIXELFORMAT_UNCOMPRESSED_R32G32B32);
+            auto* pixels = static_cast<float*>(image.data);
+            for (int c = 0; c < image.width * image.height * 3; ++c) {
+              float value = pixels[c];
+              pixels[c] =
+                  value <= .04045f ? value / 12.92f : std::pow((value + .055f) / 1.055f, 2.4f);
+            }
+            Texture2D linear = LoadTextureFromImage(image);
+            UnloadImage(image);
+            UnloadTexture(texture);
+            texture = linear;
+          }
+          GenTextureMipmaps(&texture);
+          SetTextureFilter(texture, TEXTURE_FILTER_TRILINEAR);
+          SetTextureFilter(texture, TEXTURE_FILTER_ANISOTROPIC_8X);
+          SetTextureWrap(texture, TEXTURE_WRAP_REPEAT);
+        }
+      }
+    }
+    materials_.emplace(key, std::move(materials));
+    return models_.emplace(key, value).first->second;
+  }
   auto data = readMesh(mesh);
   Mesh surface{};
   surface.vertexCount = static_cast<int>(data.vertices.size());
@@ -96,12 +207,83 @@ Model& Renderer::model(const std::filesystem::path& mesh) {
   }
   return models_.emplace(key, value).first->second;
 }
+void Renderer::drawModel(Model& value, Vector3 position, float angle, bool shadow) {
+  if (!lighting_) {
+    DrawModelEx(value, position, {0, 1, 0}, angle, {1, 1, 1}, WHITE);
+    return;
+  }
+  Matrix transform = MatrixMultiply(
+      value.transform, MatrixMultiply(MatrixRotateY(angle * DEG2RAD),
+                                      MatrixTranslate(position.x, position.y, position.z)));
+  const std::vector<PbrMaterial>* data = nullptr;
+  for (const auto& [key, m] : models_)
+    if (&m == &value) {
+      auto found = materials_.find(key);
+      if (found != materials_.end()) data = &found->second;
+      break;
+    }
+  for (int i = 0; i < value.meshCount; ++i) {
+    int index = value.meshMaterial[i];
+    Material material = value.materials[index];
+    if (shadow)
+      material.shader = depthShader_;
+    else {
+      PbrMaterial p;
+      p.metallic = 0;
+      if (data) p = data->at(index);
+      Vector4 values{p.roughness, p.metallic, p.normalScale, p.occlusionStrength};
+      Vector4 maps{float(p.albedoMap), float(p.normalMap), float(p.ormMap), float(p.occlusionMap)};
+      SetShaderValue(shader_, GetShaderLocation(shader_, "baseColor"), &p.baseColor,
+                     SHADER_UNIFORM_VEC3);
+      SetShaderValue(shader_, GetShaderLocation(shader_, "materialValues"), &values,
+                     SHADER_UNIFORM_VEC4);
+      SetShaderValue(shader_, GetShaderLocation(shader_, "hasMaps"), &maps, SHADER_UNIFORM_VEC4);
+    }
+    DrawMesh(value.meshes[i], material, transform);
+  }
+}
+void Renderer::geometry(const Simulation& simulation, bool shadow) {
+  auto p = simulation.hero().position;
+  auto room = package_.roomBounds;
+  bool inside = p.x > room.min.x && p.x < room.max.x && p.z > room.min.z && p.z < room.max.z;
+  for (const auto& visual : package_.visuals) {
+    if (visual.cutaway && inside) continue;
+    if ((visual.id == "package" || visual.id == "package_band") && simulation.carryingPackage())
+      continue;
+    drawModel(model(visual.mesh), v3(visual.position), 0, shadow);
+  }
+}
+std::size_t Renderer::triangleCount() const {
+  std::size_t count = 0;
+  for (const auto& [key, model] : models_)
+    for (int i = 0; i < model.meshCount; ++i) count += model.meshes[i].triangleCount;
+  return count;
+}
+std::size_t Renderer::textureBytes() const {
+  std::set<unsigned> seen;
+  std::size_t bytes = 0;
+  for (const auto& [key, model] : models_)
+    for (int i = 0; i < model.materialCount; ++i)
+      for (int map = 0; map < 12; ++map) {
+        const auto& texture = model.materials[i].maps[map].texture;
+        if (texture.id && texture.id != rlGetTextureIdDefault() && seen.insert(texture.id).second) {
+          int width = texture.width, height = texture.height;
+          for (int level = 0; level < texture.mipmaps; ++level) {
+            bytes += GetPixelDataSize(width, height, texture.format);
+            width = std::max(1, width / 2);
+            height = std::max(1, height / 2);
+          }
+        }
+      }
+  if (lighting_) bytes += 2048 * 2048 * 4 + 128 * 64 * 7 * 12;
+  return bytes;
+}
 Vec2 Renderer::movement(float right, float forward) const {
   float yaw = package_.yaw * DEG2RAD;
   return {right * std::cos(yaw) - forward * std::sin(yaw),
           -right * std::sin(yaw) - forward * std::cos(yaw)};
 }
-void Renderer::actor(const Actor& value, bool hero, float elapsed) {
+void Renderer::actor(const Actor& value, bool hero, float elapsed, bool shadow) {
   if (value.health <= 0) return;
   auto& frames = hero ? package_.heroFrames : package_.enemyFrames;
   float angle = std::atan2(value.facing.x, value.facing.z) * RAD2DEG;
@@ -123,10 +305,10 @@ void Renderer::actor(const Actor& value, bool hero, float elapsed) {
   int sample = std::min(count - 1, int(progress * count));
   for (auto& frame : frames) {
     if (frame.clip != clip || frame.sample != sample) continue;
-    DrawModelEx(model(frame.mesh), {value.position.x, 0, value.position.z}, {0, 1, 0}, angle,
-                {1, 1, 1}, WHITE);
+    drawModel(model(frame.mesh), {value.position.x, 0, value.position.z}, angle, shadow);
     break;
   }
+  if (shadow) return;
   ring(value.position, .33f, hero ? blue : red);
   if (value.guarding) {
     Vector3 start{value.position.x + value.facing.x * .5f, .05f,
@@ -141,9 +323,13 @@ void Renderer::label(Vector3 point, const char* text, Color color) {
   DrawText(text, int(p.x) - width / 2 + 1, int(p.y) + 1, 17, ink);
   DrawText(text, int(p.x) - width / 2, int(p.y), 17, color);
 }
-void Renderer::draw(const Simulation& simulation, bool debug, bool muted) {
+std::string Renderer::gpuDescription() const {
+  auto* name = glGetString(GL_RENDERER);
+  return name ? reinterpret_cast<const char*>(name) : "unknown";
+}
+double Renderer::draw(const Simulation& simulation, bool debug, bool muted, bool measureGpu) {
   float yaw = package_.yaw * DEG2RAD, pitch = package_.pitch * DEG2RAD;
-  camera_.target = {0, .15f, 1};
+  camera_.target = v3(package_.cameraTarget);
   camera_.position = {camera_.target.x + 30 * std::cos(pitch) * std::sin(yaw),
                       camera_.target.y + 30 * std::sin(pitch),
                       camera_.target.z + 30 * std::cos(pitch) * std::cos(yaw)};
@@ -151,18 +337,50 @@ void Renderer::draw(const Simulation& simulation, bool debug, bool muted) {
       package_.verticalSize * std::max(1.0f, 1.6f * GetScreenHeight() / GetScreenWidth());
   auto hero = simulation.hero();
   auto enemy = simulation.enemy();
-  auto room = package_.roomBounds;
-  bool inside = hero.position.x > room.min.x && hero.position.x < room.max.x &&
-                hero.position.z > room.min.z && hero.position.z < room.max.z;
   BeginDrawing();
+  if (measureGpu) {
+    if (!glGenQueries || !glBeginQuery || !glEndQuery || !glGetQueryObjectui64v)
+      throw std::runtime_error("OpenGL GPU timer queries are unavailable");
+    if (!timerQuery_) glGenQueries(1, &timerQuery_);
+    glBeginQuery(GL_TIME_ELAPSED, timerQuery_);
+  }
+  if (lighting_) {
+    Vector3 sun = Vector3Normalize(v3(lighting_->sunDirection));
+    Camera3D lightCamera{Vector3Add(camera_.target, Vector3Scale(sun, 40)),
+                         camera_.target,
+                         {0, 1, 0},
+                         lighting_->shadowExtent,
+                         CAMERA_ORTHOGRAPHIC};
+    if (sun.y > .99f) lightCamera.up = {0, 0, 1};
+    double near = rlGetCullDistanceNear(), far = rlGetCullDistanceFar();
+    rlSetClipPlanes(.1, 100);
+    BeginTextureMode(shadowMap_);
+    ClearBackground(WHITE);
+    BeginMode3D(lightCamera);
+    Matrix lightVP = MatrixMultiply(rlGetMatrixModelview(), rlGetMatrixProjection());
+    geometry(simulation, true);
+    actor(enemy, false, simulation.elapsed(), true);
+    actor(hero, true, simulation.elapsed(), true);
+    EndMode3D();
+    EndTextureMode();
+    rlSetClipPlanes(near, far);
+    SetShaderValueMatrix(shader_, GetShaderLocation(shader_, "lightVP"), lightVP);
+    SetShaderValue(shader_, GetShaderLocation(shader_, "eye"), &camera_.position,
+                   SHADER_UNIFORM_VEC3);
+    rlEnableShader(shader_.id);
+    int shadowSlot = 15, environmentSlot = 14;
+    rlActiveTextureSlot(shadowSlot);
+    rlEnableTexture(shadowMap_.depth.id);
+    rlSetUniform(GetShaderLocation(shader_, "shadowMap"), &shadowSlot, SHADER_UNIFORM_INT, 1);
+    rlActiveTextureSlot(environmentSlot);
+    rlEnableTexture(environment_.reflections.id);
+    rlSetUniform(GetShaderLocation(shader_, "environmentMap"), &environmentSlot, SHADER_UNIFORM_INT,
+                 1);
+    rlActiveTextureSlot(0);
+  }
   ClearBackground({41, 49, 53, 255});
   BeginMode3D(camera_);
-  for (auto& visual : package_.visuals) {
-    if (visual.cutaway && inside) continue;
-    if ((visual.id == "package" || visual.id == "package_band") && simulation.carryingPackage())
-      continue;
-    DrawModel(model(visual.mesh), v3(visual.position), 1, WHITE);
-  }
+  geometry(simulation, false);
   ring(simulation.scene().exitPosition, .7f,
        simulation.carryingPackage() ? gold : Color{109, 126, 117, 255});
   if (!simulation.carryingPackage()) ring(simulation.scene().packagePosition, .5f, gold);
@@ -230,6 +448,19 @@ void Renderer::draw(const Simulation& simulation, bool debug, bool muted) {
     DrawText(detail, (GetScreenWidth() - MeasureText(detail, 18)) / 2, GetScreenHeight() / 2 + 15,
              18, paper);
   }
+  if (measureGpu) {
+    // raylib batches HUD geometry; submit it before ending the GPU interval.
+    rlDrawRenderBatchActive();
+    glEndQuery(GL_TIME_ELAPSED);
+  }
   EndDrawing();
+  if (measureGpu) {
+    GLuint64 nanoseconds = 0;
+    // GL_QUERY_RESULT waits for completion. CPU wall timing therefore includes
+    // this synchronization; the separate query value measures GPU commands only.
+    glGetQueryObjectui64v(timerQuery_, GL_QUERY_RESULT, &nanoseconds);
+    return double(nanoseconds) / 1000000;
+  }
+  return 0;
 }
 }  // namespace lauder

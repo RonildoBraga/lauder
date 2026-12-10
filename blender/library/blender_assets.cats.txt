@@ -1,0 +1,7 @@
+# Blender Asset Catalog Definition File
+VERSION 1
+
+ade5c51a-aa27-5f18-b01a-073dfb2e7292:Desert/Materials:Materials
+5df70181-53de-5235-9423-71c4cb899ba1:Desert/Rocks:Rocks
+1c67646f-4539-50a0-af52-0fdc20a36c7e:Desert/Masks:Masks
+0c8cabff-4658-5f4d-9d43-9d54ad125196:Desert/Lighting:Lighting

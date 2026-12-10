@@ -8,6 +8,8 @@ The game is a Linux-only, game-specific C++20 runtime using raylib. [ADR 0039](d
 | --- | --- |
 | `blender/prototype/` | Saved room, doorway, material colours, actor shapes/poses and fixed camera; direct export |
 | `assets/prototype/` | Generated coloured meshes and spatial/pose metadata |
+| `blender/library/` | Curated source assets, reusable Blender catalog, material lookdev and exporter |
+| `assets/desert-lookdev/` | Generated GLBs, actor poses and two HDR lighting presets |
 | `src/` | Input actions, fixed-step simulation, collision, grid navigation, pursuit and lit 3D presentation |
 | `tests/` | Deterministic rule checks and runtime asset-contract tests |
 | `scripts/` | Reproducible build, run, export and check entry points |
@@ -32,7 +34,19 @@ Authored visible meshes and simplified colliders share a source but serve differ
 
 Blender exports `assets/prototype/level.json` and coloured OBJ meshes directly. The bounded loader validates this versioned subset before graphics upload. Camera units, local origins, transforms, materials and poses follow the [asset contract](asset-pipeline.md). No runtime-resolved geometry is returned to Blender, and export does not render images.
 
-The current shader does not reproduce arbitrary Blender materials or offline lighting. Textured/PBR materials, dynamic shadows, multiple floors and player-controlled camera rotation are outside the current implementation.
+The separate version 3 material proof adds opaque metallic/roughness GLBs, linear
+normal/roughness/metallic/AO maps, diffuse environment lighting from nine spherical
+harmonic coefficients, seven GGX-filtered reflection levels and a directional sun
+with a 2048-pixel shadow map. Image-based lighting comes from the selected HDRI;
+the explicit sun uses the matched source direction. The scene offers clear/warm
+presets. Version 2 retains its simpler coloured shader.
+
+The PBR path converts base-colour textures to linear values before filtering and
+uses a UV-derivative tangent frame with the glTF normal convention. Reinhard display
+mapping and low-resolution environment convolution are explicit approximations;
+they do not reproduce Cycles global illumination or arbitrary Blender nodes.
+Multiple floors, skeletal animation and player-controlled camera rotation remain
+outside this implementation. See the [asset library workflow](asset-library.md).
 
 ## Verification
 
