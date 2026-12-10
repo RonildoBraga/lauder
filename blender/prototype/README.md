@@ -12,8 +12,8 @@ blender --background --factory-startup --python-exit-code 1 --python blender/pro
 ```
 
 The exporter reads the saved source in its own process and produces
-`assets/prototype/level.json`, `meshes/` and `textures/`. It never calls C++,
-raylib, Swift or a compiler, and never saves changes to the source. A failed
+`assets/prototype/level.json`, `meshes/` and `textures/`. It runs independently
+of the game and compiler, and never saves changes to the source. A failed
 capture preserves the previous playable package. A completed export replaces only
 an existing generated package; unrelated files in its directory stop publication.
 Use `-- --output path/to/fresh-directory` for an independent export.
@@ -75,7 +75,7 @@ The Blender checks also verify all 72 hero pose/heading combinations retain thei
 origin after changing the library object's placement, an authored keyed pose edit
 is honored, animated roots are rejected, and output publication preserves unrelated
 files, directories and symlinks. OBJ checks require a complete unit-normal stream
-for the raylib loader.
+for the runtime's validated capture-mesh loader.
 
 Before committing a source saved through Blender's UI, clear the file-browser
 path buffers it can embed in the file, then export again:

@@ -4,7 +4,9 @@
 
 The maintainer authorised the C++/raylib Linux reset on 10 December 2026: one room, a doorway, a hero and a pursuing enemy, with direct Blender export. [ADR 0039](decisions/0039-linux-prototype.md) records the exact assignment and preservation boundary.
 
-The C++20 runtime, saved Blender scene, generated package and build/check commands are implemented. On 10 December 2026, `./scripts/check --render --blender` passed the complete local prototype check, including actual rendering and direct-export controls. The Linux GitHub Actions check also passed on `cc58199` ([run](https://github.com/RonildoBraga/lauder/actions/runs/48469962193)); no release, merge or external review is claimed.
+The C++20 runtime, saved Blender scene, generated package and build/check commands are implemented. On 10 December 2026, `./scripts/check --render --blender` passed the complete local prototype check, including actual rendering and direct-export controls. The Linux GitHub Actions check also passed on `e998f39` ([run](https://github.com/RonildoBraga/lauder/actions/runs/48470392631)); no release, merge or external review is claimed.
+
+The maintainer confirmed “it works” in project chat on 10 December 2026 (no public permalink). This establishes basic local operation. It does not specify which controls or mission steps were exercised; detailed play feedback and hardware measurements remain follow-up work.
 
 The [walkthrough](gameplay-script.md) owns the short loop: collect the package in the room and return to the yard exit, avoiding or defeating the pursuer with Attack, Guard and Dodge. Walking/navigation use one horizontal plane, simplified collider boxes and a small grid. Ramps, multiple floors, a combat catalogue, further art and a general engine framework are outside this slice.
 
@@ -39,6 +41,7 @@ These checks establish the assigned prototype. Record results against the actual
 | Rendered startup / route | Actual graphics-context startup loads 26 visual owners. Rendered replay passes in 666 frames: doorway pursuit, defeated enemy, recovered/returned package and hero health 70. Startup, doorway, package and return captures were inspected for sprite/mesh agreement and cutaway restoration. |
 | Keyboard path | Synthetic events enter raylib's actual key-state/polling path. Movement, Pause, held-F suppression, opposing A+D neutral-release handling, fresh attack/movement and Retry pass. This is not a physical keyboard or manual focus-loss test. |
 | Source authoring/publication | Real Blender controls pass for temporary source edits changing both visual/collision data, actor origin/pose/privacy handling and refusal to overwrite unrelated output. The canonical scene is preserved. |
+| Maintainer local check | The maintainer reported “it works” after running the prototype. No detailed control, mission or performance results were supplied. |
 
 The successful run includes C++ formatting, link checks across 12 Markdown files and both CTest executables (simulation and actual exported scene), followed by the opt-in Blender controls and rendered checks. See [CONTRIBUTING](../CONTRIBUTING.md#validation) for commands, prerequisites and interpretation.
 
@@ -46,9 +49,9 @@ Build products, captures and private machine details remain outside public sourc
 
 ## Follow-up evaluation
 
-Human play feedback, physical keyboard/gamepad delivery, manual desktop focus transitions, audio audition and sustained hardware performance remain unverified follow-up evaluation. They are not claimed by build tests, synthetic input or the rendered replay. The bounded implementation is established without claiming those results.
+Basic local operation is confirmed. Detailed feedback on doorway readability, movement, pursuit and the package-return loop remains open, along with physical control checks, manual desktop focus transitions, audio audition and sustained hardware performance.
 
-The next useful step is human play of this short route: assess doorway readability, control and understandable pursuit before adding content. Measure frame/resource behaviour on a recorded hardware workload before making sustained-performance claims. Dynamic actor shadows and physical relighting remain unimplemented.
+Use further play of this short route to identify a concrete gameplay need before adding content. Measure frame/resource behaviour on a recorded hardware workload before making sustained-performance claims. Dynamic actor shadows and physical relighting remain unimplemented.
 
 ## Preservation
 

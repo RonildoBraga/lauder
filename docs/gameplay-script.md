@@ -10,6 +10,4 @@ The experiment succeeds when the player can understand the space, move deliberat
 
 The [input table](prototype-plan.md#input) lists controls. F1 shows collision boxes and the enemy's route for inspection. Three generated placeholder tones cue enemy preparation, damage and package recovery; M toggles sound. Their presence does not claim human audio acceptance.
 
-There is no medicine detour, multistorey house, party or story progression in this slice. Previous combat/Focus systems remain historical reference material; the new small interaction is not a wholesale port.
-
-Use plain geometry and distinct actor colours. First prove room traversal, doorway pursuit and sprite depth. Further combat depth, sound and authored scenery follow a separate concrete need.
+Use plain geometry and distinct actor colours to evaluate room traversal, doorway pursuit and sprite depth. Further combat depth, sound and authored scenery follow a separate concrete need.

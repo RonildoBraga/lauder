@@ -33,7 +33,7 @@ Repository entry points:
 ./scripts/run --replay --capture .local/return.png
 ```
 
-`--smoke` loads and draws the package; `--replay` completes the pursuit/fight/package/return route through simulation commands and also saves `package.png` when capture is requested. `--input-check` injects synthetic raylib keyboard events through normal polling to check movement, Pause, held/opposing-input suppression, fresh attack and Retry. It does not operate a physical keyboard. Automated modes create a hidden graphics window and need a working display/OpenGL context. On a headless Linux runner, use `xvfb-run -a ./scripts/check --render`.
+`--smoke` loads and draws the package; `--replay` completes the pursuit/fight/package/return route through simulation commands and also saves `doorway.png` and `package.png` beside the requested capture. `--input-check` injects synthetic raylib keyboard events through normal polling to check movement, Pause, held/opposing-input suppression, fresh attack and Retry. It does not operate a physical keyboard. Automated modes create a hidden graphics window and need a working display/OpenGL context. On a headless Linux runner, use `xvfb-run -a ./scripts/check --render`.
 
 ## Validation
 

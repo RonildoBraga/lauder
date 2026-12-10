@@ -20,7 +20,7 @@ Sample input into actions, advance a fixed-step simulation and render its state.
 
 The walking surface is one horizontal plane. Height filtering allows passage below the doorway lintel; it is not ramp traversal, arbitrary triangle collision or multilevel navigation.
 
-Simulation is independent of textures, animation frame selection and draw order. Pictures cannot award hits or define collision. Keep the first interaction bounded to movement, pursuit, a small attack/guard/dodge loop and a package-return objective. The previous combat implementation is a reference, not a wholesale port requirement. Pause and loss of window focus cancel pending input and require deliberate resumption.
+Simulation is independent of textures, animation frame selection and draw order. Pictures cannot award hits or define collision. The interaction consists of movement, pursuit, a small attack/guard/dodge loop and a package-return objective. Pause and loss of window focus cancel pending input and require deliberate resumption.
 
 ## Rendering
 
@@ -30,7 +30,7 @@ The authored visible mesh and simplified collision representation share a source
 
 Blender exports directly to the runtime package. The package uses `assets/prototype/level.json` with OBJ meshes and PNG images. No runtime-resolved geometry is sent back to Blender for a second bake. Camera units, pivots, mesh transforms and sprite frames have one contract in the [asset pipeline](sprite-asset-pipeline.md).
 
-Dynamic shadows, physical relighting, multiple floors, arbitrary camera rotation and Apple presentation machinery are outside the first slice. Their absence must not be hidden by claiming an unimplemented substitute.
+Dynamic shadows, physical relighting, multiple floors and arbitrary camera rotation are outside this prototype's scope.
 
 ## Verification
 
