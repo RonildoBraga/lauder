@@ -17,7 +17,7 @@ constexpr std::size_t maximumRecords = 65536;
 constexpr std::size_t maximumLineBytes = 4096;
 
 [[noreturn]] void invalid(std::size_t line, const char* message) {
-  throw std::runtime_error("Invalid capture mesh at line " + std::to_string(line) + ": " + message);
+  throw std::runtime_error("Invalid mesh at line " + std::to_string(line) + ": " + message);
 }
 
 float number(const std::string& token, std::size_t line) {
@@ -35,7 +35,7 @@ std::size_t index(std::string_view token, std::size_t count, std::size_t line) {
   const auto parsed = std::from_chars(token.data(), token.data() + token.size(), result);
   if (token.empty() || parsed.ec != std::errc{} || parsed.ptr != token.data() + token.size() ||
       result == 0 || result > count) {
-    invalid(line, "face index must reference an existing position, UV and normal");
+    invalid(line, "face index must reference an existing position and normal");
   }
   return result - 1;
 }
@@ -53,19 +53,19 @@ std::array<std::string, count> arguments(std::istringstream& stream, std::size_t
 
 }  // namespace
 
-MeshData readCaptureMesh(const std::filesystem::path& path) {
+MeshData readMesh(const std::filesystem::path& path) {
   const auto bytes = std::filesystem::file_size(path);
   if (bytes == 0 || bytes > maximumFileBytes) {
-    throw std::runtime_error("Capture mesh must contain between 1 byte and 8 MiB");
+    throw std::runtime_error("Mesh must contain between 1 byte and 8 MiB");
   }
   std::ifstream file(path, std::ios::binary);
   std::string text(static_cast<std::size_t>(bytes), '\0');
   if (!file.read(text.data(), static_cast<std::streamsize>(text.size())) ||
       file.peek() != std::char_traits<char>::eof()) {
-    throw std::runtime_error("Cannot read a complete capture mesh");
+    throw std::runtime_error("Cannot read a complete mesh");
   }
   std::vector<Vec3> positions;
-  std::vector<Vec2> textureCoordinates;
+  std::vector<Vec3> colors;
   std::vector<Vec3> normals;
   MeshData result;
   std::istringstream source(text);
@@ -79,48 +79,45 @@ MeshData readCaptureMesh(const std::filesystem::path& path) {
     std::istringstream record(line);
     std::string directive;
     if (!(record >> directive)) continue;
-    if (directive == "v" || directive == "vn") {
+    if (directive == "v") {
+      const auto values = arguments<6>(record, lineNumber);
+      const Vec3 position{number(values[0], lineNumber), number(values[1], lineNumber),
+                          number(values[2], lineNumber)};
+      const Vec3 color{number(values[3], lineNumber), number(values[4], lineNumber),
+                       number(values[5], lineNumber)};
+      if (color.x < 0 || color.x > 1 || color.y < 0 || color.y > 1 || color.z < 0 || color.z > 1)
+        invalid(lineNumber, "linear RGB channels must lie in [0, 1]");
+      if (positions.size() >= maximumRecords) invalid(lineNumber, "too many vertex records");
+      positions.push_back(position);
+      colors.push_back(color);
+    } else if (directive == "vn") {
       const auto values = arguments<3>(record, lineNumber);
       const Vec3 value{number(values[0], lineNumber), number(values[1], lineNumber),
                        number(values[2], lineNumber)};
-      auto& destination = directive == "v" ? positions : normals;
-      if (destination.size() >= maximumRecords) invalid(lineNumber, "too many vector records");
-      if (directive == "vn") {
-        const float norm = value.x * value.x + value.y * value.y + value.z * value.z;
-        if (std::abs(norm - 1.0f) > 0.001f) invalid(lineNumber, "normal must have unit length");
-      }
-      destination.push_back(value);
-    } else if (directive == "vt") {
-      const auto values = arguments<2>(record, lineNumber);
-      const Vec2 value{number(values[0], lineNumber), number(values[1], lineNumber)};
-      if (value.x < -0.00001f || value.x > 1.00001f || value.z < -0.00001f || value.z > 1.00001f) {
-        invalid(lineNumber, "UV must lie within the capture texture");
-      }
-      if (textureCoordinates.size() >= maximumRecords) invalid(lineNumber, "too many UV records");
-      textureCoordinates.push_back(value);
+      if (normals.size() >= maximumRecords) invalid(lineNumber, "too many normal records");
+      const float norm = value.x * value.x + value.y * value.y + value.z * value.z;
+      if (std::abs(norm - 1.0f) > 0.001f) invalid(lineNumber, "normal must have unit length");
+      normals.push_back(value);
     } else if (directive == "f") {
       const auto values = arguments<3>(record, lineNumber);
       if (++faces > maximumRecords) invalid(lineNumber, "too many triangles");
       for (const std::string& token : values) {
         const auto first = token.find('/');
         const auto second = first == std::string::npos ? first : token.find('/', first + 1);
-        if (first == std::string::npos || second == std::string::npos ||
+        if (first == std::string::npos || second != first + 1 ||
             token.find('/', second + 1) != std::string::npos) {
-          invalid(lineNumber, "faces require position/UV/normal indices");
+          invalid(lineNumber, "faces require position//normal indices");
         }
         const std::string_view reference(token);
         const auto position = index(reference.substr(0, first), positions.size(), lineNumber);
-        const auto uv = index(reference.substr(first + 1, second - first - 1),
-                              textureCoordinates.size(), lineNumber);
         const auto normal = index(reference.substr(second + 1), normals.size(), lineNumber);
-        result.vertices.push_back({positions[position], textureCoordinates[uv].x,
-                                   textureCoordinates[uv].z, normals[normal]});
+        result.vertices.push_back({positions[position], colors[position], normals[normal]});
       }
     } else {
-      invalid(lineNumber, "unsupported directive; expected v, vt, vn or a triangular f");
+      invalid(lineNumber, "unsupported directive; expected a coloured v, vn or triangular f");
     }
   }
-  if (result.vertices.empty()) throw std::runtime_error("Capture mesh has no complete triangles");
+  if (result.vertices.empty()) throw std::runtime_error("Mesh has no complete triangles");
   return result;
 }
 

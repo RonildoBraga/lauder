@@ -1,6 +1,6 @@
 # Contributing to Lauder
 
-Read the [README](README.md), [architecture](docs/architecture.md), [prototype plan](docs/prototype-plan.md) and [asset pipeline](docs/sprite-asset-pipeline.md). The [walkthrough](docs/gameplay-script.md) owns the intended experience. Historical documents are references, not current assignments. Coding agents also follow [AGENTS.md](AGENTS.md).
+Read the [README](README.md), [architecture](docs/architecture.md), [prototype plan](docs/prototype-plan.md) and [asset pipeline](docs/asset-pipeline.md). The [walkthrough](docs/gameplay-script.md) owns the intended experience. Historical documents are references, not current assignments. Coding agents also follow [AGENTS.md](AGENTS.md).
 
 ## Build and run
 
@@ -24,7 +24,7 @@ Repository entry points:
 ./scripts/check --render --blender
 ```
 
-`build` creates the Release executable and tests in `build/`. `run` builds first and selects `assets/prototype/`. `export` reads the saved scene and replaces its generated package only after success. Keep scratch captures in `.local/`. Ask before installing missing system tooling unless the assignment already authorises it.
+`build` creates the Release executable and tests in `build/`. `run` builds first and selects `assets/prototype/`. `export` reads the saved scene and replaces its generated mesh package only after success. Keep scratch captures in `.local/`. Ask before installing missing system tooling unless the assignment already authorises it.
 
 `run` forwards `--assets DIRECTORY`, `--debug`, `--smoke`, `--replay`, `--input-check` and `--capture PNG`. Choose at most one automated mode. For example:
 
@@ -35,9 +35,23 @@ Repository entry points:
 
 `--smoke` loads and draws the package; `--replay` completes the pursuit/fight/package/return route through simulation commands and also saves `doorway.png` and `package.png` beside the requested capture. `--input-check` injects synthetic raylib keyboard events through normal polling to check movement, Pause, held/opposing-input suppression, fresh attack and Retry. It does not operate a physical keyboard. Automated modes create a hidden graphics window and need a working display/OpenGL context. On a headless Linux runner, use `xvfb-run -a ./scripts/check --render`.
 
+## GPU rendering
+
+The game uses OpenGL for 3D rendering; simulation and asset loading remain CPU work.
+On NVIDIA systems, run `nvidia-smi pmon -s um` while the game is running and identify
+its `lauder` process. A process-specific graphics entry/activity is useful evidence;
+GPU availability or aggregate desktop activity alone does not establish game usage.
+
+Blender's viewport and Cycles have separate settings. For a supported NVIDIA GPU,
+select the device/backend in Blender's Cycles preferences and choose GPU Compute
+for the scene. Verify an actual render: each saved `.blend` can retain its own
+CPU/GPU selection. Keep local device preferences out of the repository. The game
+exporter now only evaluates meshes and writes files, so it does not use Cycles or
+need a GPU render.
+
 ## Validation
 
-`./scripts/check` checks C++ formatting, portable export contracts, document links, the Release build and CTest simulation/exported-scene tests. `--render` adds actual startup, synthetic keyboard-path and mission replay checks. `--blender` enables three actual Blender controls: saved-source mesh/collision edits, actor origin/pose/privacy handling, and preservation of unrelated output files. Ordinary checks report those optional controls as skipped.
+`./scripts/check` checks C++ formatting, portable export contracts, document links, the Release build and CTest simulation/exported-scene tests. `--render` adds actual startup, synthetic keyboard-path and mission replay checks. `--blender` enables actual saved-source controls for geometry/collision and material edits, actor origin/pose/privacy handling, and preservation of unrelated output files. Ordinary checks report those optional controls as skipped.
 
 Test behaviour at its owning boundary: simulation for movement/pursuit, exported data for camera/geometry agreement, and rendered play for actual occlusion/ground contact. A compiler pass cannot establish the latter. The CI workflow's existence does not establish a remote CI pass; report local and hosted results separately.
 
@@ -47,7 +61,7 @@ For documentation changes, check relative links and distinguish implemented beha
 
 ## Authoring
 
-Blender is the single editable authority for visible geometry and poses. The direct exporter produces runtime assets without compiling or launching the game. Collision shapes and navigation metadata are simplified derivatives, not another editable layout. Follow the [asset pipeline](docs/sprite-asset-pipeline.md).
+Blender is the single editable authority for visible geometry and poses. The direct exporter produces coloured meshes and spatial data without rendering sprites, compiling or launching the game. The prototype transfers material viewport/base colours and normals; arbitrary Blender shader graphs are not runtime materials. Collision shapes and navigation metadata are simplified derivatives, not another editable layout. Follow the [asset pipeline](docs/asset-pipeline.md).
 
 Edit and save `blender/prototype/prototype.blend`, then run `./scripts/export`. Its exporter uses a separate headless Blender process and stages output before publication. It never saves the source. See the [authoring contract](blender/prototype/README.md), including source privacy cleanup. `create.py` recreates the original scene and must not run over ordinary authored edits. Missing or invalid assets must produce a clear failure, not an unrelated fallback scene.
 

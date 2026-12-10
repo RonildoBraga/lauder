@@ -159,7 +159,6 @@ def main():
     scene["walk_max"] = [6.0, 7.0]
     scene["room_min"] = [-3.75, -3.25]
     scene["room_max"] = [3.75, 3.25]
-    scene["capture_pixels_per_metre"] = 72
 
     world = collection("Room")
     markers = collection("Gameplay")

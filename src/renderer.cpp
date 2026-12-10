@@ -22,47 +22,58 @@ void panel(int x, int y, int w, int h) {
 }
 }  // namespace
 Renderer::Renderer(const Package& package) : package_(package) {
+  constexpr auto vertex = R"GLSL(#version 330
+in vec3 vertexPosition;
+in vec3 vertexNormal;
+in vec4 vertexColor;
+uniform mat4 mvp;
+uniform mat4 matNormal;
+out vec3 fragNormal;
+out vec4 fragColor;
+void main() {
+  fragNormal = normalize(mat3(matNormal) * vertexNormal);
+  fragColor = vertexColor;
+  gl_Position = mvp * vec4(vertexPosition, 1.0);
+})GLSL";
   constexpr auto fragment = R"GLSL(#version 330
-in vec2 fragTexCoord;
+in vec3 fragNormal;
 in vec4 fragColor;
-uniform sampler2D texture0;
 uniform vec4 colDiffuse;
 out vec4 finalColor;
+vec3 srgb(vec3 linear) {
+  linear = clamp(linear, 0.0, 1.0);
+  return mix(12.92 * linear, 1.055 * pow(linear, vec3(1.0 / 2.4)) - 0.055,
+             step(vec3(0.0031308), linear));
+}
 void main() {
-  vec4 pixel = texture(texture0, fragTexCoord) * fragColor * colDiffuse;
-  if (pixel.a < 0.5) discard;
-  finalColor = vec4(pixel.rgb, 1.0);
+  vec3 lightDirection = normalize(vec3(-0.45, 0.82, 0.35));
+  float diffuse = max(dot(normalize(fragNormal), lightDirection), 0.0);
+  vec3 light = vec3(0.18, 0.22, 0.27) + diffuse * vec3(0.80, 0.73, 0.61);
+  finalColor = vec4(srgb(fragColor.rgb * colDiffuse.rgb * light), 1.0);
 })GLSL";
-  shader_ = LoadShaderFromMemory(nullptr, fragment);
-  if (!shader_.id) throw std::runtime_error("Cannot create sprite alpha/depth shader");
-  for (const auto& visual : package_.visuals) model(visual.mesh, visual.texture);
+  shader_ = LoadShaderFromMemory(vertex, fragment);
+  if (!shader_.id || GetShaderLocation(shader_, "matNormal") < 0)
+    throw std::runtime_error("Cannot create full-3D lighting shader");
+  for (const auto& visual : package_.visuals) model(visual.mesh);
   for (const auto* frames : {&package_.heroFrames, &package_.enemyFrames})
-    for (const auto& frame : *frames) model(frame.mesh, frame.texture);
+    for (const auto& frame : *frames) model(frame.mesh);
   camera_.up = {0, 1, 0};
   camera_.projection = CAMERA_ORTHOGRAPHIC;
 }
 Renderer::~Renderer() {
   for (auto& [name, value] : models_) UnloadModel(value);
-  for (auto& [name, value] : textures_) UnloadTexture(value);
   UnloadShader(shader_);
 }
-Model& Renderer::model(const std::filesystem::path& mesh, const std::filesystem::path& texture) {
+Model& Renderer::model(const std::filesystem::path& mesh) {
   auto key = mesh.string();
   if (auto it = models_.find(key); it != models_.end()) return it->second;
-  auto textureKey = texture.string();
-  if (!textures_.contains(textureKey)) {
-    Texture2D value = LoadTexture(textureKey.c_str());
-    if (!value.id) throw std::runtime_error("Cannot load sprite texture: " + textureKey);
-    SetTextureFilter(value, TEXTURE_FILTER_POINT);
-    textures_.emplace(textureKey, value);
-  }
-  auto data = readCaptureMesh(mesh);
+  auto data = readMesh(mesh);
   Mesh surface{};
   surface.vertexCount = static_cast<int>(data.vertices.size());
   surface.triangleCount = surface.vertexCount / 3;
   surface.vertices = static_cast<float*>(MemAlloc(surface.vertexCount * 3 * sizeof(float)));
   surface.normals = static_cast<float*>(MemAlloc(surface.vertexCount * 3 * sizeof(float)));
-  surface.texcoords = static_cast<float*>(MemAlloc(surface.vertexCount * 2 * sizeof(float)));
+  surface.colors = static_cast<unsigned char*>(MemAlloc(surface.vertexCount * 4));
   for (int i = 0; i < surface.vertexCount; ++i) {
     auto vertex = data.vertices[i];
     surface.vertices[i * 3] = vertex.position.x;
@@ -71,15 +82,16 @@ Model& Renderer::model(const std::filesystem::path& mesh, const std::filesystem:
     surface.normals[i * 3] = vertex.normal.x;
     surface.normals[i * 3 + 1] = vertex.normal.y;
     surface.normals[i * 3 + 2] = vertex.normal.z;
-    surface.texcoords[i * 2] = vertex.u;
-    surface.texcoords[i * 2 + 1] = 1.0f - vertex.v;
+    surface.colors[i * 4] = static_cast<unsigned char>(std::round(vertex.color.x * 255));
+    surface.colors[i * 4 + 1] = static_cast<unsigned char>(std::round(vertex.color.y * 255));
+    surface.colors[i * 4 + 2] = static_cast<unsigned char>(std::round(vertex.color.z * 255));
+    surface.colors[i * 4 + 3] = 255;
   }
   UploadMesh(&surface, false);
   Model value = LoadModelFromMesh(surface);
   if (value.meshCount <= 0 || value.materialCount <= 0)
-    throw std::runtime_error("Cannot load capture mesh: " + key);
+    throw std::runtime_error("Cannot load 3D mesh: " + key);
   for (int i = 0; i < value.materialCount; ++i) {
-    value.materials[i].maps[MATERIAL_MAP_DIFFUSE].texture = textures_.at(textureKey);
     value.materials[i].shader = shader_;
   }
   return models_.emplace(key, value).first->second;
@@ -93,7 +105,6 @@ void Renderer::actor(const Actor& value, bool hero, float elapsed) {
   if (value.health <= 0) return;
   auto& frames = hero ? package_.heroFrames : package_.enemyFrames;
   float angle = std::atan2(value.facing.x, value.facing.z) * RAD2DEG;
-  int heading = (int(std::round(angle / 45)) + 8) % 8;
   std::string clip = "idle";
   float progress = 0;
   if (value.action == Action::AttackWindup || value.action == Action::AttackActive ||
@@ -108,11 +119,12 @@ void Renderer::actor(const Actor& value, bool hero, float elapsed) {
   }
   int count = 0;
   for (auto& frame : frames)
-    if (frame.clip == clip && frame.heading == heading) count = std::max(count, frame.sample + 1);
+    if (frame.clip == clip) count = std::max(count, frame.sample + 1);
   int sample = std::min(count - 1, int(progress * count));
   for (auto& frame : frames) {
-    if (frame.clip != clip || frame.heading != heading || frame.sample != sample) continue;
-    DrawModel(model(frame.mesh, frame.texture), {value.position.x, 0, value.position.z}, 1, WHITE);
+    if (frame.clip != clip || frame.sample != sample) continue;
+    DrawModelEx(model(frame.mesh), {value.position.x, 0, value.position.z}, {0, 1, 0}, angle,
+                {1, 1, 1}, WHITE);
     break;
   }
   ring(value.position, .33f, hero ? blue : red);
@@ -149,7 +161,7 @@ void Renderer::draw(const Simulation& simulation, bool debug, bool muted) {
     if (visual.cutaway && inside) continue;
     if ((visual.id == "package" || visual.id == "package_band") && simulation.carryingPackage())
       continue;
-    DrawModel(model(visual.mesh, visual.texture), v3(visual.position), 1, WHITE);
+    DrawModel(model(visual.mesh), v3(visual.position), 1, WHITE);
   }
   ring(simulation.scene().exitPosition, .7f,
        simulation.carryingPackage() ? gold : Color{109, 126, 117, 255});
@@ -202,8 +214,8 @@ void Renderer::draw(const Simulation& simulation, bool debug, bool muted) {
   DrawText(debug ? "F1  Hide geometry" : "F1  Geometry", GetScreenWidth() - 164,
            GetScreenHeight() - 51, 14, gold);
   if (debug)
-    DrawText(TextFormat("%d FPS | %d meshes | %d textures | M %s", GetFPS(), int(models_.size()),
-                        int(textures_.size()), muted ? "unmute" : "mute"),
+    DrawText(TextFormat("%d FPS | %d meshes | M %s", GetFPS(), int(models_.size()),
+                        muted ? "unmute" : "mute"),
              24, 124, 15, paper);
   if (simulation.paused() || simulation.outcome() != Outcome::Playing) {
     DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), {13, 19, 25, 185});

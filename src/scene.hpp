@@ -8,16 +8,13 @@ namespace lauder {
 struct Visual {
   std::string id;
   std::filesystem::path mesh;
-  std::filesystem::path texture;
   Vec3 position;
   bool cutaway = false;
 };
-struct SpriteFrame {
+struct PoseFrame {
   std::string clip;
-  int heading = 0;
   int sample = 0;
   std::filesystem::path mesh;
-  std::filesystem::path texture;
 };
 struct Package {
   Scene scene;
@@ -26,8 +23,8 @@ struct Package {
   float verticalSize = 15;
   Aabb3 roomBounds;
   std::vector<Visual> visuals;
-  std::vector<SpriteFrame> heroFrames;
-  std::vector<SpriteFrame> enemyFrames;
+  std::vector<PoseFrame> heroFrames;
+  std::vector<PoseFrame> enemyFrames;
 };
 Package loadPackage(const std::filesystem::path& root);
 }  // namespace lauder

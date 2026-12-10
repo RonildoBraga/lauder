@@ -16,13 +16,12 @@ class Renderer {
   Vec2 movement(float right, float forward) const;
 
  private:
-  Model& model(const std::filesystem::path& mesh, const std::filesystem::path& texture);
+  Model& model(const std::filesystem::path& mesh);
   void actor(const Actor& actor, bool hero, float elapsed);
   void label(Vector3 point, const char* text, Color color);
   const Package& package_;
   Camera3D camera_{};
   Shader shader_{};
   std::map<std::string, Model> models_;
-  std::map<std::string, Texture2D> textures_;
 };
 }  // namespace lauder
