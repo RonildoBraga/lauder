@@ -1,32 +1,15 @@
-name: Check
-
-on:
-  pull_request:
-  push:
-    branches: [main]
-  workflow_dispatch:
-
-permissions:
-  contents: read
-
-concurrency:
-  group: check-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
+name: Linux prototype
+on: [push, pull_request]
 jobs:
-  check:
-    runs-on: xcode-27
-    timeout-minutes: 45
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+  linux:
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v4
         with:
           lfs: true
-          persist-credentials: false
-      - name: Confirm Xcode
+      - name: Linux build and display dependencies
         run: |
-          test -d "$DEVELOPER_DIR"
-          xcodebuild -version
-      - name: Validate the project
-        run: ./scripts/check
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build g++ clang-format python3 libgl1-mesa-dev libx11-dev libxrandr-dev libxi-dev libxinerama-dev libxcursor-dev xvfb
+      - name: Check rules, exported assets and real rendering
+        run: xvfb-run -a ./scripts/check --render

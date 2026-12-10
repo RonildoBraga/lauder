@@ -1,54 +1,37 @@
-# Lauder architecture
+# Architecture
 
-This document owns runtime responsibilities. The [asset pipeline](sprite-asset-pipeline.md) owns production, the [prototype plan](prototype-plan.md) owns scope and verification, and [ADR 0038](decisions/0038-sprite-only-presentation.md) records the sprite-only direction.
+The implementation is a Linux-only, game-specific C++20 runtime using raylib, as recorded in [ADR 0039](decisions/0039-linux-prototype.md). The [prototype plan](prototype-plan.md) records verified behaviour separately from untested hardware and performance.
 
-## Platform and boundaries
+## Responsibilities
 
-Use Swift 6, RealityKit, SwiftUI and Swift Testing with one app/module and one hosted test target. Xcode 27.2 and iOS 27 or later are the baseline. Keep value rules separate from main-actor presentation. No third-party runtime dependency, custom ECS or generic renderer framework is needed.
+| Owner | Responsibility |
+| --- | --- |
+| `blender/prototype/` | Saved room, doorway, actor shapes/poses and fixed camera; direct export |
+| `assets/prototype/` | Generated meshes, baked images and spatial/pose metadata |
+| `src/` | Input actions, fixed-step simulation, collision, grid navigation, pursuit and raylib presentation |
+| `tests/` | Deterministic rule checks and runtime asset-contract tests |
+| `scripts/` | Reproducible build, run, export and check entry points |
 
-| Owner | Responsibility | Boundary |
-| --- | --- | --- |
-| Saved Blender house, lighting and animation sources | Editable geometry, floor/section ownership, lighting and rig/Actions | No gameplay or input authority |
-| Export/bake tools | Checked level/pose data, images, light field and provenance | No second editable world |
-| Level loader / DungeonLayout | Typed geometry, connections, markers and visibility definitions | No independently maintained Swift layout |
-| LauderApp / GameSession | Stable world lifetime, activity, idle timer and play/Pause modes | No duplicate combat/spatial state |
-| GameControls / InputRules / TouchInput | Shared keyboard/controller/touch intents and release gates | No action legality, stamina or damage |
-| DuelSimulation / DungeonRun | Combat, pursuit, movement constraints and mission state | No RealityKit or SwiftUI dependency |
-| GameWorld | Scene subscription, fixed-step transaction, loading and reset | Delegate rules, input and presentation |
-| DuelStage / environment presentation | Bind current rule state to scene owners and feedback | Never award hits or infer collision from pixels |
-| Sprite resources / depth meshes | Shared images, captured geometry and per-instance pose/heading/flash | No movement or animation timing authority |
-| Baked light-field sampler | Approximate actor tint from authored lighting and existing membership | No live candle renderer or new room graph |
+Keep one small executable and concrete systems. raylib supplies platform/rendering primitives; Lauder owns its rules and asset contract. A general editor, ECS, scripting layer, plugin framework and multiple graphics backends are outside scope.
 
-## Swift conventions
+## Simulation
 
-Use Swift 6 language mode and the selected toolchain's `swift format` with `apple/.swift-format`. Use Swift Testing. Mark scene/UI owners `@MainActor`; plain rules remain deterministic value types. Prefer concrete small types and existing helpers over speculative protocols, packages or frameworks. Keep runtime resources validated and fallible at load boundaries.
+Sample input into actions, advance a fixed-step simulation and render its state. Movement/contact use explicit simplified colliders exported from Blender. The enemy pursues over a small grid derived from the same spatial data and must pass through the doorway rather than through walls.
 
-## Rules and presentation
+The walking surface is one horizontal plane. Height filtering allows passage below the doorway lintel; it is not ramp traversal, arbitrary triangle collision or multilevel navigation.
 
-Input is sampled once into the shared rules. Accepted commands and the fixed-step simulation determine action timing, movement, stamina, contacts and progression. Presentation consumes the resulting state/events; rendered pixels, warnings and animation frames cannot award damage. Both sentries share resources while retaining independent state. Attack warnings are clipped to valid floors/scenery and cached; sound consumes drained events once.
+Simulation is independent of textures, animation frame selection and draw order. Pictures cannot award hits or define collision. The interaction consists of movement, pursuit, a small attack/guard/dodge loop and a package-return objective. Pause and loss of window focus cancel pending input and require deliberate resumption.
 
-The saved house supplies aligned cellar/ground/upper geometry, stairs and section metadata. Runtime movement, navigation, interior membership and camera-cutaway algorithms consume that checked data. Keep floors and routes freely traversable; danger comes from pursuing enemies, not artificial combat gates. The [walkthrough](gameplay-script.md) owns the playable route.
+## Rendering
 
-## Rendering and asset ownership
+Use a fixed orthographic camera with the same basis, scale and projection as the Blender capture. Baked colour images are unlit at runtime and map onto the corresponding pose/environment geometry. Normal depth testing and alpha rejection establish occlusion; whole-object sorting alone is insufficient at doorways and intersections.
 
-Hero, sentries and house use pre-rendered images on capture-matched depth surfaces. Movement and body facing remain continuous; image selection uses eight headings and sampled poses. The orthographic camera stays at 35° downward pitch and 45° yaw. Images require that fixed capture basis and cannot support arbitrary camera orbit.
+The authored visible mesh and simplified collision representation share a source but serve different purposes. Tagged foreground upper-wall pieces hide while the hero is inside the authored room bounds; collision stays active. This bounded visibility rule is not a general cutaway system.
 
-Shared resources cache atlas pages and depth meshes once per appearance. Per-instance presenters select frames, transforms and hit feedback. Authored visual parents retain storey/section ownership when image children replace their appearance. Images are never collision geometry. The [pipeline](sprite-asset-pipeline.md) owns exact image, phase, pivot, alpha, packing and provenance contracts.
+Blender exports directly to the runtime package. The package uses `assets/prototype/level.json` with OBJ meshes and PNG images. No runtime-resolved geometry is sent back to Blender for a second bake. Camera units, pivots, mesh transforms and sprite frames have one contract in the [asset pipeline](sprite-asset-pipeline.md).
 
-World-space bakes preserve sunset outdoors and candlelight indoors. A small per-floor light field supplies approximate actor colour; it does not physically relight baked pixels. Ordinary terrain and gameplay cues retain simple 3D geometry and shadowless outdoor lighting. There is one normal sprite presentation, with no native-house fallback or permanent comparison-mode matrix.
+Dynamic shadows, physical relighting, multiple floors and arbitrary camera rotation are outside this prototype's scope.
 
-Visibility remains independent of illumination. Exterior cutaways retain opaque bases/caps and conceal room content; entering shows the occupied room/floor while hiding overhead content. Stable body bounds and restoration holds prevent pose-triggered flicker. Camera-hidden static walls can still block light during the bake. Movable doors/gates and actors must not be painted into other owners' images.
+## Verification
 
-Unlit images do not automatically receive dynamic light shadows. Near-contact controls show a lit-receiver shadow and an unlit-receiver negative in Simulator and on the baseline iPhone; they do not establish production sprite reception. A bounded emissive-receiver/unlit-caster study also finds no compatible production method. The [phone report](reviews/sprite-phone-validation.md) and [follow-up](reviews/sprite-only-migration.md#near-contact-shadow-follow-up) retain the actual scope. Do not reintroduce the native house renderer to hide that limitation.
-
-## Lifecycle and verification
-
-### Input and interruption
-
-Pause freezes action clocks and consumes suppressed input. Source/controller/activity changes cancel captures and commands, then require neutral release. Touch capture stays mounted through Pause, including centred-stick contacts. Retry resets rule state, poses and camera. One owned scene subscription is replaced/cancelled on reattachment. Foreground play and Pause keep the screen awake; leaving restores normal locking.
-
-Run the [standard check](../CONTRIBUTING.md#validation), actual optimized Release startup/resource tests and rendered routes. Validate production source/export/bake receipts, actual loaded PNG/depth buffers, independent instances, clipping and lifecycle at their own boundaries. Debug capture/trace tools stay out of Release; missing or stale production resources block play clearly.
-
-Logical atlas bytes are not GPU residency or battery cost. Record actual physical-device appearance, affected controls, sustained frame/GPU timing, memory and thermal conditions before claiming support or efficiency. The maintainer removed native retention as a cleanup gate; this does not turn unmeasured sprite performance into a pass.
-
-Downloaded CC0 sounds chosen for later use sit unpackaged in the [sound library](../sounds/README.md), checked against its manifest. [History](history/README.md) preserves retired experiments and source-bound delivery evidence; it is not current implementation guidance.
+Build/simulation tests establish code behaviour. Asset tests establish package consistency. Rendered doorway traversal establishes depth, pivots and ground contact. Human play establishes readability and control. Hardware measurements establish performance only for their recorded build/workload. Keep these results separate in the [plan](prototype-plan.md).

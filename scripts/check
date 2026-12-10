@@ -1,175 +1,25 @@
-#!/usr/bin/env python3
-"""Check active authoring and delivery contracts, then the Apple app's formatting, build and tests."""
-
-import json
-import os
-from pathlib import Path
-import re
-import shutil
-import subprocess
-import sys
-import tempfile
-
-
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "apple/scripts"))
-sys.dont_write_bytecode = True
-
-import preflight  # noqa: E402
-
-
-def display(output):
-    output = preflight.mask(output)
-    team = os.environ.get("LAUDER_DEVELOPMENT_TEAM")
-    if team:
-        output = output.replace(team, "<signing-team>")
-    destination_id = re.search(r"(?:^|,)id=([^,]+)", os.environ.get("LAUDER_DESTINATION", ""))
-    if destination_id:
-        output = output.replace(destination_id[1], "<device-id>")
-    print(output, end="", flush=True)
-
-
-def run(command, log):
-    with log.open("w") as stream:
-        result = subprocess.run(command, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT)
-    display(log.read_text(errors="replace"))
-    if result.returncode:
-        raise SystemExit(result.returncode)
-
-
-def require_release_startup_tests(result_bundle):
-    result = subprocess.run(
-        ["xcrun", "xcresulttool", "get", "test-results", "summary", "--path", str(result_bundle), "--compact"],
-        capture_output=True, text=True,
-    )
-    (result_bundle.parent / "release-summary.json").write_text(result.stdout)
-    if result.returncode:
-        display(result.stderr)
-        raise SystemExit("Cannot verify Release startup test execution.")
-    summary = json.loads(result.stdout)
-    total = summary.get("totalTestCount", 0)
-    if total < 5 or summary.get("passedTests") != total or summary.get("failedTests") != 0 or summary.get("skippedTests") != 0:
-        raise SystemExit("Release startup requires at least five passing tests and no failures or skips.")
-    print(f"Release startup: {total} passed, no failures or skips.", flush=True)
-
-
-def simulator_destination():
-    device = preflight.iphone_simulator()
-    display(f"Testing on {device['name']} using an available iOS simulator.\n")
-    return f"platform=iOS Simulator,id={device['udid']}"
-
-
-def main():
-    preflight.check_assets()
-    output = Path(tempfile.mkdtemp(prefix="lauder-check-"))
-    try:
-        print("Checking shared source declarations.", flush=True)
-        run(
-            [sys.executable, "-I", "-B", "apple/scripts/contracts.py"],
-            output / "contracts.log",
-        )
-        run(
-            [sys.executable, "-I", "-B", "apple/scripts/test-contracts.py"],
-            output / "contract-tests.log",
-        )
-        print("Checking the basic body rig and exported mannequin poses.", flush=True)
-        run(
-            [sys.executable, "-I", "-B", "blender/animations/mannequin/verify.py"],
-            output / "mannequin.log",
-        )
-        print("Checking the Blender-authored world export.", flush=True)
-        run([sys.executable, "-I", "-B", "blender/lighting/test-profile.py"], output / "lighting-tests.log")
-        run([sys.executable, "-I", "-B", "blender/levels/house/verify.py"], output / "world.log")
-        run([sys.executable, "-I", "-B", "blender/levels/house/test-level.py"], output / "world-tests.log")
-        print("Checking bounded sprite capture payloads and provenance.", flush=True)
-        run([sys.executable, "-I", "-B", "sprites/scripts/validate.py"], output / "sprites.log")
-        run([sys.executable, "-I", "-B", "sprites/scripts/test-validate.py"], output / "sprite-tests.log")
-        run([sys.executable, "-I", "-B", "sprites/scripts/test-house.py"], output / "house-sprite-tests.log")
-        # The app build compiles every source, but the sprite export compiles only the recipe's list.
-        print("Checking the sprite export's pose sampler builds from its recipe.", flush=True)
-        recipe = json.loads((ROOT / "sprites/mannequin.json").read_text())
-        run(
-            [
-                "xcrun", "swiftc", "-swift-version", "6", "-O", "-o", str(output / "pose-sampler"),
-                "sprites/scripts/Sample.swift", *recipe["runtimeSources"],
-            ],
-            output / "sprite-sampler.log",
-        )
-        print("Checking production sprite lighting and world-bake contracts.", flush=True)
-        run([sys.executable, "-I", "-B", "blender/lighting/house/validate.py"], output / "sprite-lighting.log")
-        run([sys.executable, "-I", "-B", "blender/lighting/house/test-contract.py"], output / "sprite-lighting-tests.log")
-        print("Checking TestFlight release contracts.", flush=True)
-        run(
-            [sys.executable, "-I", "-B", "apple/scripts/test-testflight-release.py"],
-            output / "release-contracts.log",
-        )
-        print("Checking Simulator recording lifecycle.", flush=True)
-        run(
-            [sys.executable, "-I", "-B", "apple/scripts/test-playtest-recording.py"],
-            output / "recording.log",
-        )
-        print("Checking authoring metadata privacy.", flush=True)
-        run(
-            [sys.executable, "-I", "-B", "blender/scripts/test-privacy.py"],
-            output / "privacy.log",
-        )
-        print("Checking the generated combat sounds.", flush=True)
-        run(
-            [sys.executable, "-I", "-B", "apple/scripts/make-sounds.py", "--check"],
-            output / "sounds.log",
-        )
-        print("Checking the imported sound library and its provenance.", flush=True)
-        run([sys.executable, "-I", "-B", "sounds/scripts/validate.py"], output / "sound-library.log")
-        run([sys.executable, "-I", "-B", "sounds/scripts/test-validate.py"], output / "sound-library-tests.log")
-        print("Checking the generated app icon.", flush=True)
-        run(
-            [sys.executable, "-I", "-B", "apple/scripts/make-app-icon.py", "--check"],
-            output / "icon.log",
-        )
-        print("Checking Swift formatting.", flush=True)
-        run(
-            [
-                "xcrun", "swift", "format", "lint", "--configuration", "apple/.swift-format", "--strict", "--recursive",
-                "apple/sources", "apple/tests", "sprites/scripts/Sample.swift",
-            ],
-            output / "format.log",
-        )
-        destination = os.environ.get("LAUDER_DESTINATION") or simulator_destination()
-        command = [
-            "xcodebuild",
-            "-quiet",
-            "-project", "apple/Lauder.xcodeproj",
-            "-scheme", "Lauder",
-            "-configuration", "Debug",
-            "-destination", destination,
-            "-derivedDataPath", str(output / "DerivedData"),
-            "-resultBundlePath", str(output / "Tests.xcresult"),
-            "-parallel-testing-enabled", "NO",
-            "test",
-        ]
-        if "platform=iOS Simulator" in destination:
-            command.append("CODE_SIGNING_ALLOWED=NO")
-        elif os.environ.get("LAUDER_DEVELOPMENT_TEAM"):
-            command.append("DEVELOPMENT_TEAM=" + os.environ["LAUDER_DEVELOPMENT_TEAM"])
-        print("Building and running Swift Testing tests.", flush=True)
-        run(command, output / "xcodebuild.log")
-        print("Checking optimized Release sprite startup and resources.", flush=True)
-        release = list(command)
-        release[release.index("Debug")] = "Release"
-        release[release.index(str(output / "Tests.xcresult"))] = str(output / "ReleaseTests.xcresult")
-        release += ["ENABLE_TESTABILITY=YES", "-only-testing:LauderTests/SpriteStartupTests",
-                    "-only-testing:LauderTests/SceneSpriteAssetTests"]
-        run(release, output / "release-startup.log")
-        require_release_startup_tests(output / "ReleaseTests.xcresult")
-    except BaseException:
-        print(
-            f"Check failed. Logs and any build/test results are retained locally at {output}.",
-            file=sys.stderr,
-        )
-        raise
-    shutil.rmtree(output)
-    print("Checks passed. Temporary build and test output removed.", flush=True)
-
-
-if __name__ == "__main__":
-    main()
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+cd "$root"
+render=false
+blender=false
+for argument in "$@"; do
+  case "$argument" in
+    --render) render=true ;;
+    --blender) blender=true ;;
+    *) echo "Usage: scripts/check [--render] [--blender]" >&2; exit 2 ;;
+  esac
+done
+clang-format --dry-run --Werror src/*.hpp src/*.cpp tests/*.cpp
+python3 tests/test_export.py
+python3 tests/test_docs.py
+./scripts/build
+ctest --test-dir build --output-on-failure
+if "$blender"; then python3 tests/test_export.py --blender; fi
+if "$render"; then
+  mkdir -p .local/validation
+  ./build/lauder --assets assets/prototype --smoke --capture .local/validation/startup.png
+  ./build/lauder --assets assets/prototype --input-check
+  ./build/lauder --assets assets/prototype --replay --capture .local/validation/return.png
+fi
