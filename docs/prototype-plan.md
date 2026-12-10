@@ -4,7 +4,7 @@
 
 The maintainer authorised the C++/raylib Linux reset on 10 December 2026: one room, a doorway, a hero and a pursuing enemy, with direct Blender export. [ADR 0039](decisions/0039-linux-prototype.md) records the exact assignment and preservation boundary.
 
-The C++20 runtime, saved Blender scene, generated package and build/check commands are implemented. On 10 December 2026, `./scripts/check --render --blender` passed the complete local prototype check, including actual rendering and direct-export controls. No Linux release, merge, remote CI pass or external review is claimed.
+The C++20 runtime, saved Blender scene, generated package and build/check commands are implemented. On 10 December 2026, `./scripts/check --render --blender` passed the complete local prototype check, including actual rendering and direct-export controls. The Linux GitHub Actions check also passed on `cc58199` ([run](https://github.com/RonildoBraga/lauder/actions/runs/48469962193)); no release, merge or external review is claimed.
 
 The [walkthrough](gameplay-script.md) owns the short loop: collect the package in the room and return to the yard exit, avoiding or defeating the pursuer with Attack, Guard and Dodge. Walking/navigation use one horizontal plane, simplified collider boxes and a small grid. Ramps, multiple floors, a combat catalogue, further art and a general engine framework are outside this slice.
 
@@ -33,10 +33,10 @@ These checks establish the assigned prototype. Record results against the actual
 | Check | Evidence and current result |
 | --- | --- |
 | Direct export | Saved Blender 5.3.0 scene produces JSON, OBJ meshes and PNG sprites without the runtime. All nine export-contract tests pass with `--blender`; ordinary checks run six and explicitly skip the three Blender controls. |
-| Build | Release build with GCC 16.2.1, C++20 and pinned raylib 5.5 passes. |
+| Build | Release build with GCC 16.2.1, C++20 and pinned raylib 5.5 passes. A staged CMake installation also starts from an unrelated working directory. |
 | Simulation | Six behavioural groups pass: doorway/corner clearance, movement/height filtering, committed attack, Guard/Dodge/Pause/Retry, mission/pursuit and fixed-step cadence. |
 | Actual exported scene | Collision and doorway path, malformed/missing package rejection and the ordinary-command mission pass. Pursuit crosses the doorway; the enemy is defeated and the package returned in 666 frames with hero health 70. This is simulation evidence. |
-| Rendered startup / route | Actual graphics-context startup loads 26 visual owners. Rendered replay passes in 666 frames: doorway pursuit, defeated enemy, recovered/returned package and hero health 70. Startup, package and return captures were inspected for sprite/mesh agreement and cutaway restoration. |
+| Rendered startup / route | Actual graphics-context startup loads 26 visual owners. Rendered replay passes in 666 frames: doorway pursuit, defeated enemy, recovered/returned package and hero health 70. Startup, doorway, package and return captures were inspected for sprite/mesh agreement and cutaway restoration. |
 | Keyboard path | Synthetic events enter raylib's actual key-state/polling path. Movement, Pause, held-F suppression, opposing A+D neutral-release handling, fresh attack/movement and Retry pass. This is not a physical keyboard or manual focus-loss test. |
 | Source authoring/publication | Real Blender controls pass for temporary source edits changing both visual/collision data, actor origin/pose/privacy handling and refusal to overwrite unrelated output. The canonical scene is preserved. |
 
@@ -52,4 +52,4 @@ The next useful step is human play of this short route: assess doorway readabili
 
 ## Preservation
 
-The previous main tree remains at `def15c97a360c7e94546c60b65a1f748a02df44b`, also named by local tag `milestone/apple-before-linux-2026-12-10`; see [history](history/README.md). Existing issues, PRs, branches and worktrees remain untouched. Their old test results and review requests are historical context, not acceptance of the new runtime.
+The previous main tree remains at `def15c97a360c7e94546c60b65a1f748a02df44b`, also named by the pushed tag `milestone/apple-before-linux-2026-12-10`; see [history](history/README.md). Existing issues, PRs, branches and worktrees remain untouched. Their old test results and review requests are historical context, not acceptance of the new runtime.

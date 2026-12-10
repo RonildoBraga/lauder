@@ -7,3 +7,6 @@
 *.obj text eol=lf
 *.blend filter=lfs diff=lfs merge=lfs -text
 # Add an explicit LFS path for generated images larger than 1 MiB.
+
+# Review the exporter/source; these reproducible products are generated.
+assets/prototype/** linguist-generated=true
