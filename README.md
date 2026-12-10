@@ -2,18 +2,45 @@
 
 A small Linux game prototype in C++20 and raylib, with a fixed isometric camera and Blender-authored 3D geometry presented through baked sprites.
 
+## Run the game
+
+Open a terminal in the repository's `lauder` folder and run:
+
+```sh
+./scripts/run
+```
+
+This builds the game in `build/` and opens its window with the included scene and sprites. The first build needs internet access to download the pinned dependencies. Blender is only needed to edit or export the scene; it does not need to be open to play.
+
+You need a Linux graphical desktop, a C++20 compiler, CMake 3.24 or later, Ninja, and OpenGL/X11 development libraries. Wayland desktops need XWayland. See [build prerequisites](CONTRIBUTING.md#build-and-run) for package lists.
+
+Collect the gold package inside the room and return to the yard exit while avoiding or defeating the enemy.
+
+| Action | Key |
+| --- | --- |
+| Move | WASD or arrow keys |
+| Attack | F |
+| Guard | Hold Q |
+| Dodge | Space |
+| Pause / resume | Escape |
+| Restart the run | R |
+| Toggle sound | M |
+| Show collision/navigation | F1 |
+| Quit from Pause or an outcome screen | X |
+
+Closing the window also quits. Switching away from the game pauses it automatically: return to the window, release held movement/action keys, then press Escape to resume. Gamepad bindings exist but have not been tested with physical hardware; see the [full input table](docs/prototype-plan.md#input).
+
 ## Current prototype
 
 The prototype contains one room, a doorway, a hero and a pursuing enemy. Blender owns editable geometry and poses; the runtime owns input, collision, pursuit and simulation. [ADR 0039](docs/decisions/0039-linux-prototype.md) records the decision.
 
 The room, sprite renderer, movement/combat rules and package-return loop are implemented. The Linux build, direct-export checks, rendered mission replay and automated keyboard-path checks pass. The maintainer also confirmed basic local operation on 10 December 2026. The [prototype plan](docs/prototype-plan.md) records the evidence and remaining play/hardware evaluation.
 
+To run development checks (formatting, assets, documentation, build and tests):
+
 ```sh
-./scripts/run
 ./scripts/check
 ```
-
-Move with WASD/arrows, attack with F, hold Q to guard, dodge with Space, pause with Escape and retry with R. M toggles sound, F1 shows collision/navigation, and X quits from Pause or an outcome screen. Gamepad bindings exist but have not been tested with physical hardware.
 
 ## Layout
 
