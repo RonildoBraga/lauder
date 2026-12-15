@@ -55,6 +55,10 @@ masks and lighting assets. See the [asset workflow](docs/asset-library.md) for s
 verification, rebuilding, export and adding new assets. Large source files use
 Git LFS; normal game builds use the committed exports.
 
+The [Desert Sanctum study](blender/studies/desert-sanctum/README.md) includes the
+editable cliff guardian, desert gate and three Blender renders. It is a separate
+art study. The playable demo uses the one-room layout.
+
 To run development checks (formatting, assets, documentation, build and tests):
 
 ```sh

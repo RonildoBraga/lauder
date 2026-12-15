@@ -56,7 +56,7 @@ and provenance. The reusable workflow is in [asset library](asset-library.md).
 | Runtime validation | All three CTest executables pass, including bounded GLB/HDR/material negative controls. Formatting and document links pass. |
 | Render and gameplay | Clear/warm startup captures inspected against Blender: matching camera and geometry, visible texture/normal response, reflections and sun shadows. Normal-map orientation, nearest-filter stippling and shadow acne were corrected before acceptance. Warm replay completes in 666 frames, hero health 70, enemy defeated and package returned. Pickup disappearance and cutaway inspected. |
 | Regression | Full `scripts/check --render --blender` passes: original prototype startup, synthetic keyboard path, mission and saved-source controls also pass. Canonical `prototype.blend` remains byte-identical. |
-| Separate desert study | The kit was applied to a new saved study version. Both HDR lighting comparisons and a 35°/45° orthographic view were rendered on OptiX. The original authored study was preserved. Private artwork and captures remain outside the repository. |
+| Separate desert study | Both HDR lighting comparisons and a 35°/45° orthographic view were rendered on OptiX. The [finished guardian study](../blender/studies/desert-sanctum/README.md) includes the editable scene and three final renders. Earlier versions and scratch captures remain local. |
 
 This proof uses the existing room route, not the large desert monument as a playable
 level. Blender uses Standard display mapping in lookdev and AgX in the separate
