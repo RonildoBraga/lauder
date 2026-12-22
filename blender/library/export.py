@@ -75,6 +75,10 @@ def read_glb(path):
     for material in document.get("materials", []):
         if material.get("alphaMode", "OPAQUE") != "OPAQUE":
             raise ValueError("Only opaque GLB materials are supported")
+        if material.get("doubleSided", False):
+            raise ValueError("Two-sided GLB materials are unsupported. Enable backface culling in Blender.")
+        if "emissiveTexture" in material or any(material.get("emissiveFactor", [])):
+            raise ValueError("Emissive GLB materials are unsupported. Remove emission in Blender.")
     return document
 
 

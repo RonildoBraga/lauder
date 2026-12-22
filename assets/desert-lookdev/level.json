@@ -453,7 +453,7 @@
   "source": {
     "file": "blender/library/lookdev.blend",
     "sha256": "ec0d70860b445a0b105d7e7c5bbaf0a2ba1f2c66369262e482038ab8fbe8fb9f",
-    "exporter_sha256": "cfcaac06df51875212968a3bcb2d19184413e122ccab05fd87603437d2b3b2fb",
+    "exporter_sha256": "198ffbfef4cf62fa909d49dec3ddb8b2c1a70d6cc0bfcbea2bcd2fceaf6711b8",
     "blender": "5.3.0",
     "prototype_exporter_sha256": "0500de0da77850fc0fd49070d367c1b02cbb22d7aec2281f525b0d43bbcaa6fc",
     "license": "MIT original geometry; CC0-1.0 scanned materials and lighting",

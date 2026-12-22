@@ -102,6 +102,16 @@ class EmbeddedModelTests(unittest.TestCase):
     def test_accepts_self_contained_textured_triangle(self):
         document, binary = minimal_glb()
         self.assertEqual(self.read(document, binary), document)
+        document["materials"][0].update(doubleSided=False, emissiveFactor=[0, 0, 0])
+        self.assertEqual(self.read(document, binary), document)
+
+    def test_rejects_two_sided_and_emissive_materials(self):
+        for edit in ({"doubleSided": True}, {"emissiveTexture": {"index": 0}}, {"emissiveFactor": [0, 0.2, 0]}):
+            with self.subTest(edit=edit):
+                document, binary = minimal_glb()
+                document["materials"][0].update(edit)
+                with self.assertRaises(ValueError):
+                    self.read(document, binary)
 
     def test_rejects_external_images_buffers_and_unsupported_materials(self):
         original, binary = minimal_glb()
@@ -280,28 +290,35 @@ class SavedBlenderTests(unittest.TestCase):
                 if visual["id"] == "desert-static":
                     self.assertTrue(model.get("images"), "static environment must contain its textures")
                     self.assertTrue(any("normalTexture" in material for material in model["materials"]))
-            # An actual authored UV omission must fail before replacing the
-            # last usable package, not merely pass the mocked failure boundary.
+            # Reject incompatible Blender edits before replacing the last usable package.
             before = inventory(output)
+            edits = {
+                "needs authored UV0": (
+                    "obj = next(o for o in bpy.data.collections['Room'].objects "
+                    "if o.type == 'MESH' and o.data.uv_layers)\n"
+                    "for layer in list(obj.data.uv_layers):\n"
+                    "    obj.data.uv_layers.remove(layer)\n"),
+                "Two-sided GLB materials": (
+                    "bpy.data.objects['package'].active_material.use_backface_culling = False\n"),
+            }
             broken = Path(directory) / "broken.blend"
-            mutation = Path(directory) / "remove_uv.py"
-            mutation.write_text(
-                "import bpy\n"
-                f"bpy.ops.wm.open_mainfile(filepath={str(SOURCE)!r})\n"
-                "obj = next(o for o in bpy.data.collections['Room'].objects "
-                "if o.type == 'MESH' and o.data.uv_layers)\n"
-                "for layer in list(obj.data.uv_layers):\n"
-                "    obj.data.uv_layers.remove(layer)\n"
-                f"bpy.ops.wm.save_as_mainfile(filepath={str(broken)!r}, compress=True)\n")
-            edit = subprocess.run(command[:6] + [str(mutation)], capture_output=True, text=True, timeout=90)
-            self.assertEqual(edit.returncode, 0, edit.stdout + edit.stderr)
+            mutation = Path(directory) / "edit_source.py"
             changed_command = command.copy()
             changed_command[changed_command.index("--source") + 1] = str(broken)
-            failed = subprocess.run(changed_command, capture_output=True, text=True, timeout=240)
-            self.assertNotEqual(failed.returncode, 0)
-            self.assertIn("needs authored UV0", failed.stdout + failed.stderr)
-            self.assertEqual(inventory(output), before)
-            self.assertEqual(sha(SOURCE), source_hash)
+            for error, change in edits.items():
+                with self.subTest(error=error):
+                    mutation.write_text(
+                        "import bpy\n"
+                        f"bpy.ops.wm.open_mainfile(filepath={str(SOURCE)!r})\n"
+                        f"{change}"
+                        f"bpy.ops.wm.save_as_mainfile(filepath={str(broken)!r}, compress=True)\n")
+                    edit = subprocess.run(command[:6] + [str(mutation)], capture_output=True, text=True, timeout=90)
+                    self.assertEqual(edit.returncode, 0, edit.stdout + edit.stderr)
+                    failed = subprocess.run(changed_command, capture_output=True, text=True, timeout=240)
+                    self.assertNotEqual(failed.returncode, 0)
+                    self.assertIn(error, failed.stdout + failed.stderr)
+                    self.assertEqual(inventory(output), before)
+                    self.assertEqual(sha(SOURCE), source_hash)
 
 
 if __name__ == "__main__":
