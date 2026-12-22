@@ -55,9 +55,13 @@ masks and lighting assets. See the [asset workflow](docs/asset-library.md) for s
 verification, rebuilding, export and adding new assets. Large source files use
 Git LFS; normal game builds use the committed exports.
 
-The [Desert Sanctum study](blender/studies/desert-sanctum/README.md) includes the
-editable cliff guardian, desert gate and three Blender renders. It is a separate
-art study. The playable demo uses the one-room layout.
+## The Buried Gate
+
+The [Desert Sanctum study](blender/studies/desert-sanctum/README.md) pairs one
+editable Blender scene with its [isometric concept painting](blender/studies/desert-sanctum/the-buried-gate-isometric.png).
+The painting guides the next art pass. The playable demo uses the one-room layout.
+
+## Development checks
 
 To run development checks (formatting, assets, documentation, build and tests):
 
@@ -72,6 +76,7 @@ src/                 Game-specific C++ runtime
 tests/               Simulation and asset-contract checks
 blender/prototype/   Saved source scene and direct exporter
 blender/library/     Curated desert assets, lighting and material lookdev
+blender/studies/     The Buried Gate scene and isometric concept
 assets/prototype/    Generated 3D meshes and spatial data
 assets/desert-lookdev/ Generated textured scene and HDR lighting
 scripts/             build, run, export and check entry points
