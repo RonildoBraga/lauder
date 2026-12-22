@@ -20,9 +20,10 @@ import unittest
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
-EXPORTER = ROOT / "blender/library/export.py"
-SOURCE = ROOT / "blender/library/lookdev.blend"
-ASSETS = ROOT / "assets/desert-lookdev"
+STUDY = ROOT / "blender/studies/desert-sanctum"
+EXPORTER = STUDY / "export.py"
+SOURCE = STUDY / "the-buried-gate.blend"
+ASSETS = ROOT / "assets/buried-gate"
 RUN_BLENDER = "--blender" in sys.argv
 if RUN_BLENDER:
     sys.argv.remove("--blender")
@@ -32,7 +33,7 @@ if RUN_BLENDER:
 BPy = types.SimpleNamespace(ops=types.SimpleNamespace(wm=types.SimpleNamespace(open_mainfile=mock.Mock())))
 SPEC = importlib.util.spec_from_file_location("material_export", EXPORTER)
 EXPORT = importlib.util.module_from_spec(SPEC)
-with mock.patch.dict(sys.modules, {"bpy": BPy, "mathutils": types.SimpleNamespace(Matrix=None)}):
+with mock.patch.dict(sys.modules, {"bpy": BPy}):
     SPEC.loader.exec_module(EXPORT)
 
 
@@ -49,7 +50,7 @@ def package(path, content=b"old generated content"):
     mesh = path / "meshes/test.glb"
     mesh.parent.mkdir(exist_ok=True)
     mesh.write_bytes(content)
-    (path / "level.json").write_text(json.dumps({"version": 3, "generator": EXPORT.GENERATOR,
+    (path / "level.json").write_text(json.dumps({"version": 5, "generator": EXPORT.GENERATOR,
                                                 "files": {"meshes/test.glb": sha(mesh)}}))
 
 
@@ -145,6 +146,20 @@ class PublicationTests(unittest.TestCase):
         with mock.patch.object(sys, "argv", argv), mock.patch.object(EXPORT, "export", side_effect=export_side_effect):
             EXPORT.main()
 
+    def test_only_a_known_previous_gate_package_can_be_upgraded(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            package(output)
+            manifest = output / "level.json"
+            previous = json.loads(manifest.read_text())
+            previous.update(version=4, generator="lauder-buried-gate-v4")
+            manifest.write_text(json.dumps(previous))
+            EXPORT.validate_output(output)
+            previous["generator"] = "another-scene"
+            manifest.write_text(json.dumps(previous))
+            with self.assertRaisesRegex(ValueError, "unrelated output"):
+                EXPORT.validate_output(output)
+
     def test_unrelated_files_directories_and_symlinks_are_preserved(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -166,6 +181,13 @@ class PublicationTests(unittest.TestCase):
             linked.symlink_to(output, target_is_directory=True)
             with self.assertRaises(ValueError):
                 EXPORT.validate_output(linked)
+            mesh = output / "meshes/test.glb"
+            target = root / "notes.txt"
+            mesh.rename(target)
+            mesh.symlink_to(target)
+            with self.assertRaises(ValueError):
+                EXPORT.validate_output(output)
+            self.assertTrue(mesh.is_symlink())
             self.assertEqual(inventory(output), before)
 
     def test_failed_staging_or_final_rename_preserves_previous_package(self):
@@ -179,9 +201,9 @@ class PublicationTests(unittest.TestCase):
 
             def failed(staged, _source, _source_hash):
                 package(staged, b"incomplete next package")
-                raise ValueError("authored UV validation failed")
+                raise ValueError("game marker validation failed")
 
-            with self.assertRaisesRegex(ValueError, "UV validation"):
+            with self.assertRaisesRegex(ValueError, "marker validation"):
                 self.invoke(source, output, failed)
             self.assertEqual(inventory(output), before)
             replace = EXPORT.os.replace
@@ -235,86 +257,81 @@ class PublicationTests(unittest.TestCase):
 
 
 class PublishedPackageTests(unittest.TestCase):
-    def test_published_package_matches_saved_source_exporter_and_embedded_files(self):
-        manifest = json.loads((ASSETS / "level.json").read_text())
-        self.assertEqual(manifest["version"], 3)
+    def check_package(self, output):
+        manifest = json.loads((output / "level.json").read_text())
+        self.assertEqual(manifest["version"], 5)
         self.assertEqual(manifest["generator"], EXPORT.GENERATOR)
-        self.assertEqual(manifest["source"]["sha256"], sha(SOURCE))
-        self.assertEqual(manifest["source"]["exporter_sha256"], sha(EXPORTER))
-        self.assertEqual(manifest["source"]["prototype_exporter_sha256"], sha(ROOT / "blender/prototype/export.py"))
-        self.assertEqual(manifest["source"]["catalog_sha256"], sha(ROOT / "blender/library/catalog.json"))
-        self.assertEqual(manifest["files"], {k: v for k, v in inventory(ASSETS).items() if k != "level.json"})
-        self.assertNotIn(str(ROOT), (ASSETS / "level.json").read_text())
-        for visual in manifest["visuals"]:
-            model = EXPORT.read_glb(ASSETS / visual["mesh"])
-            self.assertTrue(model["materials"])
-            if visual["id"] == "desert-static":
-                self.assertTrue(model.get("images"), "static environment must contain its textures")
-        self.assertTrue({"package", "package_band"} <= {v["id"] for v in manifest["visuals"]},
-                        "collectible visuals must remain individually hideable")
+        source = manifest["source"]
+        self.assertEqual(source["sha256"], sha(SOURCE))
+        self.assertEqual(source["exporter_sha256"], sha(EXPORTER))
+        self.assertEqual(source["actors_sha256"], sha(STUDY / "actors.py"))
+        self.assertEqual(source["geometry_sha256"], sha(STUDY / "geometry.py"))
+        self.assertEqual(source["catalog_sha256"], sha(ROOT / "blender/library/catalog.json"))
+        self.assertEqual(manifest["files"], {k: v for k, v in inventory(output).items() if k != "level.json"})
+        self.assertNotIn(str(ROOT), (output / "level.json").read_text())
+        self.assertEqual(set(manifest["lighting"]), {"clear", "warm"})
         for settings in manifest["lighting"].values():
             relative = settings["environment"]
-            self.assertEqual(sha(ASSETS / relative), sha(SOURCE.parent / relative))
+            self.assertEqual(sha(output / relative), sha(ROOT / "blender/library" / relative))
+        groups = {entry["id"]: entry["mesh"] for entry in manifest["visuals"]}
+        self.assertEqual(len(groups), len(manifest["visuals"]))
+        self.assertTrue({"sand", "cliff", "gate", "moon", "sun", "package"} <= groups.keys())
+        self.assertEqual(len(set(groups.values())), len(groups), "pickup must have its own mesh")
+        for name, mesh in groups.items():
+            self.assertEqual(Path(mesh).suffix, ".glb")
+            model = EXPORT.read_glb(output / mesh)
+            self.assertTrue(model["materials"])
+            if name in {"sand", "cliff"}:
+                self.assertTrue(model.get("images"), f"{name} must contain its textures")
+                self.assertTrue(any("normalTexture" in material for material in model["materials"]))
 
+    def test_published_package_matches_saved_source_exporter_and_embedded_files(self):
+        self.check_package(ASSETS)
 
-class SavedBlenderTests(unittest.TestCase):
     @unittest.skipUnless(RUN_BLENDER, "use --blender for actual saved-source export")
-    def test_actual_export_embeds_materials_records_hashes_and_does_not_save_source(self):
+    def test_staged_export_preserves_previous_package_on_incompatible_edits(self):
         self.assertIsNotNone(shutil.which("blender"))
-        self.assertTrue(SOURCE.is_file(), "build the saved material lookdev scene first")
         source_hash = sha(SOURCE)
         with tempfile.TemporaryDirectory(prefix="lauder-material-export-test-") as directory:
             output = Path(directory) / "package"
-            command = ["blender", "--background", "--factory-startup", "--python-exit-code", "1",
-                       "--python", str(EXPORTER), "--", "--source", str(SOURCE), "--output", str(output)]
-            result = subprocess.run(command, capture_output=True, text=True, timeout=240)
+            # Exercise a successful replacement, not just first-time publication.
+            package(output)
+            command = [ROOT / "scripts/export", "--output", output]
+            result = subprocess.run(command, capture_output=True, text=True, timeout=300)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertEqual(sha(SOURCE), source_hash)
-            manifest = json.loads((output / "level.json").read_text())
-            self.assertEqual(manifest["version"], 3)
-            self.assertEqual(manifest["source"]["sha256"], source_hash)
-            self.assertEqual(manifest["source"]["exporter_sha256"], sha(EXPORTER))
-            self.assertEqual(manifest["source"]["prototype_exporter_sha256"], sha(ROOT / "blender/prototype/export.py"))
-            self.assertEqual(manifest["source"]["catalog_sha256"], sha(ROOT / "blender/library/catalog.json"))
-            self.assertEqual(manifest["files"], {k: v for k, v in inventory(output).items() if k != "level.json"})
-            self.assertNotIn(str(ROOT), (output / "level.json").read_text())
-            self.assertEqual(set(manifest["lighting"]), {"clear", "warm"})
-            for settings in manifest["lighting"].values():
-                self.assertIn(settings["environment"], manifest["files"])
-            self.assertTrue(manifest["visuals"])
-            for visual in manifest["visuals"]:
-                path = output / visual["mesh"]
-                self.assertEqual(path.suffix, ".glb")
-                model = EXPORT.read_glb(path)
-                self.assertTrue(model["materials"])
-                if visual["id"] == "desert-static":
-                    self.assertTrue(model.get("images"), "static environment must contain its textures")
-                    self.assertTrue(any("normalTexture" in material for material in model["materials"]))
-            # Reject incompatible Blender edits before replacing the last usable package.
+            self.check_package(output)
             before = inventory(output)
             edits = {
-                "needs authored UV0": (
-                    "obj = next(o for o in bpy.data.collections['Room'].objects "
-                    "if o.type == 'MESH' and o.data.uv_layers)\n"
-                    "for layer in list(obj.data.uv_layers):\n"
-                    "    obj.data.uv_layers.remove(layer)\n"),
-                "Two-sided GLB materials": (
-                    "bpy.data.objects['package'].active_material.use_backface_culling = False\n"),
+                "perspective camera": "bpy.context.scene.camera.data.type = 'ORTHO'",
+                "towards the arch": "bpy.context.scene.camera.rotation_euler = (1.0, 0, 3.14)",
+                "camera lens shift": "bpy.context.scene.camera.data.shift_y = .2",
+                "camera without roll": (
+                    "from mathutils import Matrix\n"
+                    "camera = bpy.context.scene.camera\n"
+                    "camera.matrix_world = camera.matrix_world @ Matrix.Rotation(.15, 4, 'Z')"),
+                "goal, exit and collision markers": (
+                    "goal = next(o for o in bpy.context.scene.objects if o.get('game_marker') == 'goal')\n"
+                    "del goal['game_marker']"),
+                "Two-sided material": (
+                    "sand = next(o for o in bpy.context.scene.objects if o.get('game_group') == 'sand')\n"
+                    "sand.active_material.use_backface_culling = False"),
             }
             broken = Path(directory) / "broken.blend"
             mutation = Path(directory) / "edit_source.py"
-            changed_command = command.copy()
-            changed_command[changed_command.index("--source") + 1] = str(broken)
             for error, change in edits.items():
                 with self.subTest(error=error):
                     mutation.write_text(
                         "import bpy\n"
-                        f"bpy.ops.wm.open_mainfile(filepath={str(SOURCE)!r})\n"
-                        f"{change}"
-                        f"bpy.ops.wm.save_as_mainfile(filepath={str(broken)!r}, compress=True)\n")
-                    edit = subprocess.run(command[:6] + [str(mutation)], capture_output=True, text=True, timeout=90)
+                        f"{change}\n"
+                        f"bpy.ops.wm.save_as_mainfile(filepath={str(broken)!r}, copy=True, "
+                        "compress=True, relative_remap=False)\n")
+                    edit = subprocess.run(["blender", "--background", "--factory-startup", "--disable-autoexec",
+                                           SOURCE, "--python-exit-code", "1", "--python", mutation],
+                                          capture_output=True, text=True, timeout=90)
                     self.assertEqual(edit.returncode, 0, edit.stdout + edit.stderr)
-                    failed = subprocess.run(changed_command, capture_output=True, text=True, timeout=240)
+                    failed = subprocess.run([*command, "--source", broken],
+                                            capture_output=True, text=True, timeout=300)
                     self.assertNotEqual(failed.returncode, 0)
                     self.assertIn(error, failed.stdout + failed.stderr)
                     self.assertEqual(inventory(output), before)

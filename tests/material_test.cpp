@@ -142,6 +142,12 @@ int main(int argc, char** argv) {
     manifestReject("invalid sun vector",
                    [](Json& j) { j["lighting"]["clear"]["sun_direction"] = {0, 0, 0}; });
     manifestReject("invalid strength", [](Json& j) { j["lighting"]["clear"]["strength"] = -1; });
+    manifestReject("excessive gate lights", [](Json& j) {
+      const auto light = j["lights"].at(0);
+      for (int i = 0; i < 13; ++i) j["lights"].push_back(light);
+    });
+    manifestReject("negative gate light energy", [](Json& j) { j["lights"][0]["energy"][2] = -1; });
+    manifestReject("invalid spotlight cone", [](Json& j) { j["lights"][0]["inner"] = 2; });
     manifestReject("unknown default preset", [](Json& j) { j["default_lighting"] = "missing"; });
     std::cout << "Material package PASS: actual GLB slots/maps, two HDR presets, bounded malformed "
                  "inputs\n";

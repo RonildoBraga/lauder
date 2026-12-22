@@ -10,7 +10,6 @@ struct Visual {
   std::string id;
   std::filesystem::path mesh;
   Vec3 position;
-  bool cutaway = false;
 };
 struct PoseFrame {
   std::string clip;
@@ -23,14 +22,18 @@ struct Lighting {
   float rotation = 0, strength = 1, exposure = 0, sunEnergy = 1, ambientClamp = 4,
         shadowExtent = 32;
 };
+struct LocalLight {
+  Vec3 position, axis, energy;
+  float outer, inner;
+};
 struct Package {
-  Vec3 cameraTarget{0, .15f, 1};
+  std::vector<LocalLight> lights;
+  Vec3 cameraPosition, cameraTarget;
   std::map<std::string, Lighting> lighting;
   std::string defaultLighting;
   Scene scene;
-  float pitch = 35;
-  float yaw = 45;
-  float verticalSize = 15;
+  float verticalFov = 0;
+  float aspect = 0;
   Aabb3 roomBounds;
   std::vector<Visual> visuals;
   std::vector<PoseFrame> heroFrames;

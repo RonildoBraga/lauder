@@ -12,7 +12,7 @@ Do not turn a target or proposal into an implemented or agreed fact. Keep curren
 
 ## Stay within the task
 
-The current direction is a small C++20/raylib Linux runtime with direct Blender export and full 3D rendering from a fixed isometric camera. [ADR 0040](docs/decisions/0040-full-3d-isometric.md) replaces baked sprite presentation. Preserve the assigned one-room scope. Blender owns editable geometry; runtime systems own gameplay. Use simple shapes and colours. Further art and features require an assignment and a demonstrated need.
+The current direction is a small C++20/raylib Linux runtime with direct Blender export and full 3D rendering. [ADR 0043](docs/decisions/0043-perspective-camera.md) selects a tracking perspective camera for The Buried Gate. [ADR 0040](docs/decisions/0040-full-3d-isometric.md) replaces baked sprite presentation. Preserve the assigned one-room scope. Blender owns editable geometry; runtime systems own gameplay. Use simple shapes and colours. Further art and features require an assignment and a demonstrated need.
 
 Keep changes small and concrete. Do not introduce a general engine, editor, ECS, plugin system or dependency without a present requirement. Do not restore retired projects or superseded tools. Historical story foundations and proposals remain distinct; neither is a current implementation assignment.
 

@@ -25,9 +25,8 @@ if "$blender"; then
 fi
 if "$render"; then
   mkdir -p .local/validation
-  ./build/lauder --assets assets/prototype --smoke --capture .local/validation/startup.png
-  ./build/lauder --assets assets/prototype --input-check
-  ./build/lauder --assets assets/prototype --replay --capture .local/validation/return.png
-  ./build/lauder --assets assets/desert-lookdev --lighting clear --smoke --capture .local/validation/materials/clear.png
-  ./build/lauder --assets assets/desert-lookdev --lighting warm --replay --capture .local/validation/materials/warm-return.png
+  ./build/lauder --smoke --capture .local/validation/startup.png
+  ./build/lauder --input-check
+  ./build/lauder --lighting clear --smoke --capture .local/validation/clear.png
+  ./build/lauder --replay --capture .local/validation/return.png
 fi

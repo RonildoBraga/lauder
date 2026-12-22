@@ -20,6 +20,14 @@ struct Aabb3 {
   Vec3 max;
 };
 
+struct Terrain {
+  Vec2 origin;
+  float step = 0;
+  int columns = 0;
+  int rows = 0;
+  std::vector<float> heights;  // Each row runs along +X. Rows advance along +Z.
+};
+
 struct Scene {
   Aabb3 bounds;
   std::vector<Aabb3> colliders;
@@ -31,6 +39,7 @@ struct Scene {
   bool enemyEnabled = true;
   float packageRadius = 0.6f;
   float exitRadius = 0.75f;
+  Terrain terrain;
 };
 
 enum class Action { Idle, AttackWindup, AttackActive, AttackRecovery, Dodge };
@@ -52,6 +61,9 @@ struct Input {
   bool guardHeld = false;
   bool dodgePressed = false;
 };
+
+// Visual ground contact uses the sampled terrain. Gameplay stays in the XZ plane.
+float groundHeight(const Scene& scene, Vec2 position);
 
 // Shared by movement and navigation. Floors and geometry above body height do
 // not obstruct a ground actor; render geometry has no collision authority.

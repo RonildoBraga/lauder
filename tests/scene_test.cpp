@@ -8,14 +8,16 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
-#include <regex>
+#include <nlohmann/json.hpp>
 #include <stdexcept>
 #include <string>
 
+#include "camera.hpp"
 #include "mesh_data.hpp"
 
 namespace {
 using namespace lauder;
+using Json = nlohmann::json;
 namespace fs = std::filesystem;
 
 void expect(bool condition, const std::string& message) {
@@ -27,22 +29,90 @@ Vec2 direction(Vec2 from, Vec2 to) {
   return span > 0.001f ? Vec2{(to.x - from.x) / span, (to.z - from.z) / span} : Vec2{};
 }
 
+void cameraFraming(const Package& package) {
+  const auto& scene = package.scene;
+  auto opening = gateView(package, scene.heroSpawn, 1280, 720).camera;
+  expect(opening.projection == CAMERA_PERSPECTIVE && std::abs(opening.fovy - 43) < .01f &&
+             std::abs(package.aspect - 16.f / 9.f) < .001f &&
+             std::abs(opening.position.x - 1.8f) < .01f &&
+             std::abs(opening.position.y - 13.5f) < .01f &&
+             std::abs(opening.position.z - 31.5f) < .01f &&
+             std::abs(opening.target.x - 4.55f) < .01f &&
+             std::abs(opening.target.y - 4.9f) < .01f && std::abs(opening.target.z) < .01f,
+         "the opening perspective must match the Blender camera and lens");
+
+  Vec2 forward = cameraMovement(package, 0, 1);
+  Vec2 right = cameraMovement(package, 1, 0);
+  expect(std::abs(std::hypot(forward.x, forward.z) - 1) < .0001f &&
+             std::abs(std::hypot(right.x, right.z) - 1) < .0001f &&
+             std::abs(forward.x * right.x + forward.z * right.z) < .0001f && forward.z < 0 &&
+             right.x > 0,
+         "controls must use the level camera heading");
+
+  // raylib's projection helper uses only CPU math. Check both objectives and
+  // the full character on the route, including the edges of the pass.
+  for (auto [width, height] : {std::pair{1280, 720}, {960, 720}, {960, 1280}, {1920, 800}}) {
+    for (int row = 0; row < scene.terrain.rows; row += 5)
+      for (int col = 0; col < scene.terrain.columns; col += 5) {
+        Vec2 hero{scene.terrain.origin.x + col * scene.terrain.step,
+                  scene.terrain.origin.z + row * scene.terrain.step};
+        if (!circleClear(scene, hero)) continue;
+        const auto view = gateView(package, hero, width, height);
+        const auto& cam = view.camera;
+        expect(view.width <= width && view.height <= height && view.width <= view.height * 2 &&
+                   view.width * 3 >= view.height * 4,
+               "scene viewport must fit the window and stay within the authored cliff");
+
+        float dx = cam.target.x - cam.position.x, dz = cam.target.z - cam.position.z;
+        expect(std::abs(dx * forward.z - dz * forward.x) < .001f &&
+                   dx * forward.x + dz * forward.z > 0,
+               "tracking must keep its horizontal heading");
+        auto visible = [&](Vec2 p, float lift) {
+          auto pixel =
+              GetWorldToScreenEx({p.x, groundHeight(scene, p) + lift, p.z}, cam, width, height);
+          return std::abs(pixel.x - width / 2.f) < view.width * .49f &&
+                 std::abs(pixel.y - height / 2.f) < view.height * .49f;
+        };
+        expect(visible(hero, 0) && visible(hero, 2) && visible(scene.packagePosition, 0) &&
+                   visible(scene.exitPosition, 0),
+               "the traveller and objectives must stay framed");
+      }
+  }
+  auto vault = gateView(package, scene.packagePosition, 1280, 720).camera;
+  expect(vault.position.z < opening.position.z && vault.target.y < opening.target.y &&
+             vault.fovy == opening.fovy,
+         "the approach should move closer without changing the lens");
+}
+
 void authoredGeometry(const Package& package) {
   const auto& scene = package.scene;
-  expect(circleClear(scene, {0, 3.5f}),
-         "actual doorway must admit the complete actor body under its lintel");
-  expect(!circleClear(scene, {0.9f, 3.5f}),
-         "door jamb must reject a body whose center fits but radius does not");
-  expect(!circleClear(scene, {2, 3.5f}), "actual front wall must obstruct the body");
-  const Vec2 passed = moveCircle(scene, {0, 5.5f}, {0, -3});
-  expect(passed.z < 2.6f, "exported doorway must permit actual movement into the room");
-  const Vec2 blocked = moveCircle(scene, {2, 5.5f}, {0, -3});
-  expect(blocked.z > 3.9f, "the adjacent wall must stop the same movement");
+  const auto& vault = package.roomBounds;
+  expect(distance(scene.heroSpawn, {5.2f, 10.2f}) < .01f &&
+             distance(scene.heroSpawn, scene.exitPosition) < .01f,
+         "the mission must begin and end on the dune beneath the gate");
+  const auto& grid = scene.terrain;
+  expect(grid.columns == 161 && grid.rows == 161 && std::abs(grid.step - .1f) < .0001f &&
+             distance(grid.origin, {-3, -3}) < .001f,
+         "the exported sand must cover the playable square at ten-centimetre intervals");
+  // Independent downward rays in Blender hit the sand, worn paving and vault floor.
+  expect(std::abs(groundHeight(scene, scene.heroSpawn) - .127f) < .03f &&
+             std::abs(groundHeight(scene, {5, 3}) - .052f) < .03f &&
+             std::abs(groundHeight(scene, scene.enemySpawn) - .141f) < .03f,
+         "terrain must follow the dune and paving along the playable route");
+  const float center = (vault.min.x + vault.max.x) * .5f;
+  const Vec2 passed = moveCircle(scene, {center, vault.max.z + 2}, {0, -3});
+  expect(passed.z < vault.max.z - .9f, "the gate must admit the complete actor under its arch");
+  expect(!circleClear(scene, {vault.min.x - 1, passed.z}) &&
+             !circleClear(scene, {vault.max.x + 1, passed.z}),
+         "the two cliffs must prevent entry beside the gate");
+  const Vec2 blocked = moveCircle(scene, passed, {-8, 0});
+  expect(blocked.x >= vault.min.x + Simulation::actorRadius - .01f && blocked.x < center - 1,
+         "the side of the vault must stop a whole body at the wall");
 
   const auto path = findPath(scene, scene.enemySpawn, scene.heroSpawn);
-  expect(!path.empty(), "authored enemy must have a path from the room into the yard");
+  expect(!path.empty(), "the enemy must have a path from the vault onto the sand");
   Vec2 position = scene.enemySpawn;
-  bool doorway = false;
+  bool crossedGate = false;
   for (Vec2 target : path) {
     for (int step = 0; step < 1000 && distance(position, target) > 0.005f; ++step) {
       const Vec2 heading = direction(position, target);
@@ -51,17 +121,18 @@ void authoredGeometry(const Package& package) {
       expect(distance(next, position) > 0.001f,
              "navigation path must remain executable by collision movement");
       expect(circleClear(scene, next), "every path sample must preserve body clearance");
-      if (next.z >= 3.3f && next.z <= 3.8f) {
-        expect(std::abs(next.x) <= 0.78f,
-               "enemy route must pass through the opening, never a jamb or wall");
-        doorway = true;
+      if (position.z < vault.max.z && next.z >= vault.max.z) {
+        expect(next.x >= vault.min.x + Simulation::actorRadius &&
+                   next.x <= vault.max.x - Simulation::actorRadius,
+               "the enemy must pass between the two sides of the arch");
+        crossedGate = true;
       }
       position = next;
     }
     expect(distance(position, target) <= 0.005f, "authored waypoint must be reached");
   }
-  expect(doorway && distance(position, scene.heroSpawn) < 0.01f,
-         "exported route must cross the doorway and reach the yard");
+  expect(crossedGate && distance(position, scene.heroSpawn) < 0.01f,
+         "the enemy route must cross the arch and reach the starting dune");
 }
 
 Input replayInput(const Simulation& simulation) {
@@ -84,12 +155,13 @@ Input replayInput(const Simulation& simulation) {
 
 void completeMission(const Package& package) {
   Simulation simulation(package.scene);
-  bool crossedDoor = false;
+  bool crossedGate = false;
   bool recoveredInside = false;
   int frames = 0;
   while (frames < 3600 && simulation.outcome() == Outcome::Playing) {
     simulation.update(replayInput(simulation), 1.0f / 60);
-    crossedDoor |= simulation.enemy().position.z > 3.9f;
+    crossedGate |=
+        simulation.enemy().position.z > package.roomBounds.max.z + Simulation::actorRadius;
     if (simulation.carryingPackage()) {
       const auto hero = simulation.hero().position;
       recoveredInside |= hero.x > package.roomBounds.min.x && hero.x < package.roomBounds.max.x &&
@@ -101,14 +173,20 @@ void completeMission(const Package& package) {
            "pursuer cannot penetrate authored scenery");
     ++frames;
   }
-  expect(crossedDoor, "ordinary enemy pursuit must cross into the yard before the fight");
+  expect(crossedGate, "enemy pursuit must cross onto the sand before the fight");
   expect(simulation.enemy().health == 0 && simulation.hero().health > 0,
          "ordinary attack commands must produce a survivable completed fight");
   expect(recoveredInside && simulation.carryingPackage() && simulation.outcome() == Outcome::Won,
          "ordinary movement must recover the package inside and return for a real mission win");
   std::cout << "Exported mission: " << frames
-            << " frames, doorway pursuit, enemy defeated, package returned, health "
+            << " frames, gate pursuit, enemy defeated, package returned, health "
             << simulation.hero().health << '\n';
+  simulation.retry();
+  expect(distance(simulation.hero().position, package.scene.heroSpawn) == 0 &&
+             distance(simulation.hero().facing, {0, -1}) == 0 &&
+             distance(simulation.enemy().position, package.scene.enemySpawn) == 0 &&
+             !simulation.carryingPackage() && simulation.outcome() == Outcome::Playing,
+         "retry must restore the gate approach and its defender");
 }
 
 struct ScratchPackage {
@@ -183,45 +261,64 @@ void invalidPackages(const fs::path& source, const Package& package) {
   write(scratch.root / "level.json", "{ broken JSON");
   rejects(scratch.root, "a corrupt JSON manifest");
 
-  const std::regex sample("\"sample\"\\s*:\\s*1([,\\s])");
-  const auto sparse = std::regex_replace(original, sample, "\"sample\": 99$1",
-                                         std::regex_constants::format_first_only);
-  expect(sparse != original, "sparse-frame fixture must mutate an actual nonzero animation sample");
-  write(scratch.root / "level.json", sparse);
-  rejects(scratch.root, "sparse animation samples that would hide the actor during playback");
-
-  const auto duplicate = std::regex_replace(original, sample, "\"sample\": 0$1",
-                                            std::regex_constants::format_first_only);
-  write(scratch.root / "level.json", duplicate);
-  rejects(scratch.root, "duplicate actor clip/sample pairs");
-
-  auto missingPose = original;
-  const auto clip = missingPose.find("\"clip\"");
-  expect(clip != std::string::npos, "missing-pose fixture must find an authored pose");
-  const auto start = missingPose.rfind('{', clip);
-  const auto end = missingPose.find('}', clip);
-  const auto comma = missingPose.find_first_not_of(" \n\r\t", end + 1);
-  expect(start != std::string::npos && end != std::string::npos && comma != std::string::npos &&
-             missingPose[comma] == ',',
-         "missing-pose fixture must remove one complete frame object");
-  missingPose.erase(start, comma - start + 1);
-  write(scratch.root / "level.json", missingPose);
-  rejects(scratch.root, "incomplete actor pose coverage");
-
-  const std::regex version("\"version\"\\s*:\\s*2([,\\s])");
-  const auto oldVersion = std::regex_replace(original, version, "\"version\": 1$1",
-                                             std::regex_constants::format_first_only);
-  expect(oldVersion != original, "version fixture must find the actual schema version");
-  write(scratch.root / "level.json", oldVersion);
-  rejects(scratch.root, "a retired sprite package version");
-
-  auto capturedPose = original;
-  capturedPose.insert(capturedPose.find("\"clip\""), "\"heading\":0,");
-  write(scratch.root / "level.json", capturedPose);
-  rejects(scratch.root, "sprite heading metadata relabelled as a full-3D pose");
+  const auto manifest = Json::parse(original);
+  auto rejectChange = [&](const char* reason, auto change) {
+    auto data = manifest;
+    change(data);
+    write(scratch.root / "level.json", data.dump());
+    rejects(scratch.root, reason);
+  };
+  rejectChange("a sparse animation sample",
+               [](Json& data) { data["actors"]["hero"]["frames"][0]["sample"] = 99; });
+  rejectChange("duplicate actor clip/sample pairs", [](Json& data) {
+    auto& frames = data["actors"]["hero"]["frames"];
+    frames[1] = frames[0];
+  });
+  rejectChange("incomplete actor pose coverage",
+               [](Json& data) { data["actors"]["hero"]["frames"].erase(0); });
+  rejectChange("sprite capture metadata in a pose",
+               [](Json& data) { data["actors"]["hero"]["frames"][0]["heading"] = 0; });
+  rejectChange("a retired package version", [](Json& data) { data["version"] = 3; });
+  rejectChange("an unknown generator", [](Json& data) { data["generator"] = "other"; });
+  rejectChange("the old camera", [](Json& data) { data["camera"]["projection"] = "orthographic"; });
+  rejectChange("a zero-length camera direction",
+               [](Json& data) { data["camera"]["target"] = data["camera"]["position"]; });
+  for (int fov : {0, 180})
+    rejectChange("an invalid perspective lens",
+                 [fov](Json& data) { data["camera"]["vertical_fov"] = fov; });
+  rejectChange("a reversed camera track",
+               [](Json& data) { data["goal"]["position"] = data["spawns"]["hero"]; });
+  rejectChange("a zero camera aspect", [](Json& data) { data["camera"]["aspect"] = 0; });
+  rejectChange("missing terrain", [](Json& data) { data.erase("terrain"); });
+  rejectChange("a truncated grid", [](Json& data) { data["terrain"]["heights"].erase(0); });
+  rejectChange("a non-numeric height", [](Json& data) { data["terrain"]["heights"][1] = true; });
+  rejectChange("an unbounded height", [](Json& data) { data["terrain"]["heights"][0] = 1e30; });
+  rejectChange("a fractional grid dimension", [](Json& data) { data["terrain"]["rows"] = 161.5; });
+  rejectChange("an oversized grid", [](Json& data) { data["terrain"]["columns"] = 4294967457ULL; });
+  rejectChange("zero grid spacing", [](Json& data) { data["terrain"]["step"] = 0; });
+  rejectChange("terrain outside the bounds",
+               [](Json& data) { data["terrain"]["origin"] = {0, 0}; });
+  rejectChange("partial terrain coverage", [](Json& data) { data["terrain"]["step"] = .05; });
+  rejectChange("a zero pickup radius", [](Json& data) { data["goal"]["radius"] = 0; });
+  // Leave a passable route from the dune to the package, but isolate one marker.
+  const Json wall = {{"min", {3, -1, -3}}, {"max", {3.5, 4, 13}}};
+  rejectChange("an unreachable sentry", [&](Json& data) {
+    data["colliders"] = Json::array({wall});
+    data["spawns"]["enemy"] = {2, 0, -1};
+  });
+  rejectChange("an unreachable return marker", [&](Json& data) {
+    data["colliders"] = Json::array({wall});
+    data["exit"]["position"] = {2, 0, -1};
+  });
+  rejectChange("a GLB actor pose", [](Json& data) {
+    data["actors"]["hero"]["frames"][0]["mesh"] = data["visuals"][0]["mesh"];
+  });
+  rejectChange("an OBJ scene visual", [](Json& data) {
+    data["visuals"][0]["mesh"] = data["actors"]["hero"]["frames"][0]["mesh"];
+  });
 
   write(scratch.root / "level.json", original);
-  const auto mesh = package.visuals.front().mesh.lexically_relative(source);
+  const auto mesh = package.heroFrames.front().mesh.lexically_relative(source);
   const auto meshPath = scratch.root / mesh;
   const auto originalMesh = read(source / mesh);
   expect(fs::is_symlink(meshPath), "corrupt-mesh fixture must only replace its own symlink");
@@ -237,7 +334,7 @@ void invalidPackages(const fs::path& source, const Package& package) {
              validTriangle.vertices[0].normal.y == 1,
          "bounded mesh reader must preserve positions, linear colours and normal references");
   expect(loadPackage(scratch.root).heroFrames.size() == 9,
-         "coloured meshes without UVs or image assets must form a playable package");
+         "actor poses may use vertex colours without UVs or image assets");
   for (const auto& corrupt : {
            vertices + "f 1//1 2//1 3//1\n",
            vertices + normal + "f 1/1/1 2/2/1 3/3/1\n",
@@ -272,6 +369,7 @@ int main(int argc, char** argv) {
     if (argc != 2) throw std::runtime_error("Usage: scene_test ASSET_DIRECTORY");
     const fs::path source = fs::canonical(argv[1]);
     const Package package = loadPackage(source);
+    cameraFraming(package);
     authoredGeometry(package);
     completeMission(package);
     invalidPackages(source, package);

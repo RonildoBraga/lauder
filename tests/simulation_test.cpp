@@ -26,16 +26,15 @@ Scene emptyScene() {
   return scene;
 }
 
-Scene houseScene() {
+Scene doorwayFixture() {
   Scene scene = emptyScene();
   scene.heroSpawn = {0, 5.5f};
-  scene.enemySpawn = {1.7f, -1.8f};
-  scene.packagePosition = {-2.3f, -1.7f};
+  scene.enemySpawn = {2, -2};
+  // A split wall and a post force navigation through an opening and around a corner.
   scene.colliders = {
-      {{-4.2f, -0.2f, -3.7f}, {4.2f, 0, 3.7f}},  // Floor is not a horizontal obstacle.
-      {{-4.2f, 0, -3.7f}, {-4, 2.6f, 3.7f}},    {{4, 0, -3.7f}, {4.2f, 2.6f, 3.7f}},
-      {{-4, 0, -3.7f}, {4, 2.6f, -3.5f}},       {{-4, 0, 3.5f}, {-1, 2.6f, 3.7f}},
-      {{1, 0, 3.5f}, {4, 2.6f, 3.7f}},          {{-0.5f, 0, -0.6f}, {0.5f, 0.8f, 0.6f}},
+      {{-6, 0, 3.5f}, {-1, 2, 3.7f}},
+      {{1, 0, 3.5f}, {6, 2, 3.7f}},
+      {{-.5f, 0, -.6f}, {.5f, .8f, .6f}},
   };
   return scene;
 }
@@ -68,7 +67,7 @@ void walkTo(Simulation& simulation, Vec2 destination) {
 }
 
 void doorwayNavigationAndCornerClearance() {
-  const auto scene = houseScene();
+  const auto scene = doorwayFixture();
   const Vec2 start{2.5f, 5.5f};
   const Vec2 end{2.5f, -1};
   expect(!lineOfSight(scene, start, end), "solid front wall must occlude the direct route");
@@ -118,6 +117,22 @@ void highSpeedMovementAndHeightFiltering() {
   const Vec2 bounded = moveCircle(scene, {-2, 0}, {-100, 0});
   expect(bounded.x >= scene.bounds.min.x + Simulation::actorRadius,
          "a large displacement must also respect world bounds");
+}
+
+void terrainContact() {
+  auto scene = emptyScene();
+  scene.groundY = 1.25f;
+  expect(groundHeight(scene, {0, 0}) == scene.groundY, "a flat fixture uses the ground plane");
+  scene.terrain = {{-1, 2}, .5f, 3, 2, {0, 2, 4, 4, 10, 16}};
+  expect(groundHeight(scene, {-.5f, 2}) == 2 && groundHeight(scene, {-1, 2.5f}) == 4,
+         "height samples must advance along X first and then Z");
+  expect(groundHeight(scene, {-.75f, 2.125f}) == 2.5f,
+         "a point between samples must blend all four surrounding heights");
+  expect(groundHeight(scene, {0, 2.5f}) == 16 && groundHeight(scene, {1, 2.25f}) == 10 &&
+             groundHeight(scene, {-2, 0}) == 0,
+         "the last grid cell and outlying markers must clamp to the boundary");
+  auto passed = moveCircle(scene, {-1, 2}, {1, 0});
+  expect(distance(passed, {0, 2}) < .001f, "rendered slopes must not add horizontal obstacles");
 }
 
 void committedAttackAndRecovery() {
@@ -193,7 +208,7 @@ void guardDodgePauseAndRetry() {
 }
 
 void missionAndPursuitUseTheSameGeometry() {
-  auto scene = houseScene();
+  auto scene = doorwayFixture();
   scene.enemyEnabled = false;
   Simulation mission(scene);
   run(mission, 0.10f);
@@ -240,11 +255,12 @@ int main() {
   try {
     doorwayNavigationAndCornerClearance();
     highSpeedMovementAndHeightFiltering();
+    terrainContact();
     committedAttackAndRecovery();
     guardDodgePauseAndRetry();
     missionAndPursuitUseTheSameGeometry();
     fixedStepIsIndependentOfRenderCadence();
-    std::cout << "Simulation: 6 behavioral groups passed\n";
+    std::cout << "Simulation: 7 behavioral groups passed\n";
     return EXIT_SUCCESS;
   } catch (const std::exception& error) {
     std::cerr << "Simulation test failed: " << error.what() << '\n';

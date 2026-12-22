@@ -91,6 +91,27 @@ bool circlePathClear(const Scene& scene, Vec2 start, Vec2 end, float radius) {
 
 }  // namespace
 
+float groundHeight(const Scene& scene, Vec2 position) {
+  const auto& grid = scene.terrain;
+  if (grid.heights.empty()) return scene.groundY;
+  if (!finite(position) || !finite(grid.origin) || !std::isfinite(grid.step) || grid.step <= 0 ||
+      grid.columns < 2 || grid.rows < 2 ||
+      grid.heights.size() != static_cast<std::size_t>(grid.columns) * grid.rows)
+    throw std::invalid_argument("Invalid terrain sample");
+
+  // Use the final cell at the outer edge, including for markers beyond the grid.
+  const float x =
+      std::clamp((position.x - grid.origin.x) / grid.step, 0.f, float(grid.columns - 1));
+  const float z = std::clamp((position.z - grid.origin.z) / grid.step, 0.f, float(grid.rows - 1));
+  const int column = std::min(static_cast<int>(x), grid.columns - 2);
+  const int row = std::min(static_cast<int>(z), grid.rows - 2);
+  auto interpolateRow = [&](int r) {
+    const auto index = static_cast<std::size_t>(r) * grid.columns + column;
+    return std::lerp(grid.heights[index], grid.heights[index + 1], x - column);
+  };
+  return std::lerp(interpolateRow(row), interpolateRow(row + 1), z - row);
+}
+
 float actionDuration(Action action, bool hero) {
   switch (action) {
     case Action::AttackWindup:
@@ -308,8 +329,6 @@ void Simulation::retry() {
   hero_.position = scene_.heroSpawn;
   enemy_.position = scene_.enemySpawn;
   if (!scene_.enemyEnabled) enemy_.health = 0;
-  const Vec2 direction = normalized(sub(enemy_.position, hero_.position));
-  if (lengthSquared(direction) > epsilon) hero_.facing = direction;
   enemy_.facing = mul(hero_.facing, -1);
   outcome_ = Outcome::Playing;
   carryingPackage_ = paused_ = heroHit_ = enemyHit_ = pendingAttack_ = pendingDodge_ = false;
