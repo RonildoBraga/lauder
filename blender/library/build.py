@@ -322,10 +322,10 @@ def set_lighting(scene, recipe, world):
     scene.view_settings.gamma = 1
 
 
-def set_camera(scene, target=(0, .15, 1), vertical_size=15):
+def set_camera(scene, target, vertical_size):
     camera = scene.camera
     if camera is None:
-        camera = bpy.data.objects.new("Isometric camera", bpy.data.cameras.new("Isometric camera"))
+        camera = bpy.data.objects.new("Catalog preview", bpy.data.cameras.new("Catalog preview"))
         scene.collection.objects.link(camera)
     pitch, yaw = math.radians(35), math.radians(45)
     aim = Vector((target[0], -target[2], target[1]))
@@ -333,11 +333,9 @@ def set_camera(scene, target=(0, .15, 1), vertical_size=15):
     camera.location = aim + offset
     camera.rotation_euler = (-offset).to_track_quat("-Z", "Y").to_euler()
     camera.data.type = "ORTHO"
-    # Blender ortho_scale is horizontal at landscape aspect; the game stores vertical.
+    # Convert vertical framing to the width of the 16:10 catalog preview.
     camera.data.ortho_scale = vertical_size * 1.6
     scene.camera = camera
-    scene["camera_target"] = target
-    scene["camera_pitch"], scene["camera_yaw"], scene["camera_vertical_size"] = 35.0, 45.0, vertical_size
     scene.render.resolution_x, scene.render.resolution_y = 1280, 800
     scene.render.resolution_percentage = 100
     scene.render.film_transparent = False
@@ -352,7 +350,14 @@ def save_source(path):
         if image.filepath:
             resolved = Path(bpy.path.abspath(image.filepath))
             if resolved.is_relative_to(HERE):
-                image.filepath = "//" + str(resolved.relative_to(HERE))
+                # Packed glTF textures keep their own source paths. Clear the
+                # old contents of both fixed-size buffers before shortening.
+                relative = "//" + str(resolved.relative_to(HERE))
+                image.filepath_raw = "_" * 1100
+                image.filepath_raw = relative
+                for packed in image.packed_files:
+                    packed.filepath = "_" * 1100
+                    packed.filepath = relative
     for mat in bpy.data.materials:
         mat.use_backface_culling = True
     clear_browser_paths()
