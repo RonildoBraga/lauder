@@ -6,6 +6,12 @@ The pushed checkpoint tag `milestone/apple-before-linux-2026-12-10` also names t
 
 ## Previous implementation and evidence
 
+### First Linux sprite prototype
+
+The first C++20/raylib prototype used baked sprites on matching 3D meshes. Its implementation, generated assets and source-bound validation remain at [`24415de798940f29bb9891f92153c1d92f94ac14`](https://github.com/RonildoBraga/lauder/tree/24415de798940f29bb9891f92153c1d92f94ac14), including the [original pipeline](https://github.com/RonildoBraga/lauder/blob/24415de798940f29bb9891f92153c1d92f94ac14/docs/sprite-asset-pipeline.md) and [plan](https://github.com/RonildoBraga/lauder/blob/24415de798940f29bb9891f92153c1d92f94ac14/docs/prototype-plan.md). [ADR 0040](../decisions/0040-full-3d-isometric.md) supersedes its presentation. The earlier results do not establish correctness or performance of the full 3D renderer.
+
+### Apple project
+
 | Preserved record | Context |
 | --- | --- |
 | [Apple README and complete tree](https://github.com/RonildoBraga/lauder/tree/def15c97a360c7e94546c60b65a1f748a02df44b) | Swift/RealityKit runtime, Blender sources, sprite tools and generated assets |

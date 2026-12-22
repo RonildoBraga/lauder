@@ -1,4 +1,4 @@
-"""Portable asset checks, plus an opt-in real saved-Blender-edit regression.
+"""Portable full-3D asset checks, plus opt-in saved-Blender authoring controls.
 
 python3 tests/test_export.py
 python3 tests/test_export.py --blender
@@ -9,7 +9,6 @@ import json
 import math
 from pathlib import Path
 import shutil
-import struct
 import subprocess
 import sys
 import tempfile
@@ -30,18 +29,29 @@ def sha(path):
 
 
 def obj_read(path):
-    vertices, uvs, triangles = [], [], []
+    positions, colors, normals, triangles = [], [], [], []
     for line in Path(path).read_text().splitlines():
         words = line.split()
-        if not words:
+        if not words or words[0].startswith("#"):
             continue
         if words[0] == "v":
-            vertices.append(list(map(float, words[1:])))
-        elif words[0] == "vt":
-            uvs.append(list(map(float, words[1:])))
+            if len(words) != 7:
+                raise AssertionError("Vertices require position and linear RGB colour")
+            positions.append(list(map(float, words[1:4])))
+            colors.append(list(map(float, words[4:7])))
+        elif words[0] == "vn":
+            if len(words) != 4:
+                raise AssertionError("Normals require three components")
+            normals.append(list(map(float, words[1:])))
         elif words[0] == "f":
             triangles.append(words[1:])
-    return vertices, uvs, triangles
+        else:
+            raise AssertionError(f"Unexpected OBJ directive {words[0]}")
+    return positions, colors, normals, triangles
+
+
+def blender_command(script):
+    return ["blender", "--background", "--factory-startup", "--python-exit-code", "1", "--python", str(script)]
 
 
 class ExportContract(unittest.TestCase):
@@ -50,6 +60,8 @@ class ExportContract(unittest.TestCase):
         cls.package = json.loads((ASSETS / "level.json").read_text())
 
     def test_source_and_payload_receipts(self):
+        self.assertEqual(self.package["version"], 2)
+        self.assertEqual(self.package["generator"], "lauder-blender-prototype-v2")
         self.assertEqual(self.package["source"]["sha256"], sha(SOURCE))
         self.assertEqual(self.package["source"]["exporter_sha256"], sha(EXPORTER))
         for name, expected in self.package["files"].items():
@@ -60,61 +72,55 @@ class ExportContract(unittest.TestCase):
                   if p.is_file() and p.name != "level.json"}
         self.assertEqual(set(self.package["files"]), actual)
 
-    def test_required_animation_coverage(self):
+    def test_required_local_pose_coverage(self):
         for name in ("hero", "enemy"):
             frames = self.package["actors"][name]["frames"]
-            actual = {(f["clip"], f["heading"], f["sample"]) for f in frames}
-            expected = {(clip, heading, sample)
+            actual = {(frame["clip"], frame["sample"]) for frame in frames}
+            expected = {(clip, sample)
                         for clip, count in (("idle", 1), ("walk", 4), ("attack", 3), ("guard", 1))
-                        for heading in range(8) for sample in range(count)}
+                        for sample in range(count)}
             self.assertEqual(actual, expected)
             self.assertEqual(len(frames), len(expected))
+            for frame in frames:
+                self.assertEqual(set(frame), {"clip", "sample", "mesh"})
+                positions, colors, _, _ = obj_read(ASSETS / frame["mesh"])
+                self.assertGreater(len(set(tuple(c) for c in colors)), 3)
+                self.assertAlmostEqual(min(p[1] for p in positions), 0, places=6)
+                self.assertLess(max(abs(p[0]) for p in positions), 1)
+                self.assertLess(max(abs(p[2]) for p in positions), 1.5)
 
-    def test_camera_projection_matches_every_exported_uv(self):
-        pitch = math.radians(self.package["camera"]["pitch"])
-        yaw = math.radians(self.package["camera"]["yaw"])
-        right = (math.cos(yaw), 0, -math.sin(yaw))
-        up = (-math.sin(pitch) * math.sin(yaw), math.cos(pitch), -math.sin(pitch) * math.cos(yaw))
-        entries = [(entry, None) for entry in self.package["visuals"]]
-        for actor in self.package["actors"].values():
-            entries += [(entry, actor["atlas_size"]) for entry in actor["frames"]]
-        for entry, atlas in entries:
-            vertices, uvs, triangles = obj_read(ASSETS / entry["mesh"])
-            self.assertEqual(len(vertices), len(uvs), entry["mesh"])
-            self.assertEqual(len(vertices), len(triangles) * 3)
-            origin, span = entry["capture"]["position"], entry["capture"]["span"]
-            for vertex, uv in zip(vertices, uvs):
-                delta = [v - p for v, p in zip(vertex, origin)]
-                u = .5 + sum(a * b for a, b in zip(delta, right)) / span
-                v = .5 + sum(a * b for a, b in zip(delta, up)) / span
-                if atlas:
-                    x, y, w, h = entry["atlas_rect"]
-                    u, v = (x + u * w) / atlas[0], 1 - (y + (1 - v) * h) / atlas[1]
-                # Blender uses float32 matrices. This is below 0.02 texels even
-                # on our largest image, independently of the exporter's math.
-                self.assertAlmostEqual(uv[0], u, delta=0.00001, msg=entry["mesh"])
-                self.assertAlmostEqual(uv[1], v, delta=0.00001, msg=entry["mesh"])
-
-    def test_obj_has_complete_unit_normals(self):
+    def test_mesh_normals_colours_and_winding(self):
         for path in (ASSETS / "meshes").glob("*.obj"):
-            normals, faces = [], []
-            vertices, uvs, _ = obj_read(path)
-            for line in path.read_text().splitlines():
-                words = line.split()
-                if words and words[0] == "vn":
-                    normals.append(list(map(float, words[1:])))
-                elif words and words[0] == "f":
-                    faces.append(words[1:])
-            self.assertEqual(len(normals), len(faces), path.name)
+            positions, colors, normals, faces = obj_read(path)
+            self.assertTrue(faces)
+            self.assertEqual(len(positions), len(faces) * 3)
+            self.assertEqual(len(positions), len(normals))
+            self.assertLessEqual(len(positions), 65536)
+            self.assertLessEqual(path.stat().st_size, 8 * 1024 * 1024)
+            for position in positions:
+                self.assertTrue(all(math.isfinite(v) and abs(v) <= 10000 for v in position))
+            for color in colors:
+                self.assertTrue(all(math.isfinite(v) and 0 <= v <= 1 for v in color))
             for normal in normals:
-                self.assertAlmostEqual(sum(v * v for v in normal), 1, places=7)
+                # Blender evaluates normals in float32; preserve the authored
+                # smooth normal rather than requiring double-precision output.
+                self.assertAlmostEqual(sum(v * v for v in normal), 1, delta=1e-6)
             for face in faces:
                 self.assertEqual(len(face), 3)
+                corners = []
+                face_normals = []
                 for reference in face:
-                    v, uv, normal = map(int, reference.split("/"))
-                    self.assertTrue(1 <= v <= len(vertices))
-                    self.assertTrue(1 <= uv <= len(uvs))
+                    v, normal = map(int, reference.split("//"))
+                    self.assertTrue(1 <= v <= len(positions))
                     self.assertTrue(1 <= normal <= len(normals))
+                    corners.append(positions[v - 1])
+                    face_normals.append(normals[normal - 1])
+                ab = [b - a for a, b in zip(corners[0], corners[1])]
+                ac = [c - a for a, c in zip(corners[0], corners[2])]
+                cross = (ab[1] * ac[2] - ab[2] * ac[1], ab[2] * ac[0] - ab[0] * ac[2],
+                         ab[0] * ac[1] - ab[1] * ac[0])
+                self.assertGreater(sum(v * v for v in cross), 1e-12)
+                self.assertTrue(all(sum(a * b for a, b in zip(cross, n)) > 0 for n in face_normals))
 
     def test_doorway_is_open_at_body_height(self):
         colliders = self.package["colliders"]
@@ -126,23 +132,25 @@ class ExportContract(unittest.TestCase):
             self.assertEqual(blocking, [])
         self.assertTrue(any(c["id"] == "door_lintel" and c["min"][1] > 1.65 for c in colliders))
 
-    def test_texture_size_and_portable_metadata(self):
-        allocation = 0
-        for path in (ASSETS / "textures").glob("*.png"):
-            data = path.read_bytes()
-            self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
-            width, height, bits, mode = struct.unpack(">IIBB", data[16:26])
-            self.assertEqual((bits, mode), (8, 6))
-            self.assertLessEqual(max(width, height), 2048)
-            self.assertLessEqual(len(data), 1048576, path.name)
-            allocation += width * height * 4
-        self.assertLessEqual(allocation, 32 * 1024 * 1024)
-        self.assertNotIn(str(ROOT), (ASSETS / "level.json").read_text())
+    def test_mesh_only_package_and_portable_metadata(self):
+        self.assertFalse((ASSETS / "textures").exists())
+        self.assertTrue(all(Path(path).suffix == ".obj" for path in self.package["files"]))
+        entries = list(self.package["visuals"])
+        for actor in self.package["actors"].values():
+            entries.extend(actor["frames"])
+            self.assertEqual(set(actor), {"frames"})
+        for entry in entries:
+            self.assertNotIn("capture", entry)
+            self.assertNotIn("texture", entry)
+            self.assertNotIn("heading", entry)
+            self.assertIn(entry["mesh"], self.package["files"])
+        text = (ASSETS / "level.json").read_text()
+        self.assertNotIn(str(ROOT), text)
+        self.assertNotIn("geometry_only", self.package)
 
-    @unittest.skipUnless(RUN_BLENDER, "use --blender for the saved-source mutation regression")
-    def test_saved_edit_changes_mesh_and_collision_without_runtime(self):
-        blender = shutil.which("blender")
-        self.assertIsNotNone(blender)
+    @unittest.skipUnless(RUN_BLENDER, "use --blender for saved-source mutation controls")
+    def test_saved_edit_changes_mesh_colour_and_collision_without_runtime(self):
+        self.assertIsNotNone(shutil.which("blender"))
         before_source = sha(SOURCE)
         with tempfile.TemporaryDirectory(prefix="lauder-export-test-") as directory:
             temp = Path(directory)
@@ -150,42 +158,46 @@ class ExportContract(unittest.TestCase):
             mutation = temp / "edit.py"
             mutation.write_text("import bpy\n"
                 f"bpy.ops.wm.open_mainfile(filepath={str(SOURCE)!r})\n"
-                "bpy.data.objects['crate'].location.x += 0.3\n"
+                "crate=bpy.data.objects['crate']\n"
+                "crate.location.x += 0.3\n"
+                "material=crate.material_slots[0].material.copy()\n"
+                "material.diffuse_color=(.2,.7,.15,1)\n"
+                "crate.material_slots[0].link='OBJECT'\n"
+                "crate.material_slots[0].material=material\n"
                 f"bpy.ops.wm.save_as_mainfile(filepath={str(edited)!r}, compress=True)\n")
-            subprocess.run([blender, "--background", "--factory-startup", "--python-exit-code", "1",
-                            "--python", str(mutation)], check=True, capture_output=True, text=True)
-            subprocess.run([blender, "--background", "--factory-startup", "--python-exit-code", "1",
-                            "--python", str(EXPORTER), "--", "--source", str(edited),
-                            "--output", str(temp / "export"), "--geometry-only"],
-                           check=True, capture_output=True, text=True)
+            subprocess.run(blender_command(mutation), check=True, capture_output=True, text=True)
+            subprocess.run(blender_command(EXPORTER) + ["--", "--source", str(edited),
+                            "--output", str(temp / "export")], check=True, capture_output=True, text=True)
             changed = json.loads((temp / "export" / "level.json").read_text())
             old = next(c for c in self.package["colliders"] if c["id"] == "crate")
             new = next(c for c in changed["colliders"] if c["id"] == "crate")
             self.assertAlmostEqual(new["min"][0] - old["min"][0], .3, places=5)
-            old_vertices = obj_read(ASSETS / "meshes" / "crate.obj")[0]
-            new_vertices = obj_read(temp / "export" / "meshes" / "crate.obj")[0]
+            old_vertices, old_colors, _, _ = obj_read(ASSETS / "meshes" / "crate.obj")
+            new_vertices, new_colors, _, _ = obj_read(temp / "export" / "meshes" / "crate.obj")
             self.assertEqual(len(old_vertices), len(new_vertices))
             for a, b in zip(old_vertices, new_vertices):
                 self.assertAlmostEqual(b[0] - a[0], .3, places=5)
                 self.assertAlmostEqual(b[1], a[1], places=6)
                 self.assertAlmostEqual(b[2], a[2], places=6)
+            self.assertNotEqual(old_colors, new_colors)
+            for color in new_colors:
+                for value, expected in zip(color, (.2, .7, .15)):
+                    self.assertAlmostEqual(value, expected, places=6)
             self.assertNotEqual(changed["source"]["sha256"], self.package["source"]["sha256"])
         self.assertEqual(before_source, sha(SOURCE))
 
     @unittest.skipUnless(RUN_BLENDER, "use --blender for source authoring controls")
-    def test_actor_origin_pose_edits_and_source_paths(self):
+    def test_actor_origin_pose_material_normals_camera_and_source_paths(self):
         before_source = sha(SOURCE)
-        result = subprocess.run(["blender", "--background", "--factory-startup", "--python-exit-code", "1",
-            "--python", str(ROOT / "blender" / "prototype" / "test_authoring.py")],
-            capture_output=True, text=True)
+        result = subprocess.run(blender_command(ROOT / "blender" / "prototype" / "test_authoring.py"),
+                                capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("PASS 72 actor-origin cases", result.stdout)
+        self.assertIn("PASS 9 actor-origin cases", result.stdout)
         self.assertEqual(sha(SOURCE), before_source)
 
     @unittest.skipUnless(RUN_BLENDER, "use --blender for output publication controls")
-    def test_publication_preserves_unrelated_files(self):
-        command = ["blender", "--background", "--factory-startup", "--python-exit-code", "1",
-                   "--python", str(EXPORTER), "--", "--geometry-only"]
+    def test_publication_preserves_unrelated_files_and_previous_package(self):
+        command = blender_command(EXPORTER) + ["--"]
         with tempfile.TemporaryDirectory(prefix="lauder-publication-test-") as directory:
             temp = Path(directory)
             unrelated = temp / "unrelated"
@@ -202,13 +214,37 @@ class ExportContract(unittest.TestCase):
             for _ in range(2):
                 result = subprocess.run(command + ["--output", str(generated)], capture_output=True, text=True)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            before = {str(p.relative_to(generated)): sha(p) for p in generated.rglob("*") if p.is_file()}
             extra = generated / "personal"
             extra.mkdir()
-            before = sha(generated / "level.json")
             result = subprocess.run(command + ["--output", str(generated)], capture_output=True, text=True)
             self.assertNotEqual(result.returncode, 0)
             self.assertTrue(extra.is_dir())
-            self.assertEqual(sha(generated / "level.json"), before)
+            extra.rmdir()
+            obsolete_name = generated / "textures"
+            obsolete_name.mkdir()
+            result = subprocess.run(command + ["--output", str(generated)], capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertTrue(obsolete_name.is_dir())
+            obsolete_name.rmdir()
+            link = generated / "meshes" / "private.obj"
+            link.symlink_to(sentinel)
+            result = subprocess.run(command + ["--output", str(generated)], capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(sentinel.read_text(), "keep me")
+            link.unlink()
+            broken = temp / "broken.blend"
+            mutation = temp / "break.py"
+            mutation.write_text("import bpy\n"
+                f"bpy.ops.wm.open_mainfile(filepath={str(SOURCE)!r})\n"
+                "bpy.data.objects['crate'].material_slots[0].material.diffuse_color=(.2,.7,.15,.5)\n"
+                f"bpy.ops.wm.save_as_mainfile(filepath={str(broken)!r})\n")
+            subprocess.run(blender_command(mutation), check=True, capture_output=True, text=True)
+            result = subprocess.run(command + ["--source", str(broken), "--output", str(generated)],
+                                    capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            after = {str(p.relative_to(generated)): sha(p) for p in generated.rglob("*") if p.is_file()}
+            self.assertEqual(after, before)
 
 
 if __name__ == "__main__":

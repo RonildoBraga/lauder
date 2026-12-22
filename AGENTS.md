@@ -5,14 +5,14 @@
 Read [README.md](README.md), [CONTRIBUTING.md](CONTRIBUTING.md) and the task's relevant documents. The repository is the source of shared project decisions, not private assistant memory.
 
 - Player experience: [gameplay walkthrough](docs/gameplay-script.md).
-- Technical work: [architecture](docs/architecture.md), [decision index](docs/decisions/README.md), [asset pipeline](docs/sprite-asset-pipeline.md) and [prototype plan](docs/prototype-plan.md).
+- Technical work: [architecture](docs/architecture.md), [decision index](docs/decisions/README.md), [asset pipeline](docs/asset-pipeline.md) and [prototype plan](docs/prototype-plan.md).
 - Historical work, including authored story material: [history index](docs/history/README.md), only when relevant to an assignment.
 
 Do not turn a target or proposal into an implemented or agreed fact. Keep current stage, results and next gates in the README and prototype plan.
 
 ## Stay within the task
 
-The current direction is a small C++20/raylib Linux runtime with direct Blender export. Preserve the assigned one-room scope. Blender owns editable geometry; runtime systems own gameplay. Use simple shapes and colours. Further art and features require an assignment and a demonstrated need.
+The current direction is a small C++20/raylib Linux runtime with direct Blender export and full 3D rendering from a fixed isometric camera. [ADR 0040](docs/decisions/0040-full-3d-isometric.md) replaces baked sprite presentation. Preserve the assigned one-room scope. Blender owns editable geometry; runtime systems own gameplay. Use simple shapes and colours. Further art and features require an assignment and a demonstrated need.
 
 Keep changes small and concrete. Do not introduce a general engine, editor, ECS, plugin system or dependency without a present requirement. Do not restore retired projects or superseded tools. Historical story foundations and proposals remain distinct; neither is a current implementation assignment.
 
@@ -41,7 +41,7 @@ The Linux reset retires obsolete tracked implementation and documentation from i
 
 Use focused branches and PRs. Do not merge or publish releases without applicable maintainer authorisation. The earlier [permission for Claude to merge its own PRs](https://github.com/RonildoBraga/lauder/pull/50#issuecomment-6997456643) does not transfer to other agents; checks and review findings still apply.
 
-Follow [validation](CONTRIBUTING.md#validation). Run checks appropriate to the actual change and report what ran. Do not claim a successful build, rendered route, input path or performance result from inspection alone. Keep simulation tests independent of rendering where possible. A real rendered frame is needed to establish sprite/depth behaviour.
+Follow [validation](CONTRIBUTING.md#validation). Run checks appropriate to the actual change and report what ran. Do not claim a successful build, rendered route, input path or performance result from inspection alone. Keep simulation tests independent of rendering where possible. A real rendered frame is needed to establish 3D occlusion and ground contact.
 
 Use the current [input contract](docs/prototype-plan.md#input). Route devices through one action path. Focus loss, pause and source changes must cancel pending actions and require deliberate fresh input. Do not reintroduce retired Apple lifecycle or phone-test requirements into Linux work.
 

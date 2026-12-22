@@ -13,13 +13,21 @@ for argument in "$@"; do
 done
 clang-format --dry-run --Werror src/*.hpp src/*.cpp tests/*.cpp
 python3 tests/test_export.py
+python3 tests/test_library.py
+python3 tests/test_material_export.py
+./scripts/assets verify
 python3 tests/test_docs.py
 ./scripts/build
 ctest --test-dir build --output-on-failure
-if "$blender"; then python3 tests/test_export.py --blender; fi
+if "$blender"; then
+  python3 tests/test_export.py --blender
+  python3 tests/test_material_export.py --blender
+fi
 if "$render"; then
   mkdir -p .local/validation
   ./build/lauder --assets assets/prototype --smoke --capture .local/validation/startup.png
   ./build/lauder --assets assets/prototype --input-check
   ./build/lauder --assets assets/prototype --replay --capture .local/validation/return.png
+  ./build/lauder --assets assets/desert-lookdev --lighting clear --smoke --capture .local/validation/materials/clear.png
+  ./build/lauder --assets assets/desert-lookdev --lighting warm --replay --capture .local/validation/materials/warm-return.png
 fi

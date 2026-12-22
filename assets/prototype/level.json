@@ -1,6 +1,6 @@
 {
-  "version": 1,
-  "generator": "lauder-blender-prototype-v1",
+  "version": 2,
+  "generator": "lauder-blender-prototype-v2",
   "camera": {
     "pitch": 35.0,
     "yaw": 45.0,
@@ -33,16 +33,16 @@
       5.5
     ],
     "enemy": [
-      1.7,
+      1.700000048,
       0.0,
-      -1.8
+      -1.799999952
     ]
   },
   "goal": {
     "position": [
-      -2.3,
+      -2.299999952,
       0.0,
-      -1.7
+      -1.700000048
     ],
     "radius": 0.65
   },
@@ -50,7 +50,7 @@
     "position": [
       0.0,
       0.0,
-      5.6999998
+      5.699999809
     ],
     "radius": 0.85
   },
@@ -58,53 +58,53 @@
     {
       "id": "crate",
       "min": [
-        0.6249999,
+        0.62499994,
         0.0,
-        -0.275
+        -0.275000006
       ],
       "max": [
-        1.9749999,
-        0.9,
-        0.975
+        1.974999905,
+        0.899999976,
+        0.975000024
       ]
     },
     {
       "id": "door_left_jamb",
       "min": [
-        -1.29,
+        -1.289999962,
         0.0,
-        3.1600001
+        3.160000086
       ],
       "max": [
-        -1.05,
-        1.9,
-        3.8399999
+        -1.049999952,
+        1.899999976,
+        3.839999914
       ]
     },
     {
       "id": "door_lintel",
       "min": [
-        -1.29,
-        1.8999999,
-        3.1600001
+        -1.289999962,
+        1.899999857,
+        3.160000086
       ],
       "max": [
-        1.29,
-        2.26,
-        3.8399999
+        1.289999962,
+        2.25999999,
+        3.839999914
       ]
     },
     {
       "id": "door_right_jamb",
       "min": [
-        1.05,
+        1.049999952,
         0.0,
-        3.1600001
+        3.160000086
       ],
       "max": [
-        1.29,
-        1.9,
-        3.8399999
+        1.289999962,
+        1.899999976,
+        3.839999914
       ]
     },
     {
@@ -116,7 +116,7 @@
       ],
       "max": [
         4.25,
-        0.45,
+        0.449999988,
         3.5
       ]
     },
@@ -124,12 +124,12 @@
       "id": "east_wall",
       "min": [
         3.75,
-        0.4499999,
+        0.449999928,
         -3.5
       ],
       "max": [
         4.25,
-        2.4000001,
+        2.400000095,
         3.5
       ]
     },
@@ -142,7 +142,7 @@
       ],
       "max": [
         4.25,
-        0.45,
+        0.449999988,
         -3.25
       ]
     },
@@ -150,26 +150,26 @@
       "id": "north_wall",
       "min": [
         -4.25,
-        0.4499999,
+        0.449999928,
         -3.75
       ],
       "max": [
         4.25,
-        2.4000001,
+        2.400000095,
         -3.25
       ]
     },
     {
       "id": "pillar",
       "min": [
-        -1.925,
+        -1.924999952,
         0.0,
-        0.325
+        0.324999988
       ],
       "max": [
-        -1.2750001,
+        -1.275000095,
         1.5,
-        0.975
+        0.974999964
       ]
     },
     {
@@ -180,8 +180,8 @@
         3.25
       ],
       "max": [
-        -1.3000001,
-        0.45,
+        -1.300000072,
+        0.449999988,
         3.75
       ]
     },
@@ -189,38 +189,38 @@
       "id": "south_left_wall",
       "min": [
         -4.0,
-        0.4499999,
+        0.449999928,
         3.25
       ],
       "max": [
-        -1.3000001,
-        2.4000001,
+        -1.300000072,
+        2.400000095,
         3.75
       ]
     },
     {
       "id": "south_right_base",
       "min": [
-        1.3000001,
+        1.300000072,
         0.0,
         3.25
       ],
       "max": [
         4.0,
-        0.45,
+        0.449999988,
         3.75
       ]
     },
     {
       "id": "south_right_wall",
       "min": [
-        1.3000001,
-        0.4499999,
+        1.300000072,
+        0.449999928,
         3.25
       ],
       "max": [
         4.0,
-        2.4000001,
+        2.400000095,
         3.75
       ]
     },
@@ -233,7 +233,7 @@
       ],
       "max": [
         -3.75,
-        0.45,
+        0.449999988,
         3.5
       ]
     },
@@ -241,12 +241,12 @@
       "id": "west_wall",
       "min": [
         -4.25,
-        0.4499999,
+        0.449999928,
         -3.5
       ],
       "max": [
         -3.75,
-        2.4000001,
+        2.400000095,
         3.5
       ]
     }
@@ -255,600 +255,262 @@
     {
       "id": "crate",
       "mesh": "meshes/crate.obj",
-      "texture": "textures/crate.png",
       "position": [
         0,
         0,
         0
       ],
-      "cutaway": false,
-      "capture": {
-        "position": [
-          13.4702215,
-          12.5014715,
-          12.5202208
-        ],
-        "span": 1.9584777152295656
-      },
-      "image_size": [
-        256,
-        256
-      ]
+      "cutaway": false
     },
     {
       "id": "crate_band",
       "mesh": "meshes/crate_band.obj",
-      "texture": "textures/crate_band.png",
       "position": [
         0,
         0,
         0
       ],
-      "cutaway": false,
-      "capture": {
-        "position": [
-          13.3607159,
-          12.4030342,
-          12.4107141
-        ],
-        "span": 2.015046192959608
-      },
-      "image_size": [
-        256,
-        256
-      ]
+      "cutaway": false
     },
     {
       "id": "door_left_jamb",
       "mesh": "meshes/door_left_jamb.obj",
-      "texture": "textures/door_left_jamb.png",
       "position": [
         0,
         0,
         0
       ],
-      "cutaway": false,
-      "capture": {
-        "position": [
-          10.8845139,
-          12.8868923,
-          15.554512
-        ],
-        "span": 2.0495221865177156
-      },
-      "image_size": [
-        256,
-        256
-      ]
+      "cutaway": false
     },
     {
       "id": "door_lintel",
       "mesh": "meshes/door_lintel.obj",
-      "texture": "textures/door_lintel.png",
       "position": [
         0,
         0,
         0
       ],
-      "cutaway": true,
-      "capture": {
-        "position": [
-          12.1912346,
-          14.1522799,
-          15.6912346
-        ],
-        "span": 2.425167835702733
-      },
-      "image_size": [
-        256,
-        256
-      ]
+      "cutaway": true
     },
     {
       "id": "door_right_jamb",
       "mesh": "meshes/door_right_jamb.obj",
-      "texture": "textures/door_right_jamb.png",
       "position": [
         0,
         0,
         0
       ],
-      "cutaway": false,
-      "capture": {
-        "position": [
-          13.2245121,
-          12.8868914,
-          15.554512
-        ],
-        "span": 2.0495221865177156
-      },
-      "image_size": [
-        256,
-        256
-      ]
+      "cutaway": false
     },
     {
       "id": "east_base",
       "mesh": "meshes/east_base.obj",
-      "texture": "textures/east_base.png",
       "position": [
         0,
         0,
         0
       ],
-      "cutaway": false,
-      "capture": {
-        "position": [
-          16.9174576,
-          13.0164146,
-          12.9174547
-        ],
-        "span": 5.423301386225012
-      },
-      "image_size": [
-        512,
-        512
-      ]
+      "cutaway": false
     },
     {
       "id": "east_cap",
       "mesh": "meshes/east_cap.obj",
-      "texture": "textures/east_cap.png",
       "position": [
         0,
         0,
         0
       ],
-      "cutaway": true,
-      "capture": {
-        "position": [
-          16.8761234,
-          15.190486,
-          12.8761225
-        ],
-        "span": 5.508154515900027
-      },
-      "image_size": [
-        512,
-        512
-      ]
+      "cutaway": true
     },
     {
       "id": "east_wall",
       "mesh": "meshes/east_wall.obj",
-      "texture": "textures/east_wall.png",
       "position": [
         0,
         0,
         0
       ],
-      "cutaway": true,
-      "capture": {
-        "position": [
-          17.1666317,
-          14.4631586,
-          13.1666288
-        ],
-        "span": 5.423301559038058
-      },
-      "image_size": [
-        512,
-        512
-      ]
+      "cutaway": true
     },
     {
       "id": "north_base",
       "mesh": "meshes/north_base.obj",
-      "texture": "textures/north_base.png",
       "position": [
         0,
         0,
         0
       ],
-      "cutaway": false,
-      "capture": {
-        "position": [
-          13.1690865,
-          13.2655897,
-          9.6690845
-        ],
-        "span": 6.483960556375769
-      },
-      "image_size": [
-        512,
-        512
-      ]
+      "cutaway": false
     },
     {
       "id": "north_cap",
       "mesh": "meshes/north_cap.obj",
-      "texture": "textures/north_cap.png",
       "position": [
         0,
         0,
         0
       ],
-      "cutaway": false,
-      "capture": {
-        "position": [
-          13.1277542,
-          15.4396601,
-          9.6277523
-        ],
-        "span": 6.5688132092136255
-      },
-      "image_size": [
-        512,
-        512
-      ]
+      "cutaway": false
     },
     {
       "id": "north_wall",
       "mesh": "meshes/north_wall.obj",
-      "texture": "textures/north_wall.png",
       "position": [
         0,
         0,
         0
       ],
-      "cutaway": false,
-      "capture": {
-        "position": [
-          13.4182596,
-          14.7123318,
-          9.9182577
-        ],
-        "span": 6.483960729188815
-      },
-      "image_size": [
-        512,
-        512
-      ]
+      "cutaway": false
     },
     {
       "id": "package",
       "mesh": "meshes/package.obj",
-      "texture": "textures/package.png",
       "position": [
         0,
         0,
         0
       ],
-      "cutaway": false,
-      "capture": {
-        "position": [
-          9.4953403,
-          11.8602486,
-          10.0953398
-        ],
-        "span": 0.779916490316391
-      },
-      "image_size": [
-        64,
-        64
-      ]
+      "cutaway": false
     },
     {
       "id": "package_band",
       "mesh": "meshes/package_band.obj",
-      "texture": "textures/package_band.png",
       "position": [
         0,
         0,
         0
       ],
-      "cutaway": false,
-      "capture": {
-        "position": [
-          9.4416103,
-          11.8170424,
-          10.0416088
-        ],
-        "span": 0.662538040317595
-      },
-      "image_size": [
-        64,
-        64
-      ]
+      "cutaway": false
     },
     {
       "id": "pillar",
       "mesh": "meshes/pillar.obj",
-      "texture": "textures/pillar.png",
       "position": [
         0,
         0,
         0
       ],
-      "cutaway": false,
-      "capture": {
-        "position": [
-          10.4518127,
-          12.6842175,
-          12.7018118
-        ],
-        "span": 1.8759817135334016
-      },
-      "image_size": [
-        256,
-        256
-      ]
+      "cutaway": false
     },
     {
       "id": "pillar_cap",
       "mesh": "meshes/pillar_cap.obj",
-      "texture": "textures/pillar_cap.png",
       "position": [
         0,
         0,
         0
       ],
-      "cutaway": false,
-      "capture": {
-        "position": [
-          10.2728987,
-          13.2870493,
-          12.5228977
-        ],
-        "span": 1.2513708562818477
-      },
-      "image_size": [
-        128,
-        128
-      ]
+      "cutaway": false
     },
     {
       "id": "room_floor",
       "mesh": "meshes/room_floor.obj",
-      "texture": "textures/room_floor.png",
       "position": [
         0,
         0,
         0
       ],
-      "cutaway": false,
-      "capture": {
-        "position": [
-          14.1091547,
-          13.9464855,
-          14.1091528
-        ],
-        "span": 10.726601720848324
-      },
-      "image_size": [
-        1024,
-        1024
-      ]
+      "cutaway": false
     },
     {
       "id": "south_left_base",
       "mesh": "meshes/south_left_base.obj",
-      "texture": "textures/south_left_base.png",
       "position": [
         0,
         0,
         0
       ],
-      "cutaway": false,
-      "capture": {
-        "position": [
-          9.5461206,
-          12.3021183,
-          15.6961203
-        ],
-        "span": 2.3827416771528993
-      },
-      "image_size": [
-        256,
-        256
-      ]
+      "cutaway": false
     },
     {
       "id": "south_left_cap",
       "mesh": "meshes/south_left_cap.obj",
-      "texture": "textures/south_left_cap.png",
       "position": [
         0,
         0,
         0
       ],
-      "cutaway": true,
-      "capture": {
-        "position": [
-          9.5047874,
-          14.4761887,
-          15.6547871
-        ],
-        "span": 2.467594210781466
-      },
-      "image_size": [
-        256,
-        256
-      ]
+      "cutaway": true
     },
     {
       "id": "south_left_wall",
       "mesh": "meshes/south_left_wall.obj",
-      "texture": "textures/south_left_wall.png",
       "position": [
         0,
         0,
         0
       ],
-      "cutaway": true,
-      "capture": {
-        "position": [
-          9.7952938,
-          13.7488604,
-          15.9452934
-        ],
-        "span": 3.01520201086998
-      },
-      "image_size": [
-        256,
-        256
-      ]
+      "cutaway": true
     },
     {
       "id": "south_right_base",
       "mesh": "meshes/south_right_base.obj",
-      "texture": "textures/south_right_base.png",
       "position": [
         0,
         0,
         0
       ],
-      "cutaway": false,
-      "capture": {
-        "position": [
-          14.8461208,
-          12.3021173,
-          15.6961193
-        ],
-        "span": 2.3827416771528993
-      },
-      "image_size": [
-        256,
-        256
-      ]
+      "cutaway": false
     },
     {
       "id": "south_right_cap",
       "mesh": "meshes/south_right_cap.obj",
-      "texture": "textures/south_right_cap.png",
       "position": [
         0,
         0,
         0
       ],
-      "cutaway": true,
-      "capture": {
-        "position": [
-          14.8047886,
-          14.4761887,
-          15.6547861
-        ],
-        "span": 2.467594210781466
-      },
-      "image_size": [
-        256,
-        256
-      ]
+      "cutaway": true
     },
     {
       "id": "south_right_wall",
       "mesh": "meshes/south_right_wall.obj",
-      "texture": "textures/south_right_wall.png",
       "position": [
         0,
         0,
         0
       ],
-      "cutaway": true,
-      "capture": {
-        "position": [
-          15.095295,
-          13.7488604,
-          15.9452934
-        ],
-        "span": 3.01520201086998
-      },
-      "image_size": [
-        256,
-        256
-      ]
+      "cutaway": true
     },
     {
       "id": "west_base",
       "mesh": "meshes/west_base.obj",
-      "texture": "textures/west_base.png",
       "position": [
         0,
         0,
         0
       ],
-      "cutaway": false,
-      "capture": {
-        "position": [
-          8.9174566,
-          13.0164165,
-          12.9174557
-        ],
-        "span": 5.423301386225012
-      },
-      "image_size": [
-        512,
-        512
-      ]
+      "cutaway": false
     },
     {
       "id": "west_cap",
       "mesh": "meshes/west_cap.obj",
-      "texture": "textures/west_cap.png",
       "position": [
         0,
         0,
         0
       ],
-      "cutaway": false,
-      "capture": {
-        "position": [
-          8.8761253,
-          15.1904869,
-          12.8761234
-        ],
-        "span": 5.508154515900027
-      },
-      "image_size": [
-        512,
-        512
-      ]
+      "cutaway": false
     },
     {
       "id": "west_wall",
       "mesh": "meshes/west_wall.obj",
-      "texture": "textures/west_wall.png",
       "position": [
         0,
         0,
         0
       ],
-      "cutaway": false,
-      "capture": {
-        "position": [
-          9.1666298,
-          14.4631577,
-          13.1666288
-        ],
-        "span": 5.423301559038058
-      },
-      "image_size": [
-        512,
-        512
-      ]
+      "cutaway": false
     },
     {
       "id": "yard",
       "mesh": "meshes/yard.obj",
-      "texture": "textures/yard.png",
       "position": [
         0,
         0,
         0
       ],
-      "cutaway": false,
-      "capture": {
-        "position": [
-          15.6504889,
-          15.3577805,
-          16.6504879
-        ],
-        "span": 17.09056343936273
-      },
-      "image_size": [
-        1024,
-        1024
-      ]
+      "cutaway": false
     }
   ],
   "actors": {
@@ -857,1519 +519,48 @@
         {
           "clip": "idle",
           "sample": 0,
-          "heading": 0,
-          "mesh": "meshes/hero-idle-0-0.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              12.0584936,
-              12.9062424,
-              12.3034925
-            ],
-            "span": 1.9206457686424256
-          },
-          "atlas_rect": [
-            0,
-            0,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "idle",
-          "sample": 0,
-          "heading": 1,
-          "mesh": "meshes/hero-idle-1-0.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              12.1610146,
-              12.8768415,
-              12.111517
-            ],
-            "span": 1.8026098482124508
-          },
-          "atlas_rect": [
-            128,
-            0,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "idle",
-          "sample": 0,
-          "heading": 2,
-          "mesh": "meshes/hero-idle-2-0.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              12.3082561,
-              12.8045073,
-              11.8482542
-            ],
-            "span": 1.9206457537412644
-          },
-          "atlas_rect": [
-            256,
-            0,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "idle",
-          "sample": 0,
-          "heading": 3,
-          "mesh": "meshes/hero-idle-3-0.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              12.2613811,
-              12.7241535,
-              11.7204428
-            ],
-            "span": 1.828420776296407
-          },
-          "atlas_rect": [
-            384,
-            0,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "idle",
-          "sample": 0,
-          "heading": 4,
-          "mesh": "meshes/hero-idle-4-0.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              12.125617,
-              12.7598085,
-              11.8806162
-            ],
-            "span": 1.8557530184090139
-          },
-          "atlas_rect": [
-            512,
-            0,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "idle",
-          "sample": 0,
-          "heading": 5,
-          "mesh": "meshes/hero-idle-5-0.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              11.930603,
-              12.7397051,
-              11.9800987
-            ],
-            "span": 1.71083766117692
-          },
-          "atlas_rect": [
-            640,
-            0,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "idle",
-          "sample": 0,
-          "heading": 6,
-          "mesh": "meshes/hero-idle-6-0.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              11.7731171,
-              12.7598085,
-              12.2331161
-            ],
-            "span": 1.8557529923319818
-          },
-          "atlas_rect": [
-            768,
-            0,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "idle",
-          "sample": 0,
-          "heading": 7,
-          "mesh": "meshes/hero-idle-7-0.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              11.7187738,
-              12.7224989,
-              12.2597094
-            ],
-            "span": 1.828420773036778
-          },
-          "atlas_rect": [
-            896,
-            0,
-            128,
-            128
-          ]
+          "mesh": "meshes/hero-idle-0.obj"
         },
         {
           "clip": "walk",
           "sample": 0,
-          "heading": 0,
-          "mesh": "meshes/hero-walk-0-0.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              12.0584936,
-              12.9062424,
-              12.3034925
-            ],
-            "span": 1.9206457686424256
-          },
-          "atlas_rect": [
-            0,
-            128,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 0,
-          "heading": 1,
-          "mesh": "meshes/hero-walk-1-0.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              12.1610146,
-              12.8768415,
-              12.111517
-            ],
-            "span": 1.8026098482124508
-          },
-          "atlas_rect": [
-            128,
-            128,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 0,
-          "heading": 2,
-          "mesh": "meshes/hero-walk-2-0.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              12.3082561,
-              12.8045073,
-              11.8482542
-            ],
-            "span": 1.9206457537412644
-          },
-          "atlas_rect": [
-            256,
-            128,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 0,
-          "heading": 3,
-          "mesh": "meshes/hero-walk-3-0.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              12.2613811,
-              12.7241535,
-              11.7204428
-            ],
-            "span": 1.828420776296407
-          },
-          "atlas_rect": [
-            384,
-            128,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 0,
-          "heading": 4,
-          "mesh": "meshes/hero-walk-4-0.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              12.125617,
-              12.7598085,
-              11.8806162
-            ],
-            "span": 1.8557530184090139
-          },
-          "atlas_rect": [
-            512,
-            128,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 0,
-          "heading": 5,
-          "mesh": "meshes/hero-walk-5-0.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              11.930603,
-              12.7397051,
-              11.9800987
-            ],
-            "span": 1.71083766117692
-          },
-          "atlas_rect": [
-            640,
-            128,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 0,
-          "heading": 6,
-          "mesh": "meshes/hero-walk-6-0.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              11.7731171,
-              12.7598085,
-              12.2331161
-            ],
-            "span": 1.8557529923319818
-          },
-          "atlas_rect": [
-            768,
-            128,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 0,
-          "heading": 7,
-          "mesh": "meshes/hero-walk-7-0.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              11.7187738,
-              12.7224989,
-              12.2597094
-            ],
-            "span": 1.828420773036778
-          },
-          "atlas_rect": [
-            896,
-            128,
-            128,
-            128
-          ]
+          "mesh": "meshes/hero-walk-0.obj"
         },
         {
           "clip": "walk",
           "sample": 1,
-          "heading": 0,
-          "mesh": "meshes/hero-walk-0-1.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              12.0553017,
-              12.9278374,
-              12.2853003
-            ],
-            "span": 1.8679203436523677
-          },
-          "atlas_rect": [
-            0,
-            256,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 1,
-          "heading": 1,
-          "mesh": "meshes/hero-walk-1-1.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              12.183115,
-              12.8322067,
-              12.1336164
-            ],
-            "span": 1.9115892875753344
-          },
-          "atlas_rect": [
-            128,
-            256,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 1,
-          "heading": 2,
-          "mesh": "meshes/hero-walk-2-1.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              12.2988834,
-              12.7729454,
-              11.8888817
-            ],
-            "span": 1.9977058944106103
-          },
-          "atlas_rect": [
-            256,
-            256,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 1,
-          "heading": 3,
-          "mesh": "meshes/hero-walk-3-1.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              12.2224903,
-              12.7241535,
-              11.7593336
-            ],
-            "span": 1.8284208079613746
-          },
-          "atlas_rect": [
-            384,
-            256,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 1,
-          "heading": 4,
-          "mesh": "meshes/hero-walk-4-1.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              12.1074247,
-              12.7814035,
-              11.8774242
-            ],
-            "span": 1.8030276176333428
-          },
-          "atlas_rect": [
-            512,
-            256,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 1,
-          "heading": 5,
-          "mesh": "meshes/hero-walk-5-1.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              11.9527025,
-              12.6950693,
-              12.0021992
-            ],
-            "span": 1.8198170912265779
-          },
-          "atlas_rect": [
-            640,
-            256,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 1,
-          "heading": 6,
-          "mesh": "meshes/hero-walk-6-1.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              11.8137445,
-              12.7282467,
-              12.2237434
-            ],
-            "span": 1.9328131553530694
-          },
-          "atlas_rect": [
-            768,
-            256,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 1,
-          "heading": 7,
-          "mesh": "meshes/hero-walk-7-1.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              11.7576647,
-              12.7224989,
-              12.2208185
-            ],
-            "span": 1.8284208112210036
-          },
-          "atlas_rect": [
-            896,
-            256,
-            128,
-            128
-          ]
+          "mesh": "meshes/hero-walk-1.obj"
         },
         {
           "clip": "walk",
           "sample": 2,
-          "heading": 0,
-          "mesh": "meshes/hero-walk-0-2.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              12.0584936,
-              12.9062424,
-              12.3034925
-            ],
-            "span": 1.9206457686424256
-          },
-          "atlas_rect": [
-            0,
-            384,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 2,
-          "heading": 1,
-          "mesh": "meshes/hero-walk-1-2.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              12.1610146,
-              12.8768415,
-              12.111517
-            ],
-            "span": 1.8026098482124508
-          },
-          "atlas_rect": [
-            128,
-            384,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 2,
-          "heading": 2,
-          "mesh": "meshes/hero-walk-2-2.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              12.3082561,
-              12.8045073,
-              11.8482542
-            ],
-            "span": 1.9206457537412644
-          },
-          "atlas_rect": [
-            256,
-            384,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 2,
-          "heading": 3,
-          "mesh": "meshes/hero-walk-3-2.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              12.2613811,
-              12.7241535,
-              11.7204428
-            ],
-            "span": 1.828420776296407
-          },
-          "atlas_rect": [
-            384,
-            384,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 2,
-          "heading": 4,
-          "mesh": "meshes/hero-walk-4-2.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              12.125617,
-              12.7598085,
-              11.8806162
-            ],
-            "span": 1.8557530184090139
-          },
-          "atlas_rect": [
-            512,
-            384,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 2,
-          "heading": 5,
-          "mesh": "meshes/hero-walk-5-2.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              11.930603,
-              12.7397051,
-              11.9800987
-            ],
-            "span": 1.71083766117692
-          },
-          "atlas_rect": [
-            640,
-            384,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 2,
-          "heading": 6,
-          "mesh": "meshes/hero-walk-6-2.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              11.7731171,
-              12.7598085,
-              12.2331161
-            ],
-            "span": 1.8557529923319818
-          },
-          "atlas_rect": [
-            768,
-            384,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 2,
-          "heading": 7,
-          "mesh": "meshes/hero-walk-7-2.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              11.7187738,
-              12.7224989,
-              12.2597094
-            ],
-            "span": 1.828420773036778
-          },
-          "atlas_rect": [
-            896,
-            384,
-            128,
-            128
-          ]
+          "mesh": "meshes/hero-walk-2.obj"
         },
         {
           "clip": "walk",
           "sample": 3,
-          "heading": 0,
-          "mesh": "meshes/hero-walk-0-3.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              12.0991211,
-              12.8746805,
-              12.2941198
-            ],
-            "span": 1.9977058795094491
-          },
-          "atlas_rect": [
-            0,
-            512,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 3,
-          "heading": 1,
-          "mesh": "meshes/hero-walk-1-3.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              12.183115,
-              12.8322067,
-              12.1336164
-            ],
-            "span": 1.9115893397293986
-          },
-          "atlas_rect": [
-            128,
-            512,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 3,
-          "heading": 2,
-          "mesh": "meshes/hero-walk-2-3.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              12.2900639,
-              12.8261023,
-              11.8450623
-            ],
-            "span": 1.86792043492198
-          },
-          "atlas_rect": [
-            256,
-            512,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 3,
-          "heading": 3,
-          "mesh": "meshes/hero-walk-3-3.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              12.2224903,
-              12.7241535,
-              11.7593336
-            ],
-            "span": 1.8284207334555687
-          },
-          "atlas_rect": [
-            384,
-            512,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 3,
-          "heading": 4,
-          "mesh": "meshes/hero-walk-4-3.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              12.1162443,
-              12.7282467,
-              11.9212427
-            ],
-            "span": 1.9328131479024888
-          },
-          "atlas_rect": [
-            512,
-            512,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 3,
-          "heading": 5,
-          "mesh": "meshes/hero-walk-5-3.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              11.9527025,
-              12.6950693,
-              12.0021992
-            ],
-            "span": 1.8198171424493195
-          },
-          "atlas_rect": [
-            640,
-            512,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 3,
-          "heading": 6,
-          "mesh": "meshes/hero-walk-6-3.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              11.7699251,
-              12.7814035,
-              12.2149239
-            ],
-            "span": 1.8030276884138585
-          },
-          "atlas_rect": [
-            768,
-            512,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 3,
-          "heading": 7,
-          "mesh": "meshes/hero-walk-7-3.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              11.7576647,
-              12.7224989,
-              12.2208185
-            ],
-            "span": 1.8284207171574236
-          },
-          "atlas_rect": [
-            896,
-            512,
-            128,
-            128
-          ]
+          "mesh": "meshes/hero-walk-3.obj"
         },
         {
           "clip": "attack",
           "sample": 0,
-          "heading": 0,
-          "mesh": "meshes/hero-attack-0-0.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              12.1640358,
-              12.8994036,
-              12.1841373
-            ],
-            "span": 1.9206457686424256
-          },
-          "atlas_rect": [
-            0,
-            640,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "attack",
-          "sample": 0,
-          "heading": 1,
-          "mesh": "meshes/hero-attack-1-0.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              12.0446653,
-              12.7688761,
-              11.9951668
-            ],
-            "span": 1.8144863814860583
-          },
-          "atlas_rect": [
-            128,
-            640,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "attack",
-          "sample": 0,
-          "heading": 2,
-          "mesh": "meshes/hero-attack-2-0.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              12.0768452,
-              12.8829918,
-              12.0019464
-            ],
-            "span": 2.112271061986685
-          },
-          "atlas_rect": [
-            256,
-            640,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "attack",
-          "sample": 0,
-          "heading": 3,
-          "mesh": "meshes/hero-attack-3-0.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              11.9185314,
-              12.8740606,
-              11.9148483
-            ],
-            "span": 2.1944268726557494
-          },
-          "atlas_rect": [
-            384,
-            640,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "attack",
-          "sample": 0,
-          "heading": 4,
-          "mesh": "meshes/hero-attack-4-0.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              11.953351,
-              12.8806219,
-              11.9332476
-            ],
-            "span": 2.1507250767946244
-          },
-          "atlas_rect": [
-            512,
-            640,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "attack",
-          "sample": 0,
-          "heading": 5,
-          "mesh": "meshes/hero-attack-5-0.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              11.909853,
-              12.8156157,
-              11.9593487
-            ],
-            "span": 1.8688686330616475
-          },
-          "atlas_rect": [
-            640,
-            640,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "attack",
-          "sample": 0,
-          "heading": 6,
-          "mesh": "meshes/hero-attack-6-0.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              12.0901604,
-              12.8830853,
-              12.1650553
-            ],
-            "span": 1.8557529923319818
-          },
-          "atlas_rect": [
-            768,
-            640,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "attack",
-          "sample": 0,
-          "heading": 7,
-          "mesh": "meshes/hero-attack-7-0.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              12.2009573,
-              12.9339705,
-              12.2046356
-            ],
-            "span": 1.828420773036778
-          },
-          "atlas_rect": [
-            896,
-            640,
-            128,
-            128
-          ]
+          "mesh": "meshes/hero-attack-0.obj"
         },
         {
           "clip": "attack",
           "sample": 1,
-          "heading": 0,
-          "mesh": "meshes/hero-attack-0-1.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              12.0875692,
-              12.9659796,
-              12.3950682
-            ],
-            "span": 1.9206457686424256
-          },
-          "atlas_rect": [
-            0,
-            768,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "attack",
-          "sample": 1,
-          "heading": 1,
-          "mesh": "meshes/hero-attack-1-1.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              12.243576,
-              12.9585962,
-              12.1940775
-            ],
-            "span": 1.8026098482124508
-          },
-          "atlas_rect": [
-            128,
-            768,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "attack",
-          "sample": 1,
-          "heading": 2,
-          "mesh": "meshes/hero-attack-2-1.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              12.3482561,
-              12.8045073,
-              11.8082542
-            ],
-            "span": 1.9206457537412644
-          },
-          "atlas_rect": [
-            256,
-            768,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "attack",
-          "sample": 1,
-          "heading": 3,
-          "mesh": "meshes/hero-attack-3-1.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              12.3179502,
-              12.7241535,
-              11.6638737
-            ],
-            "span": 1.828420776296407
-          },
-          "atlas_rect": [
-            384,
-            768,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "attack",
-          "sample": 1,
-          "heading": 4,
-          "mesh": "meshes/hero-attack-4-1.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              12.1475105,
-              12.7787066,
-              11.8400087
-            ],
-            "span": 1.9018945161998273
-          },
-          "atlas_rect": [
-            512,
-            768,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "attack",
-          "sample": 1,
-          "heading": 5,
-          "mesh": "meshes/hero-attack-5-1.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              11.9153709,
-              12.7704697,
-              11.9648666
-            ],
-            "span": 1.7859505926072599
-          },
-          "atlas_rect": [
-            640,
-            768,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "attack",
-          "sample": 1,
-          "heading": 6,
-          "mesh": "meshes/hero-attack-6-1.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              11.7331171,
-              12.7598085,
-              12.2731161
-            ],
-            "span": 1.8557529923319818
-          },
-          "atlas_rect": [
-            768,
-            768,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "attack",
-          "sample": 1,
-          "heading": 7,
-          "mesh": "meshes/hero-attack-7-1.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              11.6688499,
-              12.7290783,
-              12.3229227
-            ],
-            "span": 1.828420773036778
-          },
-          "atlas_rect": [
-            896,
-            768,
-            128,
-            128
-          ]
+          "mesh": "meshes/hero-attack-1.obj"
         },
         {
           "clip": "attack",
           "sample": 2,
-          "heading": 0,
-          "mesh": "meshes/hero-attack-0-2.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              11.9037771,
-              12.7332306,
-              12.1087761
-            ],
-            "span": 1.9206457686424256
-          },
-          "atlas_rect": [
-            0,
-            896,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "attack",
-          "sample": 2,
-          "heading": 1,
-          "mesh": "meshes/hero-attack-1-2.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              11.9845676,
-              12.702116,
-              11.93507
-            ],
-            "span": 1.8026098482124508
-          },
-          "atlas_rect": [
-            128,
-            896,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "attack",
-          "sample": 2,
-          "heading": 2,
-          "mesh": "meshes/hero-attack-2-2.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              12.2552433,
-              12.8045073,
-              11.9012671
-            ],
-            "span": 1.9206457537412644
-          },
-          "atlas_rect": [
-            256,
-            896,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "attack",
-          "sample": 2,
-          "heading": 3,
-          "mesh": "meshes/hero-attack-3-2.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              12.18641,
-              12.7241535,
-              11.795414
-            ],
-            "span": 1.828420776296407
-          },
-          "atlas_rect": [
-            384,
-            896,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "attack",
-          "sample": 2,
-          "heading": 4,
-          "mesh": "meshes/hero-attack-4-2.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              12.1056175,
-              12.7598085,
-              11.9006157
-            ],
-            "span": 1.8557530184090139
-          },
-          "atlas_rect": [
-            512,
-            896,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "attack",
-          "sample": 2,
-          "heading": 5,
-          "mesh": "meshes/hero-attack-5-2.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              11.930603,
-              12.7397051,
-              11.9800987
-            ],
-            "span": 1.71083766117692
-          },
-          "atlas_rect": [
-            640,
-            896,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "attack",
-          "sample": 2,
-          "heading": 6,
-          "mesh": "meshes/hero-attack-6-2.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              11.8261299,
-              12.7598085,
-              12.1801033
-            ],
-            "span": 1.8557529923319818
-          },
-          "atlas_rect": [
-            768,
-            896,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "attack",
-          "sample": 2,
-          "heading": 7,
-          "mesh": "meshes/hero-attack-7-2.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              11.7814646,
-              12.7103386,
-              12.1724567
-            ],
-            "span": 1.828420773036778
-          },
-          "atlas_rect": [
-            896,
-            896,
-            128,
-            128
-          ]
+          "mesh": "meshes/hero-attack-2.obj"
         },
         {
           "clip": "guard",
           "sample": 0,
-          "heading": 0,
-          "mesh": "meshes/hero-guard-0-0.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              12.1109934,
-              12.9062424,
-              12.2509928
-            ],
-            "span": 1.9206457686424256
-          },
-          "atlas_rect": [
-            0,
-            1024,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "guard",
-          "sample": 0,
-          "heading": 1,
-          "mesh": "meshes/hero-guard-1-0.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              12.1910667,
-              12.8768415,
-              12.0814648
-            ],
-            "span": 1.8026098482124508
-          },
-          "atlas_rect": [
-            128,
-            1024,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "guard",
-          "sample": 0,
-          "heading": 2,
-          "mesh": "meshes/hero-guard-2-0.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              12.2690487,
-              12.7347374,
-              11.7465477
-            ],
-            "span": 1.9206457537412644
-          },
-          "atlas_rect": [
-            256,
-            1024,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "guard",
-          "sample": 0,
-          "heading": 3,
-          "mesh": "meshes/hero-guard-3-0.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              12.2474298,
-              12.7103386,
-              11.7064915
-            ],
-            "span": 1.828420776296407
-          },
-          "atlas_rect": [
-            384,
-            1024,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "guard",
-          "sample": 0,
-          "heading": 4,
-          "mesh": "meshes/hero-guard-4-0.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              12.0731173,
-              12.7598085,
-              11.933116
-            ],
-            "span": 1.8557530184090139
-          },
-          "atlas_rect": [
-            512,
-            1024,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "guard",
-          "sample": 0,
-          "heading": 5,
-          "mesh": "meshes/hero-guard-5-0.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              11.9005508,
-              12.7397051,
-              12.0101509
-            ],
-            "span": 1.71083766117692
-          },
-          "atlas_rect": [
-            640,
-            1024,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "guard",
-          "sample": 0,
-          "heading": 6,
-          "mesh": "meshes/hero-guard-6-0.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              11.7418671,
-              12.7598085,
-              12.2643661
-            ],
-            "span": 1.8557529923319818
-          },
-          "atlas_rect": [
-            768,
-            1024,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "guard",
-          "sample": 0,
-          "heading": 7,
-          "mesh": "meshes/hero-guard-7-0.obj",
-          "texture": "textures/hero.png",
-          "capture": {
-            "position": [
-              11.7187738,
-              12.7224989,
-              12.2597094
-            ],
-            "span": 1.828420773036778
-          },
-          "atlas_rect": [
-            896,
-            1024,
-            128,
-            128
-          ]
+          "mesh": "meshes/hero-guard-0.obj"
         }
-      ],
-      "atlas_size": [
-        1024,
-        1152
       ]
     },
     "enemy": {
@@ -2377,1728 +568,104 @@
         {
           "clip": "idle",
           "sample": 0,
-          "heading": 0,
-          "mesh": "meshes/enemy-idle-0-0.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              12.0584936,
-              12.9062424,
-              12.3034925
-            ],
-            "span": 1.9206457686424256
-          },
-          "atlas_rect": [
-            0,
-            0,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "idle",
-          "sample": 0,
-          "heading": 1,
-          "mesh": "meshes/enemy-idle-1-0.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              12.1610146,
-              12.8768415,
-              12.111517
-            ],
-            "span": 1.8026098482124508
-          },
-          "atlas_rect": [
-            128,
-            0,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "idle",
-          "sample": 0,
-          "heading": 2,
-          "mesh": "meshes/enemy-idle-2-0.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              12.3082561,
-              12.8045073,
-              11.8482542
-            ],
-            "span": 1.9206457537412644
-          },
-          "atlas_rect": [
-            256,
-            0,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "idle",
-          "sample": 0,
-          "heading": 3,
-          "mesh": "meshes/enemy-idle-3-0.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              12.2613811,
-              12.7241535,
-              11.7204428
-            ],
-            "span": 1.828420776296407
-          },
-          "atlas_rect": [
-            384,
-            0,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "idle",
-          "sample": 0,
-          "heading": 4,
-          "mesh": "meshes/enemy-idle-4-0.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              12.125617,
-              12.7598085,
-              11.8806162
-            ],
-            "span": 1.8557530184090139
-          },
-          "atlas_rect": [
-            512,
-            0,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "idle",
-          "sample": 0,
-          "heading": 5,
-          "mesh": "meshes/enemy-idle-5-0.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              11.930603,
-              12.7397051,
-              11.9800987
-            ],
-            "span": 1.71083766117692
-          },
-          "atlas_rect": [
-            640,
-            0,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "idle",
-          "sample": 0,
-          "heading": 6,
-          "mesh": "meshes/enemy-idle-6-0.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              11.7731171,
-              12.7598085,
-              12.2331161
-            ],
-            "span": 1.8557529923319818
-          },
-          "atlas_rect": [
-            768,
-            0,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "idle",
-          "sample": 0,
-          "heading": 7,
-          "mesh": "meshes/enemy-idle-7-0.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              11.7187738,
-              12.7224989,
-              12.2597094
-            ],
-            "span": 1.828420773036778
-          },
-          "atlas_rect": [
-            896,
-            0,
-            128,
-            128
-          ]
+          "mesh": "meshes/enemy-idle-0.obj"
         },
         {
           "clip": "walk",
           "sample": 0,
-          "heading": 0,
-          "mesh": "meshes/enemy-walk-0-0.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              12.0584936,
-              12.9062424,
-              12.3034925
-            ],
-            "span": 1.9206457686424256
-          },
-          "atlas_rect": [
-            0,
-            128,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 0,
-          "heading": 1,
-          "mesh": "meshes/enemy-walk-1-0.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              12.1610146,
-              12.8768415,
-              12.111517
-            ],
-            "span": 1.8026098482124508
-          },
-          "atlas_rect": [
-            128,
-            128,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 0,
-          "heading": 2,
-          "mesh": "meshes/enemy-walk-2-0.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              12.3082561,
-              12.8045073,
-              11.8482542
-            ],
-            "span": 1.9206457537412644
-          },
-          "atlas_rect": [
-            256,
-            128,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 0,
-          "heading": 3,
-          "mesh": "meshes/enemy-walk-3-0.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              12.2613811,
-              12.7241535,
-              11.7204428
-            ],
-            "span": 1.828420776296407
-          },
-          "atlas_rect": [
-            384,
-            128,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 0,
-          "heading": 4,
-          "mesh": "meshes/enemy-walk-4-0.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              12.125617,
-              12.7598085,
-              11.8806162
-            ],
-            "span": 1.8557530184090139
-          },
-          "atlas_rect": [
-            512,
-            128,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 0,
-          "heading": 5,
-          "mesh": "meshes/enemy-walk-5-0.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              11.930603,
-              12.7397051,
-              11.9800987
-            ],
-            "span": 1.71083766117692
-          },
-          "atlas_rect": [
-            640,
-            128,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 0,
-          "heading": 6,
-          "mesh": "meshes/enemy-walk-6-0.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              11.7731171,
-              12.7598085,
-              12.2331161
-            ],
-            "span": 1.8557529923319818
-          },
-          "atlas_rect": [
-            768,
-            128,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 0,
-          "heading": 7,
-          "mesh": "meshes/enemy-walk-7-0.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              11.7187738,
-              12.7224989,
-              12.2597094
-            ],
-            "span": 1.828420773036778
-          },
-          "atlas_rect": [
-            896,
-            128,
-            128,
-            128
-          ]
+          "mesh": "meshes/enemy-walk-0.obj"
         },
         {
           "clip": "walk",
           "sample": 1,
-          "heading": 0,
-          "mesh": "meshes/enemy-walk-0-1.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              12.0553017,
-              12.9278374,
-              12.2853003
-            ],
-            "span": 1.8679203436523677
-          },
-          "atlas_rect": [
-            0,
-            256,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 1,
-          "heading": 1,
-          "mesh": "meshes/enemy-walk-1-1.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              12.183115,
-              12.8322067,
-              12.1336164
-            ],
-            "span": 1.9115892875753344
-          },
-          "atlas_rect": [
-            128,
-            256,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 1,
-          "heading": 2,
-          "mesh": "meshes/enemy-walk-2-1.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              12.2988834,
-              12.7729454,
-              11.8888817
-            ],
-            "span": 1.9977058944106103
-          },
-          "atlas_rect": [
-            256,
-            256,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 1,
-          "heading": 3,
-          "mesh": "meshes/enemy-walk-3-1.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              12.2224903,
-              12.7241535,
-              11.7593336
-            ],
-            "span": 1.8284208079613746
-          },
-          "atlas_rect": [
-            384,
-            256,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 1,
-          "heading": 4,
-          "mesh": "meshes/enemy-walk-4-1.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              12.1074247,
-              12.7814035,
-              11.8774242
-            ],
-            "span": 1.8030276176333428
-          },
-          "atlas_rect": [
-            512,
-            256,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 1,
-          "heading": 5,
-          "mesh": "meshes/enemy-walk-5-1.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              11.9527025,
-              12.6950693,
-              12.0021992
-            ],
-            "span": 1.8198170912265779
-          },
-          "atlas_rect": [
-            640,
-            256,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 1,
-          "heading": 6,
-          "mesh": "meshes/enemy-walk-6-1.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              11.8137445,
-              12.7282467,
-              12.2237434
-            ],
-            "span": 1.9328131553530694
-          },
-          "atlas_rect": [
-            768,
-            256,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 1,
-          "heading": 7,
-          "mesh": "meshes/enemy-walk-7-1.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              11.7576647,
-              12.7224989,
-              12.2208185
-            ],
-            "span": 1.8284208112210036
-          },
-          "atlas_rect": [
-            896,
-            256,
-            128,
-            128
-          ]
+          "mesh": "meshes/enemy-walk-1.obj"
         },
         {
           "clip": "walk",
           "sample": 2,
-          "heading": 0,
-          "mesh": "meshes/enemy-walk-0-2.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              12.0584936,
-              12.9062424,
-              12.3034925
-            ],
-            "span": 1.9206457686424256
-          },
-          "atlas_rect": [
-            0,
-            384,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 2,
-          "heading": 1,
-          "mesh": "meshes/enemy-walk-1-2.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              12.1610146,
-              12.8768415,
-              12.111517
-            ],
-            "span": 1.8026098482124508
-          },
-          "atlas_rect": [
-            128,
-            384,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 2,
-          "heading": 2,
-          "mesh": "meshes/enemy-walk-2-2.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              12.3082561,
-              12.8045073,
-              11.8482542
-            ],
-            "span": 1.9206457537412644
-          },
-          "atlas_rect": [
-            256,
-            384,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 2,
-          "heading": 3,
-          "mesh": "meshes/enemy-walk-3-2.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              12.2613811,
-              12.7241535,
-              11.7204428
-            ],
-            "span": 1.828420776296407
-          },
-          "atlas_rect": [
-            384,
-            384,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 2,
-          "heading": 4,
-          "mesh": "meshes/enemy-walk-4-2.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              12.125617,
-              12.7598085,
-              11.8806162
-            ],
-            "span": 1.8557530184090139
-          },
-          "atlas_rect": [
-            512,
-            384,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 2,
-          "heading": 5,
-          "mesh": "meshes/enemy-walk-5-2.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              11.930603,
-              12.7397051,
-              11.9800987
-            ],
-            "span": 1.71083766117692
-          },
-          "atlas_rect": [
-            640,
-            384,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 2,
-          "heading": 6,
-          "mesh": "meshes/enemy-walk-6-2.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              11.7731171,
-              12.7598085,
-              12.2331161
-            ],
-            "span": 1.8557529923319818
-          },
-          "atlas_rect": [
-            768,
-            384,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 2,
-          "heading": 7,
-          "mesh": "meshes/enemy-walk-7-2.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              11.7187738,
-              12.7224989,
-              12.2597094
-            ],
-            "span": 1.828420773036778
-          },
-          "atlas_rect": [
-            896,
-            384,
-            128,
-            128
-          ]
+          "mesh": "meshes/enemy-walk-2.obj"
         },
         {
           "clip": "walk",
           "sample": 3,
-          "heading": 0,
-          "mesh": "meshes/enemy-walk-0-3.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              12.0991211,
-              12.8746805,
-              12.2941198
-            ],
-            "span": 1.9977058795094491
-          },
-          "atlas_rect": [
-            0,
-            512,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 3,
-          "heading": 1,
-          "mesh": "meshes/enemy-walk-1-3.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              12.183115,
-              12.8322067,
-              12.1336164
-            ],
-            "span": 1.9115893397293986
-          },
-          "atlas_rect": [
-            128,
-            512,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 3,
-          "heading": 2,
-          "mesh": "meshes/enemy-walk-2-3.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              12.2900639,
-              12.8261023,
-              11.8450623
-            ],
-            "span": 1.86792043492198
-          },
-          "atlas_rect": [
-            256,
-            512,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 3,
-          "heading": 3,
-          "mesh": "meshes/enemy-walk-3-3.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              12.2224903,
-              12.7241535,
-              11.7593336
-            ],
-            "span": 1.8284207334555687
-          },
-          "atlas_rect": [
-            384,
-            512,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 3,
-          "heading": 4,
-          "mesh": "meshes/enemy-walk-4-3.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              12.1162443,
-              12.7282467,
-              11.9212427
-            ],
-            "span": 1.9328131479024888
-          },
-          "atlas_rect": [
-            512,
-            512,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 3,
-          "heading": 5,
-          "mesh": "meshes/enemy-walk-5-3.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              11.9527025,
-              12.6950693,
-              12.0021992
-            ],
-            "span": 1.8198171424493195
-          },
-          "atlas_rect": [
-            640,
-            512,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 3,
-          "heading": 6,
-          "mesh": "meshes/enemy-walk-6-3.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              11.7699251,
-              12.7814035,
-              12.2149239
-            ],
-            "span": 1.8030276884138585
-          },
-          "atlas_rect": [
-            768,
-            512,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "walk",
-          "sample": 3,
-          "heading": 7,
-          "mesh": "meshes/enemy-walk-7-3.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              11.7576647,
-              12.7224989,
-              12.2208185
-            ],
-            "span": 1.8284207171574236
-          },
-          "atlas_rect": [
-            896,
-            512,
-            128,
-            128
-          ]
+          "mesh": "meshes/enemy-walk-3.obj"
         },
         {
           "clip": "attack",
           "sample": 0,
-          "heading": 0,
-          "mesh": "meshes/enemy-attack-0-0.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              12.1640358,
-              12.8994036,
-              12.1841373
-            ],
-            "span": 1.9206457686424256
-          },
-          "atlas_rect": [
-            0,
-            640,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "attack",
-          "sample": 0,
-          "heading": 1,
-          "mesh": "meshes/enemy-attack-1-0.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              12.0446653,
-              12.7688761,
-              11.9951668
-            ],
-            "span": 1.8144863814860583
-          },
-          "atlas_rect": [
-            128,
-            640,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "attack",
-          "sample": 0,
-          "heading": 2,
-          "mesh": "meshes/enemy-attack-2-0.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              12.0768452,
-              12.8829918,
-              12.0019464
-            ],
-            "span": 2.112271061986685
-          },
-          "atlas_rect": [
-            256,
-            640,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "attack",
-          "sample": 0,
-          "heading": 3,
-          "mesh": "meshes/enemy-attack-3-0.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              11.9185314,
-              12.8740606,
-              11.9148483
-            ],
-            "span": 2.1944268726557494
-          },
-          "atlas_rect": [
-            384,
-            640,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "attack",
-          "sample": 0,
-          "heading": 4,
-          "mesh": "meshes/enemy-attack-4-0.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              11.953351,
-              12.8806219,
-              11.9332476
-            ],
-            "span": 2.1507250767946244
-          },
-          "atlas_rect": [
-            512,
-            640,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "attack",
-          "sample": 0,
-          "heading": 5,
-          "mesh": "meshes/enemy-attack-5-0.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              11.909853,
-              12.8156157,
-              11.9593487
-            ],
-            "span": 1.8688686330616475
-          },
-          "atlas_rect": [
-            640,
-            640,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "attack",
-          "sample": 0,
-          "heading": 6,
-          "mesh": "meshes/enemy-attack-6-0.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              12.0901604,
-              12.8830853,
-              12.1650553
-            ],
-            "span": 1.8557529923319818
-          },
-          "atlas_rect": [
-            768,
-            640,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "attack",
-          "sample": 0,
-          "heading": 7,
-          "mesh": "meshes/enemy-attack-7-0.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              12.2009573,
-              12.9339705,
-              12.2046356
-            ],
-            "span": 1.828420773036778
-          },
-          "atlas_rect": [
-            896,
-            640,
-            128,
-            128
-          ]
+          "mesh": "meshes/enemy-attack-0.obj"
         },
         {
           "clip": "attack",
           "sample": 1,
-          "heading": 0,
-          "mesh": "meshes/enemy-attack-0-1.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              12.0875692,
-              12.9659796,
-              12.3950682
-            ],
-            "span": 1.9206457686424256
-          },
-          "atlas_rect": [
-            0,
-            768,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "attack",
-          "sample": 1,
-          "heading": 1,
-          "mesh": "meshes/enemy-attack-1-1.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              12.243576,
-              12.9585962,
-              12.1940775
-            ],
-            "span": 1.8026098482124508
-          },
-          "atlas_rect": [
-            128,
-            768,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "attack",
-          "sample": 1,
-          "heading": 2,
-          "mesh": "meshes/enemy-attack-2-1.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              12.3482561,
-              12.8045073,
-              11.8082542
-            ],
-            "span": 1.9206457537412644
-          },
-          "atlas_rect": [
-            256,
-            768,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "attack",
-          "sample": 1,
-          "heading": 3,
-          "mesh": "meshes/enemy-attack-3-1.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              12.3179502,
-              12.7241535,
-              11.6638737
-            ],
-            "span": 1.828420776296407
-          },
-          "atlas_rect": [
-            384,
-            768,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "attack",
-          "sample": 1,
-          "heading": 4,
-          "mesh": "meshes/enemy-attack-4-1.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              12.1475105,
-              12.7787066,
-              11.8400087
-            ],
-            "span": 1.9018945161998273
-          },
-          "atlas_rect": [
-            512,
-            768,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "attack",
-          "sample": 1,
-          "heading": 5,
-          "mesh": "meshes/enemy-attack-5-1.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              11.9153709,
-              12.7704697,
-              11.9648666
-            ],
-            "span": 1.7859505926072599
-          },
-          "atlas_rect": [
-            640,
-            768,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "attack",
-          "sample": 1,
-          "heading": 6,
-          "mesh": "meshes/enemy-attack-6-1.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              11.7331171,
-              12.7598085,
-              12.2731161
-            ],
-            "span": 1.8557529923319818
-          },
-          "atlas_rect": [
-            768,
-            768,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "attack",
-          "sample": 1,
-          "heading": 7,
-          "mesh": "meshes/enemy-attack-7-1.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              11.6688499,
-              12.7290783,
-              12.3229227
-            ],
-            "span": 1.828420773036778
-          },
-          "atlas_rect": [
-            896,
-            768,
-            128,
-            128
-          ]
+          "mesh": "meshes/enemy-attack-1.obj"
         },
         {
           "clip": "attack",
           "sample": 2,
-          "heading": 0,
-          "mesh": "meshes/enemy-attack-0-2.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              11.9037771,
-              12.7332306,
-              12.1087761
-            ],
-            "span": 1.9206457686424256
-          },
-          "atlas_rect": [
-            0,
-            896,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "attack",
-          "sample": 2,
-          "heading": 1,
-          "mesh": "meshes/enemy-attack-1-2.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              11.9845676,
-              12.702116,
-              11.93507
-            ],
-            "span": 1.8026098482124508
-          },
-          "atlas_rect": [
-            128,
-            896,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "attack",
-          "sample": 2,
-          "heading": 2,
-          "mesh": "meshes/enemy-attack-2-2.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              12.2552433,
-              12.8045073,
-              11.9012671
-            ],
-            "span": 1.9206457537412644
-          },
-          "atlas_rect": [
-            256,
-            896,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "attack",
-          "sample": 2,
-          "heading": 3,
-          "mesh": "meshes/enemy-attack-3-2.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              12.18641,
-              12.7241535,
-              11.795414
-            ],
-            "span": 1.828420776296407
-          },
-          "atlas_rect": [
-            384,
-            896,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "attack",
-          "sample": 2,
-          "heading": 4,
-          "mesh": "meshes/enemy-attack-4-2.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              12.1056175,
-              12.7598085,
-              11.9006157
-            ],
-            "span": 1.8557530184090139
-          },
-          "atlas_rect": [
-            512,
-            896,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "attack",
-          "sample": 2,
-          "heading": 5,
-          "mesh": "meshes/enemy-attack-5-2.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              11.930603,
-              12.7397051,
-              11.9800987
-            ],
-            "span": 1.71083766117692
-          },
-          "atlas_rect": [
-            640,
-            896,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "attack",
-          "sample": 2,
-          "heading": 6,
-          "mesh": "meshes/enemy-attack-6-2.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              11.8261299,
-              12.7598085,
-              12.1801033
-            ],
-            "span": 1.8557529923319818
-          },
-          "atlas_rect": [
-            768,
-            896,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "attack",
-          "sample": 2,
-          "heading": 7,
-          "mesh": "meshes/enemy-attack-7-2.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              11.7814646,
-              12.7103386,
-              12.1724567
-            ],
-            "span": 1.828420773036778
-          },
-          "atlas_rect": [
-            896,
-            896,
-            128,
-            128
-          ]
+          "mesh": "meshes/enemy-attack-2.obj"
         },
         {
           "clip": "guard",
           "sample": 0,
-          "heading": 0,
-          "mesh": "meshes/enemy-guard-0-0.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              12.1109934,
-              12.9062424,
-              12.2509928
-            ],
-            "span": 1.9206457686424256
-          },
-          "atlas_rect": [
-            0,
-            1024,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "guard",
-          "sample": 0,
-          "heading": 1,
-          "mesh": "meshes/enemy-guard-1-0.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              12.1910667,
-              12.8768415,
-              12.0814648
-            ],
-            "span": 1.8026098482124508
-          },
-          "atlas_rect": [
-            128,
-            1024,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "guard",
-          "sample": 0,
-          "heading": 2,
-          "mesh": "meshes/enemy-guard-2-0.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              12.2690487,
-              12.7347374,
-              11.7465477
-            ],
-            "span": 1.9206457537412644
-          },
-          "atlas_rect": [
-            256,
-            1024,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "guard",
-          "sample": 0,
-          "heading": 3,
-          "mesh": "meshes/enemy-guard-3-0.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              12.2474298,
-              12.7103386,
-              11.7064915
-            ],
-            "span": 1.828420776296407
-          },
-          "atlas_rect": [
-            384,
-            1024,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "guard",
-          "sample": 0,
-          "heading": 4,
-          "mesh": "meshes/enemy-guard-4-0.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              12.0731173,
-              12.7598085,
-              11.933116
-            ],
-            "span": 1.8557530184090139
-          },
-          "atlas_rect": [
-            512,
-            1024,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "guard",
-          "sample": 0,
-          "heading": 5,
-          "mesh": "meshes/enemy-guard-5-0.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              11.9005508,
-              12.7397051,
-              12.0101509
-            ],
-            "span": 1.71083766117692
-          },
-          "atlas_rect": [
-            640,
-            1024,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "guard",
-          "sample": 0,
-          "heading": 6,
-          "mesh": "meshes/enemy-guard-6-0.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              11.7418671,
-              12.7598085,
-              12.2643661
-            ],
-            "span": 1.8557529923319818
-          },
-          "atlas_rect": [
-            768,
-            1024,
-            128,
-            128
-          ]
-        },
-        {
-          "clip": "guard",
-          "sample": 0,
-          "heading": 7,
-          "mesh": "meshes/enemy-guard-7-0.obj",
-          "texture": "textures/enemy.png",
-          "capture": {
-            "position": [
-              11.7187738,
-              12.7224989,
-              12.2597094
-            ],
-            "span": 1.828420773036778
-          },
-          "atlas_rect": [
-            896,
-            1024,
-            128,
-            128
-          ]
+          "mesh": "meshes/enemy-guard-0.obj"
         }
-      ],
-      "atlas_size": [
-        1024,
-        1152
       ]
     }
   },
   "source": {
     "file": "blender/prototype/prototype.blend",
     "sha256": "60e8272348a34a9a9ba55c8498974793e59a5459223aa5e38bd6ff9327c52fca",
-    "exporter_sha256": "af1019c22cffdc7d3ab84a1a30550229c0dfd86e5970ffd4fd9a4a50f8abbfb1",
+    "exporter_sha256": "0500de0da77850fc0fd49070d367c1b02cbb22d7aec2281f525b0d43bbcaa6fc",
     "blender": "5.3.0",
     "license": "MIT",
-    "creator": "Lauder contributors"
+    "creator": "Lauder contributors",
+    "materials": "opaque linear RGB viewport colours; no shader graphs or baked lighting"
   },
   "files": {
-    "meshes/crate.obj": "ce5b42c3716fdeb5ce61ff7ac9dfae783ecd16fda68f4a1d822191c2311f172c",
-    "meshes/crate_band.obj": "f49fe18ac912588b47e263a0c8e7217b041323f3e50f3557849083233391277c",
-    "meshes/door_left_jamb.obj": "65e73d4222f6d27ca3d78d4474730058b1846aed4e39b7d3c7c6f011145a982c",
-    "meshes/door_lintel.obj": "6a9b5954f24fbea2ef08e8f075e47bf4e8144ccf0ec9524c44679ed38544c161",
-    "meshes/door_right_jamb.obj": "28d27c967c14cf3fa821a43038fc10f20b6399448463ee5bbe5b2f26b157c46e",
-    "meshes/east_base.obj": "17c09c414d8be7f251cdea986223c502f2495d5b77c08b64526a35c3b2c62d9c",
-    "meshes/east_cap.obj": "5dc025e1d96f711f0b70a6c72a9b4c84d2726f6bc5c116096f3b6bfc4e7eef8d",
-    "meshes/east_wall.obj": "9bc304bd30fbaee220edf129f456e5020e3541f1e2d938a5aa196c5ec93487a0",
-    "meshes/enemy-attack-0-0.obj": "af010fd66e8b1bad34367832f35e7740ae27c488f186544f0b9a0cd680990128",
-    "meshes/enemy-attack-0-1.obj": "e2aea1ae01f4e13a261c4d005d0717442dded5a7dba479d9a5950d6cef0c47f5",
-    "meshes/enemy-attack-0-2.obj": "b34c1649730f403576172d6620e80f347271c3cad74a508dc8245eab69a64329",
-    "meshes/enemy-attack-1-0.obj": "be00db3246c209dab6c7920e8d5b1edcd6dc6b35b0bd942381b36ef5bdd0254e",
-    "meshes/enemy-attack-1-1.obj": "8d68015b8b149f668fb189a902d4141c077229eb1209015b81da4ac07a7ab2e1",
-    "meshes/enemy-attack-1-2.obj": "16d6c3272e90e7f6a6fc3b53480ab581e0c7b6283382c47b24627dd138873250",
-    "meshes/enemy-attack-2-0.obj": "1a85a5b651b46517e142177e015149b29bc76ee7703eed1bbca02035cfed2e1d",
-    "meshes/enemy-attack-2-1.obj": "26e0d35d3f049fc9fe48c6801e31ab1733bdd2de50760b5a30db3ef0ea920317",
-    "meshes/enemy-attack-2-2.obj": "bdaac446c25acfb416d5622e7055cee656da6dea24ef1b7ef684eecf2b71b33d",
-    "meshes/enemy-attack-3-0.obj": "3597feb300ea017ccbf9d4d78090fbf5e1ebe8212be89c40c8f80f035f1cd17b",
-    "meshes/enemy-attack-3-1.obj": "e2b37c03047b47e047c043e272c232a6be125c5a1b87db2ecc858fe7adf49a40",
-    "meshes/enemy-attack-3-2.obj": "ae8661809f629f6aa77f9dff910cca4c6aed9d0a4f9376fc08e35e37811f9d56",
-    "meshes/enemy-attack-4-0.obj": "3fda920d84333bdf52472543fbbb8e38559c19f6c948daf43bd0f69563741ac6",
-    "meshes/enemy-attack-4-1.obj": "242d1b323c841d1d314736a3ffbf7ea2ff375f3ca89dd456f834b5e96ff7324b",
-    "meshes/enemy-attack-4-2.obj": "fdb186b1c2dbff6873bd029e402a531908fc88d0b00aaa5e897fd67c0ec57ff2",
-    "meshes/enemy-attack-5-0.obj": "d4019663c2ecffaf706318f841e8b3c9d4438abdd181f2c5c33b2507bbc60af4",
-    "meshes/enemy-attack-5-1.obj": "94109d399b82d4b0a5dd2d83c20086363992f420c4cb9e3a1219323b7eeda66a",
-    "meshes/enemy-attack-5-2.obj": "67ea572b15150821d3570acc3b033fce4e81c2aa49008b55e6b27f7fa626c074",
-    "meshes/enemy-attack-6-0.obj": "50342839c3de362e8f05ae6c485a493ed0f52e2e81ae795f559dbde167615960",
-    "meshes/enemy-attack-6-1.obj": "1d5eb05d5abb919999fc0b4e22de6f6893160c7f46f843f1d1fe348c69f3cb48",
-    "meshes/enemy-attack-6-2.obj": "1668a6eeec7c2454e456189749b9449d88b0be638b8826286fc3f85823cf32e9",
-    "meshes/enemy-attack-7-0.obj": "a6c0b25bc03d79942863033aa088c73797ae3aa21f7fee85cf195141fa22dd78",
-    "meshes/enemy-attack-7-1.obj": "038796dc4363cbc9d4034daaeac775ce618afdb190fc1d7876bf38a7bfb6f220",
-    "meshes/enemy-attack-7-2.obj": "f8e10a4279e608acc17e85bc37a317f4b3960ba4f723c936dbc481dfc1cc9565",
-    "meshes/enemy-guard-0-0.obj": "e909b1d273169bed85329fb8a9768becb28be4ee3a2fb377b5e58655df004e4d",
-    "meshes/enemy-guard-1-0.obj": "db636ac048370a3cc9b3eea623ad19e4599ec098e7c9fcf62d4d730e1ebafaab",
-    "meshes/enemy-guard-2-0.obj": "4c388ca165950fa55a4d4659d3ff107d2f79afe8eb5b34af628932457885a923",
-    "meshes/enemy-guard-3-0.obj": "da706504afda203229ac420175d803505979b927e933f1a23d49d1219e66163d",
-    "meshes/enemy-guard-4-0.obj": "dd837dc1a7ee77a1a2584deafb15eaf1fd716a6dec4b9d731715b915c7362fda",
-    "meshes/enemy-guard-5-0.obj": "5a4d64f7fbdd3e60c0650173863b3c1b288d0a624eb430a0cbdebb991da1575f",
-    "meshes/enemy-guard-6-0.obj": "6251c596bfbdd368c406e325ec21541392f5a1daded9537deab4e26452d14abe",
-    "meshes/enemy-guard-7-0.obj": "db378ea7f271d01e85e345bb652404a83eee46c224c0d4e2b24f4d1c1635cba3",
-    "meshes/enemy-idle-0-0.obj": "8bdf6ca19d5174293eb05fe6b1d20d9bd6d498046ba1963767b488210d913f47",
-    "meshes/enemy-idle-1-0.obj": "7635aef6b3e46c795e09f2775f819845c0710f3056dad9b985717e89b8f574c3",
-    "meshes/enemy-idle-2-0.obj": "7eb71c4ac4aa92e222274986e0ed56c931940d8fe35c2af1bffce20cc631bb38",
-    "meshes/enemy-idle-3-0.obj": "b20a721695e3f77a01a2bb494c575b70f8d6df5abbff33d5bbd972c868362c38",
-    "meshes/enemy-idle-4-0.obj": "4aacc914a16de0000915549758cb8b18b29073cf3b51fd5b790d0d810a299160",
-    "meshes/enemy-idle-5-0.obj": "ae840f3f8687f37ec0f62eb0a824070f10574e3bb1d80e40ac32fa0a3f4e23c3",
-    "meshes/enemy-idle-6-0.obj": "71656a31342266c876e6f4fd36a75568fc3ae76030c95b64e8d7fc65ef9cefb3",
-    "meshes/enemy-idle-7-0.obj": "10177d0de726a24b0c2987f86091f18ed1c167e3b47c6ed22d523fbb3a33421a",
-    "meshes/enemy-walk-0-0.obj": "f8e54504fb64994a28da5b42bf4c65996881bb9129e49277d8291e70703fb571",
-    "meshes/enemy-walk-0-1.obj": "2cbb1d98542a91a9e012cd700185063b61070d6b5ccccc839c7d15fbb1e0b5ff",
-    "meshes/enemy-walk-0-2.obj": "92ead2b21d8dd2ffc73bdbb6a98c5097ee5ea057bf20f422fbbe9e3d14a783d2",
-    "meshes/enemy-walk-0-3.obj": "6518fd5857dcb30ba0038dab546f809c0db62d35414adca58fe2d4d1f522bb2e",
-    "meshes/enemy-walk-1-0.obj": "544af2319af963c0d46aecadd80f4b67ed1f772bfde74fc7f36665e09491567d",
-    "meshes/enemy-walk-1-1.obj": "9214ac365b4907b59f14856ec7b62f8c84eff77db699b0bf08280fd355b97ff4",
-    "meshes/enemy-walk-1-2.obj": "20e5cc72d21f6f58d60b1316ba70f9573d67d9c6bf6c66df56f1713ef6ccdc3f",
-    "meshes/enemy-walk-1-3.obj": "5d11c81bf2799d6e335d7c3bf38f796ad168489e0023bbbeee0ed909b2590ec7",
-    "meshes/enemy-walk-2-0.obj": "959634867790b1363fe07488bf363ca4813c3037421461c340dbdf6804cd70cd",
-    "meshes/enemy-walk-2-1.obj": "c0f9500a24ce3361c24c3374626cf14bc0dd1c2137b1b4b9d9cd3404bd79e285",
-    "meshes/enemy-walk-2-2.obj": "d95c01cc8bf2cd2023626e7c4598a130e68089435e31d4b6ac0adb1783982738",
-    "meshes/enemy-walk-2-3.obj": "b240ecd73b8e09bbb2d5a918d9cc9a87d298e58db863c74fa328353d59efe8b7",
-    "meshes/enemy-walk-3-0.obj": "8d67575cb8826f01d1d0e62c004f1e7c2bed5aaa83958b4e5380f6ffd8e8f205",
-    "meshes/enemy-walk-3-1.obj": "fd0f5d5dc2183202189fff23049a3636e69307b62f71b69f3db15005b917a3bc",
-    "meshes/enemy-walk-3-2.obj": "b85b83325e8c7a0ed14ce91b1f359d9d4968602b00593fbbfe3cf90d3192a60d",
-    "meshes/enemy-walk-3-3.obj": "bb267be7f74e16aab05772249d3d71dd4f8883f01f2d20a0c8ee0f2ea36dd1d4",
-    "meshes/enemy-walk-4-0.obj": "4cd45fe0416e550b959c2efbd85e034f94d3851587ad6df4258d366a2370599b",
-    "meshes/enemy-walk-4-1.obj": "edd253696ce075ee9f9851d332f744c4102767675de62739cd8bc2203b13bf3e",
-    "meshes/enemy-walk-4-2.obj": "4f8b07611097d9bf5d0712047645521715eb408a3fe7a677219f8fc204de2c50",
-    "meshes/enemy-walk-4-3.obj": "b538faf45ee2fbf5ae5dd015898e41468708a1a999d0cdc48308044a4b5d74f1",
-    "meshes/enemy-walk-5-0.obj": "14a6d09006c860b40b2883751e67aac6dbe99cc52b5aef3a4a22fff163b9b16d",
-    "meshes/enemy-walk-5-1.obj": "5f775d92e5eb58d3917c315f7efdc834b372ee7ef98348e3b0c91da58667ee72",
-    "meshes/enemy-walk-5-2.obj": "0a0c8669fec1ea17063cd36c7db679934c09b9e45e8c7c906f20eca831166ec9",
-    "meshes/enemy-walk-5-3.obj": "bd1040efb986904f593bffa93cc080cb44e814e2c39b1df1798ab3027f87194b",
-    "meshes/enemy-walk-6-0.obj": "5a8c39e523588926603c0e9102c807c40c58a69433ebfd62b68b40b4aa5c0fc7",
-    "meshes/enemy-walk-6-1.obj": "4b5dc088fc73242ec2813eca8e5d4edce65f2227dd8e177d2037c46300a8d7a9",
-    "meshes/enemy-walk-6-2.obj": "15758775f1db2dd00aac6b47e6c0e4372b8e71d7da580fe2045ff19bd1b2abe2",
-    "meshes/enemy-walk-6-3.obj": "e9e0a41b91f3d8592a69c7c044bcb14f55379270811f6901cc83bbbce398aa9c",
-    "meshes/enemy-walk-7-0.obj": "04c39da8b1deb4a11dd1689db1dc009988516b7c2fe6bc1d92deae0afa89b598",
-    "meshes/enemy-walk-7-1.obj": "9a4d211b6b57b2fb14f34e38d6638bb1083d11939b13304535f0e4c6a46bf691",
-    "meshes/enemy-walk-7-2.obj": "f652359ea7897bc14c32af97fd7bb67d53be75b6ca69f19085131229d0a4e06d",
-    "meshes/enemy-walk-7-3.obj": "4f9441e4020d1024d98acc1df11af39531dacfa7a8c52ef459ef3b05ec7cf6ba",
-    "meshes/hero-attack-0-0.obj": "af010fd66e8b1bad34367832f35e7740ae27c488f186544f0b9a0cd680990128",
-    "meshes/hero-attack-0-1.obj": "e2aea1ae01f4e13a261c4d005d0717442dded5a7dba479d9a5950d6cef0c47f5",
-    "meshes/hero-attack-0-2.obj": "b34c1649730f403576172d6620e80f347271c3cad74a508dc8245eab69a64329",
-    "meshes/hero-attack-1-0.obj": "be00db3246c209dab6c7920e8d5b1edcd6dc6b35b0bd942381b36ef5bdd0254e",
-    "meshes/hero-attack-1-1.obj": "8d68015b8b149f668fb189a902d4141c077229eb1209015b81da4ac07a7ab2e1",
-    "meshes/hero-attack-1-2.obj": "16d6c3272e90e7f6a6fc3b53480ab581e0c7b6283382c47b24627dd138873250",
-    "meshes/hero-attack-2-0.obj": "1a85a5b651b46517e142177e015149b29bc76ee7703eed1bbca02035cfed2e1d",
-    "meshes/hero-attack-2-1.obj": "26e0d35d3f049fc9fe48c6801e31ab1733bdd2de50760b5a30db3ef0ea920317",
-    "meshes/hero-attack-2-2.obj": "bdaac446c25acfb416d5622e7055cee656da6dea24ef1b7ef684eecf2b71b33d",
-    "meshes/hero-attack-3-0.obj": "3597feb300ea017ccbf9d4d78090fbf5e1ebe8212be89c40c8f80f035f1cd17b",
-    "meshes/hero-attack-3-1.obj": "e2b37c03047b47e047c043e272c232a6be125c5a1b87db2ecc858fe7adf49a40",
-    "meshes/hero-attack-3-2.obj": "ae8661809f629f6aa77f9dff910cca4c6aed9d0a4f9376fc08e35e37811f9d56",
-    "meshes/hero-attack-4-0.obj": "3fda920d84333bdf52472543fbbb8e38559c19f6c948daf43bd0f69563741ac6",
-    "meshes/hero-attack-4-1.obj": "242d1b323c841d1d314736a3ffbf7ea2ff375f3ca89dd456f834b5e96ff7324b",
-    "meshes/hero-attack-4-2.obj": "fdb186b1c2dbff6873bd029e402a531908fc88d0b00aaa5e897fd67c0ec57ff2",
-    "meshes/hero-attack-5-0.obj": "d4019663c2ecffaf706318f841e8b3c9d4438abdd181f2c5c33b2507bbc60af4",
-    "meshes/hero-attack-5-1.obj": "94109d399b82d4b0a5dd2d83c20086363992f420c4cb9e3a1219323b7eeda66a",
-    "meshes/hero-attack-5-2.obj": "67ea572b15150821d3570acc3b033fce4e81c2aa49008b55e6b27f7fa626c074",
-    "meshes/hero-attack-6-0.obj": "50342839c3de362e8f05ae6c485a493ed0f52e2e81ae795f559dbde167615960",
-    "meshes/hero-attack-6-1.obj": "1d5eb05d5abb919999fc0b4e22de6f6893160c7f46f843f1d1fe348c69f3cb48",
-    "meshes/hero-attack-6-2.obj": "1668a6eeec7c2454e456189749b9449d88b0be638b8826286fc3f85823cf32e9",
-    "meshes/hero-attack-7-0.obj": "a6c0b25bc03d79942863033aa088c73797ae3aa21f7fee85cf195141fa22dd78",
-    "meshes/hero-attack-7-1.obj": "038796dc4363cbc9d4034daaeac775ce618afdb190fc1d7876bf38a7bfb6f220",
-    "meshes/hero-attack-7-2.obj": "f8e10a4279e608acc17e85bc37a317f4b3960ba4f723c936dbc481dfc1cc9565",
-    "meshes/hero-guard-0-0.obj": "e909b1d273169bed85329fb8a9768becb28be4ee3a2fb377b5e58655df004e4d",
-    "meshes/hero-guard-1-0.obj": "db636ac048370a3cc9b3eea623ad19e4599ec098e7c9fcf62d4d730e1ebafaab",
-    "meshes/hero-guard-2-0.obj": "4c388ca165950fa55a4d4659d3ff107d2f79afe8eb5b34af628932457885a923",
-    "meshes/hero-guard-3-0.obj": "da706504afda203229ac420175d803505979b927e933f1a23d49d1219e66163d",
-    "meshes/hero-guard-4-0.obj": "dd837dc1a7ee77a1a2584deafb15eaf1fd716a6dec4b9d731715b915c7362fda",
-    "meshes/hero-guard-5-0.obj": "5a4d64f7fbdd3e60c0650173863b3c1b288d0a624eb430a0cbdebb991da1575f",
-    "meshes/hero-guard-6-0.obj": "6251c596bfbdd368c406e325ec21541392f5a1daded9537deab4e26452d14abe",
-    "meshes/hero-guard-7-0.obj": "db378ea7f271d01e85e345bb652404a83eee46c224c0d4e2b24f4d1c1635cba3",
-    "meshes/hero-idle-0-0.obj": "8bdf6ca19d5174293eb05fe6b1d20d9bd6d498046ba1963767b488210d913f47",
-    "meshes/hero-idle-1-0.obj": "7635aef6b3e46c795e09f2775f819845c0710f3056dad9b985717e89b8f574c3",
-    "meshes/hero-idle-2-0.obj": "7eb71c4ac4aa92e222274986e0ed56c931940d8fe35c2af1bffce20cc631bb38",
-    "meshes/hero-idle-3-0.obj": "b20a721695e3f77a01a2bb494c575b70f8d6df5abbff33d5bbd972c868362c38",
-    "meshes/hero-idle-4-0.obj": "4aacc914a16de0000915549758cb8b18b29073cf3b51fd5b790d0d810a299160",
-    "meshes/hero-idle-5-0.obj": "ae840f3f8687f37ec0f62eb0a824070f10574e3bb1d80e40ac32fa0a3f4e23c3",
-    "meshes/hero-idle-6-0.obj": "71656a31342266c876e6f4fd36a75568fc3ae76030c95b64e8d7fc65ef9cefb3",
-    "meshes/hero-idle-7-0.obj": "10177d0de726a24b0c2987f86091f18ed1c167e3b47c6ed22d523fbb3a33421a",
-    "meshes/hero-walk-0-0.obj": "f8e54504fb64994a28da5b42bf4c65996881bb9129e49277d8291e70703fb571",
-    "meshes/hero-walk-0-1.obj": "2cbb1d98542a91a9e012cd700185063b61070d6b5ccccc839c7d15fbb1e0b5ff",
-    "meshes/hero-walk-0-2.obj": "92ead2b21d8dd2ffc73bdbb6a98c5097ee5ea057bf20f422fbbe9e3d14a783d2",
-    "meshes/hero-walk-0-3.obj": "6518fd5857dcb30ba0038dab546f809c0db62d35414adca58fe2d4d1f522bb2e",
-    "meshes/hero-walk-1-0.obj": "544af2319af963c0d46aecadd80f4b67ed1f772bfde74fc7f36665e09491567d",
-    "meshes/hero-walk-1-1.obj": "9214ac365b4907b59f14856ec7b62f8c84eff77db699b0bf08280fd355b97ff4",
-    "meshes/hero-walk-1-2.obj": "20e5cc72d21f6f58d60b1316ba70f9573d67d9c6bf6c66df56f1713ef6ccdc3f",
-    "meshes/hero-walk-1-3.obj": "5d11c81bf2799d6e335d7c3bf38f796ad168489e0023bbbeee0ed909b2590ec7",
-    "meshes/hero-walk-2-0.obj": "959634867790b1363fe07488bf363ca4813c3037421461c340dbdf6804cd70cd",
-    "meshes/hero-walk-2-1.obj": "c0f9500a24ce3361c24c3374626cf14bc0dd1c2137b1b4b9d9cd3404bd79e285",
-    "meshes/hero-walk-2-2.obj": "d95c01cc8bf2cd2023626e7c4598a130e68089435e31d4b6ac0adb1783982738",
-    "meshes/hero-walk-2-3.obj": "b240ecd73b8e09bbb2d5a918d9cc9a87d298e58db863c74fa328353d59efe8b7",
-    "meshes/hero-walk-3-0.obj": "8d67575cb8826f01d1d0e62c004f1e7c2bed5aaa83958b4e5380f6ffd8e8f205",
-    "meshes/hero-walk-3-1.obj": "fd0f5d5dc2183202189fff23049a3636e69307b62f71b69f3db15005b917a3bc",
-    "meshes/hero-walk-3-2.obj": "b85b83325e8c7a0ed14ce91b1f359d9d4968602b00593fbbfe3cf90d3192a60d",
-    "meshes/hero-walk-3-3.obj": "bb267be7f74e16aab05772249d3d71dd4f8883f01f2d20a0c8ee0f2ea36dd1d4",
-    "meshes/hero-walk-4-0.obj": "4cd45fe0416e550b959c2efbd85e034f94d3851587ad6df4258d366a2370599b",
-    "meshes/hero-walk-4-1.obj": "edd253696ce075ee9f9851d332f744c4102767675de62739cd8bc2203b13bf3e",
-    "meshes/hero-walk-4-2.obj": "4f8b07611097d9bf5d0712047645521715eb408a3fe7a677219f8fc204de2c50",
-    "meshes/hero-walk-4-3.obj": "b538faf45ee2fbf5ae5dd015898e41468708a1a999d0cdc48308044a4b5d74f1",
-    "meshes/hero-walk-5-0.obj": "14a6d09006c860b40b2883751e67aac6dbe99cc52b5aef3a4a22fff163b9b16d",
-    "meshes/hero-walk-5-1.obj": "5f775d92e5eb58d3917c315f7efdc834b372ee7ef98348e3b0c91da58667ee72",
-    "meshes/hero-walk-5-2.obj": "0a0c8669fec1ea17063cd36c7db679934c09b9e45e8c7c906f20eca831166ec9",
-    "meshes/hero-walk-5-3.obj": "bd1040efb986904f593bffa93cc080cb44e814e2c39b1df1798ab3027f87194b",
-    "meshes/hero-walk-6-0.obj": "5a8c39e523588926603c0e9102c807c40c58a69433ebfd62b68b40b4aa5c0fc7",
-    "meshes/hero-walk-6-1.obj": "4b5dc088fc73242ec2813eca8e5d4edce65f2227dd8e177d2037c46300a8d7a9",
-    "meshes/hero-walk-6-2.obj": "15758775f1db2dd00aac6b47e6c0e4372b8e71d7da580fe2045ff19bd1b2abe2",
-    "meshes/hero-walk-6-3.obj": "e9e0a41b91f3d8592a69c7c044bcb14f55379270811f6901cc83bbbce398aa9c",
-    "meshes/hero-walk-7-0.obj": "04c39da8b1deb4a11dd1689db1dc009988516b7c2fe6bc1d92deae0afa89b598",
-    "meshes/hero-walk-7-1.obj": "9a4d211b6b57b2fb14f34e38d6638bb1083d11939b13304535f0e4c6a46bf691",
-    "meshes/hero-walk-7-2.obj": "f652359ea7897bc14c32af97fd7bb67d53be75b6ca69f19085131229d0a4e06d",
-    "meshes/hero-walk-7-3.obj": "4f9441e4020d1024d98acc1df11af39531dacfa7a8c52ef459ef3b05ec7cf6ba",
-    "meshes/north_base.obj": "019cea43b39c83875a5173183ed02fd08dde5b4eafef7d0c1ba45de2bfde5491",
-    "meshes/north_cap.obj": "b666996bb7dfb1614cbb011bc3b4e697ef424fdcc63c2b158fe8f2014bd3dc18",
-    "meshes/north_wall.obj": "94e219cadd61bd201fcc96ae1f1ac1ff4ffd296283b22b97aeef426403579e3e",
-    "meshes/package.obj": "6ae56eb1f4f84c5a5249a1201b1ab7c27e735e6beecb2b3c26992f23ece6bbbc",
-    "meshes/package_band.obj": "da39cf50840d2194a0bf57b33cc6717a319f5f420afe1bbb4aef2ab7e32dc4c0",
-    "meshes/pillar.obj": "5263fb0f7157b5324f7dd1ff8db3a02bc0f92fdb943ee734b00517c42caff086",
-    "meshes/pillar_cap.obj": "25fa0f3fd3cf90b05fb7188a3abdebe553c590a19af0a6ab04db438170ca73e1",
-    "meshes/room_floor.obj": "209b882eaed77017b5c2d9d0223dff4d47899b5c22bb3ffbda47a8bc4f245263",
-    "meshes/south_left_base.obj": "b03d637f66e9e6ce05e5b1795e65a33081bb2a5420a2a8c8f6368e198ff55a72",
-    "meshes/south_left_cap.obj": "00420096567fc1b339a5bde5142c4f9832d5daf8090021a1e672eabf7a6cfb6b",
-    "meshes/south_left_wall.obj": "2e13300941837013ba43a1fd703f21c88c342a6d2d3f3db8b74ba8362fdefe9c",
-    "meshes/south_right_base.obj": "4ab3af46f8f88f182c70f0068096f4504737ceb1230c69426b96cdcfa95179a0",
-    "meshes/south_right_cap.obj": "8bf5811b62966d69aeb062f0aa13a47d9dd826f5aa88bf748cc1111c34bcf82d",
-    "meshes/south_right_wall.obj": "60ecb506bfc98f1721c4d526173521d03d7280fd62d2e2f93f8418069e1df807",
-    "meshes/west_base.obj": "30b277100b1b67d94c7e16fff9a6c77cbf4a19bf3c9e3da09212b8a6bea5a912",
-    "meshes/west_cap.obj": "6a10fdeacec8ae944a4c2d47dbcada39c80173a78c40a1765ad64f67694d3e4a",
-    "meshes/west_wall.obj": "730500fcd306fe1e0dd3c9e6182fb73d4734b0748f1b3f666a3fac184c654a6c",
-    "meshes/yard.obj": "b4245738a70d10f8ebcf9e8ec2f63972f1856dd15529c44975a7b04e9091ed04",
-    "textures/crate.png": "1dfaa5243bb543e9ee8a3987d3fe41bcff456f766483dc0ad4bbf81d9e167f5f",
-    "textures/crate_band.png": "f1657c81abc1cfc9eac9fcc0b68df93d4e0f138ff34216249c1245df448f1de5",
-    "textures/door_left_jamb.png": "b9f773e2f1578de63db66890e09cffe89bd3a3f6bfd82f5d9e7963f8a49e022c",
-    "textures/door_lintel.png": "bf4a2e56af7d847e697d47728c0cceb5149fed3829659cb41fdecbf8fb9f2c47",
-    "textures/door_right_jamb.png": "b9f773e2f1578de63db66890e09cffe89bd3a3f6bfd82f5d9e7963f8a49e022c",
-    "textures/east_base.png": "d7c4bb57e3e3928ab92026e973f6c1e2c7de5961e198fdde2e9b8fc5a65f58d4",
-    "textures/east_cap.png": "d5b0c91f8c47f770fb921b59d5e4bac60469b62ba304c3ef4248368fc73a8c1e",
-    "textures/east_wall.png": "9369908ff86adcc2320b47d92dc8477a68d2da87f0046cc355fddb974eedc806",
-    "textures/enemy.png": "f96fae7dd517eee52c7d3d9a141a70b0ec74d60dd00380d5c622ae8c1b77c37a",
-    "textures/hero.png": "ac953b8031e047f3898d16fd6be88c7516331b72fc852616f96dacf5697f4375",
-    "textures/north_base.png": "d41070d8bd3e49b36e7d72498533ebe685dd87b72a1fcafb3c3e7b4bf83e2687",
-    "textures/north_cap.png": "57f6d60d3a075597b767fe2449400b1e17f688a4135b23981c073494047552b1",
-    "textures/north_wall.png": "21e78b905421a637954587b1a9bdf64fcd187df84854d1a622f0fd34d87d4b0f",
-    "textures/package.png": "6c8deb33d3e480f997b9894afddd2cba64ac8423eb6b34e898a2e7062dd9e1ae",
-    "textures/package_band.png": "1ebc09c8c28161da7b198334fc3ad6e60afff84b659956885550f406f5c59033",
-    "textures/pillar.png": "22bfb3388206f166d8286f1ba11ef965051995958a2aa522acfed6d0c5aadc0d",
-    "textures/pillar_cap.png": "53caf561749ced5a60021923ca719a8f443f70d9ee1fc9594e047f7cef511f86",
-    "textures/room_floor.png": "96f79c404dc35e8ffedb1c2116f55076a825b9724976212d208665d1513a3008",
-    "textures/south_left_base.png": "9bf4a0e36d031286e8242e47459126e507d4f08503e9da821f09de17ac78337f",
-    "textures/south_left_cap.png": "64dd1401b6a5ec05a3e9a0dcb8962ca072fc0386be794d6b454b27a4559ddb26",
-    "textures/south_left_wall.png": "308439f25ce87b76b70e1d5e70008126354bdf7a230b4df217a4dc22f67c8b2f",
-    "textures/south_right_base.png": "83a9cfa47e10fc0ff4f5319beac90fdebde65cd1546d4fb9a97600078cd1d9f8",
-    "textures/south_right_cap.png": "64dd1401b6a5ec05a3e9a0dcb8962ca072fc0386be794d6b454b27a4559ddb26",
-    "textures/south_right_wall.png": "77fd0e3705f3083b49237822fd36c2c0a9aa3cc32d0c3868156a4a7a6280b764",
-    "textures/west_base.png": "acc26753506d24313e5fe609247f3e9d5635452304803953e396fc55661616e8",
-    "textures/west_cap.png": "8f409f7a629390a13afd8152b32fae312b1d6f260703941a65fd0dc4e7b5943e",
-    "textures/west_wall.png": "0498e9b684686003fe2fd9d832b5b61ce23dac391030b9242d9fbe2dd41a0cd9",
-    "textures/yard.png": "727499d9b0d12dd4020fbecf3412fe493a1172e5e0b4c796a7048666a50fcc9f"
+    "meshes/crate.obj": "8648cea7816b55891b2a065b6fd9797499a30f198b4e2d5572375688fa59ddaf",
+    "meshes/crate_band.obj": "c1b05cf9bd2500a6201daf6c1cef4c820a403e74ef7a04911af782553dce63e6",
+    "meshes/door_left_jamb.obj": "3438ec1cfbca2576ea91afe895d46bfc4261d34b9a09fb9e1e34d3f8d4f12ba2",
+    "meshes/door_lintel.obj": "87dbc20e603110a9456250aac271fa0e19d659417e8a0617fa30cc261173d741",
+    "meshes/door_right_jamb.obj": "a42f2b46177db45a3145f8ffcbb90e4d56d1e0e862ae62bd33b8f4dfc766e90c",
+    "meshes/east_base.obj": "188ecb677944e2d901b9962977134985ce04d20dc412298f318914ce5a79e9d0",
+    "meshes/east_cap.obj": "f26b05a84238099c37d3519bfe034751d390239286de03487a53e09706b3c16d",
+    "meshes/east_wall.obj": "45828d1344ce9fc234b926fcdee1c4c27d30f67fcaf0ff141e5f1e96795625af",
+    "meshes/enemy-attack-0.obj": "9002f0fd8364c2451d54403400f7b5163e35eed29fafe7ef6dde60a986fe5c24",
+    "meshes/enemy-attack-1.obj": "35688bc51d5300127fc68a56af46f46a11995be5b597aab6fc7e7985266ede06",
+    "meshes/enemy-attack-2.obj": "012225db538de3a3ebf07eed5c6c37afc000c63148f14d82dc269ab306500231",
+    "meshes/enemy-guard-0.obj": "de61ebf1d48234ddb30eaa3f2b7f005114074bd998a53f4cd474e52111caff2c",
+    "meshes/enemy-idle-0.obj": "891f6dc50857b19ae11ab6456c84279b84d202d2ae4ac269c7a0e4039ea4858a",
+    "meshes/enemy-walk-0.obj": "891f6dc50857b19ae11ab6456c84279b84d202d2ae4ac269c7a0e4039ea4858a",
+    "meshes/enemy-walk-1.obj": "661d69533c7f68317c513d4f351675654dddef376f8fb826ae3f2d0399e762ab",
+    "meshes/enemy-walk-2.obj": "891f6dc50857b19ae11ab6456c84279b84d202d2ae4ac269c7a0e4039ea4858a",
+    "meshes/enemy-walk-3.obj": "e5dae4bbf2bba695e93582a1f95cfe2db33a617a46892e7c893664f1f0888d85",
+    "meshes/hero-attack-0.obj": "df4b46dba0c309ff50ad9f0b6b73e27fbfb0845609c53066471c2ebb07c5f8f1",
+    "meshes/hero-attack-1.obj": "87cd79882f0ef291fac197a3c2ba3d0c25eb9b270a101388200c0252aca64371",
+    "meshes/hero-attack-2.obj": "40e256f63e8a9e086d7cef4f58a74f35ec42b38ab0bb93a5c80ffc0cc31d5156",
+    "meshes/hero-guard-0.obj": "e699b95e4be1e91cdc609190c22cde78dd9fe2ffed590b03f8e088e43eac2c4d",
+    "meshes/hero-idle-0.obj": "83bbb9539380331bd054d3c3cbb61dd30929c6a2923f9c738d82cb5f3c7fe0e4",
+    "meshes/hero-walk-0.obj": "83bbb9539380331bd054d3c3cbb61dd30929c6a2923f9c738d82cb5f3c7fe0e4",
+    "meshes/hero-walk-1.obj": "5ede198179ea39a4dbee5dd9c55cf4d5cd2c205988e6d9648a318505c9054ad2",
+    "meshes/hero-walk-2.obj": "83bbb9539380331bd054d3c3cbb61dd30929c6a2923f9c738d82cb5f3c7fe0e4",
+    "meshes/hero-walk-3.obj": "316bbbc3bdd50286df4a068aab4c6e1763b440c1eedf45c8e1c545b3cb212c16",
+    "meshes/north_base.obj": "3b14c0529ffdd2d3cf7bf8dd9412d72f9d1a54ec6bf05d857a93e90230a3c687",
+    "meshes/north_cap.obj": "f4f91ecb7bd81d1a0ef75c1fcdbfbbeb4ae3b04bb52b271568be0b9f7f5a02af",
+    "meshes/north_wall.obj": "e9cff26d68f521ca325f9f90d08d6c1d4330c09fcca6961e71f0dfb75dcf23c7",
+    "meshes/package.obj": "ef3543153650dac4e9a305ad56f03d49efb17c7c2ff0b109f7554661d3cce53b",
+    "meshes/package_band.obj": "84f744c21d5411e7a4d051de58a90344c02f9d3cffc3c6651dea06a81a805c64",
+    "meshes/pillar.obj": "2155da1251694d463c79120d3ecf2b3a5e0c41a23f110ac29ae82c62840ca2d4",
+    "meshes/pillar_cap.obj": "e0baf5796eb3ed8a2c780d7e329dafc4d24b1a2e99fcb376c11fb56c1e93499a",
+    "meshes/room_floor.obj": "e521bbb4e8b454a24e39e9dca47b1a740b5ae69e4499dbb7ddf102e45e9eacf2",
+    "meshes/south_left_base.obj": "7a58190f6e37c46e3ac92ff2f0cd584889220f39eff5c38085d18034ef67d8c7",
+    "meshes/south_left_cap.obj": "926c3412f7499eeec2d7c857c1b6559c5a4573acb4b4413cc701233fba37da44",
+    "meshes/south_left_wall.obj": "ce6bd20dadd99ffac203fdcc0c4d3fac72e2dad2aa2674a9511811a0af46e5e6",
+    "meshes/south_right_base.obj": "2d3e55793bb4432e8be2ab8d0cfd8750b4aa8e86bba1bdaf354d5c36814668d9",
+    "meshes/south_right_cap.obj": "e16996590a4342491d475e9821d3fbb9daba77c47fc2ee9b830196d8e6947f44",
+    "meshes/south_right_wall.obj": "0d8241170bfc5f0055fd3f3baf1ffce44d4c722596c4d9ff770484ab065afef5",
+    "meshes/west_base.obj": "087a7e1c3f6db363973bb072561dcda370438f2e797d3441bd6d1e3ba28bc97b",
+    "meshes/west_cap.obj": "d08edcfdb689646a781c01ffe6b4c9451136a9e08671de45f78c4b03259aa821",
+    "meshes/west_wall.obj": "ab93c61cdd5f998521c2c6c23bdab45a934a6c2d875fb19ec3e82143458eaff7",
+    "meshes/yard.obj": "cfe1faf3a2c15a919aeb875b25e01d009c5fd1172435eb0c6385fdfcaf819480"
   }
 }

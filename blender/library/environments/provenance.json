@@ -1,0 +1,48 @@
+{
+  "generator": "blender/library/build.py",
+  "method": "Luminance limited to 4 with hue preserved; separate direct sun",
+  "presets": {
+    "clear": {
+      "environment": "environments/clear.hdr",
+      "rotation_degrees": 0,
+      "strength": 0.45,
+      "exposure": 0,
+      "sun_direction": [
+        0.5346577008831866,
+        0.7260333509067248,
+        0.43245429383630535
+      ],
+      "sun_color": [
+        1,
+        0.95,
+        0.88
+      ],
+      "sun_energy": 2.2,
+      "ambient_clamp": 4,
+      "shadow_extent": 24,
+      "source_id": "goegap",
+      "sha256": "186e6ba522a455cb859f828e5b9c0e59c72f5286dcd7837ef9febc96ee01c97b"
+    },
+    "warm": {
+      "environment": "environments/warm.hdr",
+      "rotation_degrees": 0,
+      "strength": 0.45,
+      "exposure": 0,
+      "sun_direction": [
+        0.7981470416804901,
+        0.1665544705919987,
+        0.578982649293138
+      ],
+      "sun_color": [
+        1,
+        0.78,
+        0.54
+      ],
+      "sun_energy": 1.8,
+      "ambient_clamp": 4,
+      "shadow_extent": 24,
+      "source_id": "the_lost_city",
+      "sha256": "ab45c9a532ebe9697ab9560a62695151a2573f1e98c86ffa9de7f66a305df678"
+    }
+  }
+}

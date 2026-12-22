@@ -2,6 +2,16 @@
 
 The CMake build downloads pinned, unmodified sources. Original Lauder code and assets use the root MIT licence.
 
+## Desert asset library
+
+The selected Poly Haven materials, HDRIs and Namaqualand Boulder 05 scan use
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The
+[source catalog](blender/library/catalog.json) records each author, source URL,
+licence evidence, exact files and checksums. This includes Rob Tuytel's surfaces,
+Greg Zaal's HDRIs and the individually credited model/material contributors.
+Prepared derivatives retain that provenance. Original procedural masks and authored
+geometry use MIT; a transformed third-party asset is not relabelled as original work.
+
 ## raylib 5.5
 
 Source: https://github.com/raysan5/raylib/tree/c1ab645ca298a2801097931d1079b10ff7eb9df8

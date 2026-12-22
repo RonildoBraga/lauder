@@ -168,13 +168,16 @@ void rejects(const fs::path& root, const std::string& reason) {
 void invalidPackages(const fs::path& source, const Package& package) {
   const std::string original = read(source / "level.json");
   ScratchPackage scratch(source);
-  expect(loadPackage(scratch.root).heroFrames.size() == package.heroFrames.size(),
-         "isolated fixture must be valid before introducing corruption");
-  const auto missing = package.heroFrames.front().texture.lexically_relative(source);
+  const auto isolated = loadPackage(scratch.root);
+  expect(isolated.heroFrames.size() == 9 && isolated.enemyFrames.size() == 9 &&
+             original.find("\"texture\"") == std::string::npos &&
+             original.find("\"heading\"") == std::string::npos,
+         "a playable full-3D package needs nine local poses and no sprites or capture headings");
+  const auto missing = package.heroFrames.front().mesh.lexically_relative(source);
   expect(fs::is_symlink(scratch.root / missing),
-         "missing-texture fixture must only remove its own symlink");
+         "missing-mesh fixture must only remove its own symlink");
   fs::remove(scratch.root / missing);
-  rejects(scratch.root, "a missing actor texture");
+  rejects(scratch.root, "a missing actor pose mesh");
   fs::create_symlink(source / missing, scratch.root / missing);
 
   write(scratch.root / "level.json", "{ broken JSON");
@@ -187,10 +190,35 @@ void invalidPackages(const fs::path& source, const Package& package) {
   write(scratch.root / "level.json", sparse);
   rejects(scratch.root, "sparse animation samples that would hide the actor during playback");
 
-  auto geometryOnly = original;
-  geometryOnly.insert(geometryOnly.find('{') + 1, "\"geometry_only\":true,");
-  write(scratch.root / "level.json", geometryOnly);
-  rejects(scratch.root, "a geometry-only diagnostic export as a playable package");
+  const auto duplicate = std::regex_replace(original, sample, "\"sample\": 0$1",
+                                            std::regex_constants::format_first_only);
+  write(scratch.root / "level.json", duplicate);
+  rejects(scratch.root, "duplicate actor clip/sample pairs");
+
+  auto missingPose = original;
+  const auto clip = missingPose.find("\"clip\"");
+  expect(clip != std::string::npos, "missing-pose fixture must find an authored pose");
+  const auto start = missingPose.rfind('{', clip);
+  const auto end = missingPose.find('}', clip);
+  const auto comma = missingPose.find_first_not_of(" \n\r\t", end + 1);
+  expect(start != std::string::npos && end != std::string::npos && comma != std::string::npos &&
+             missingPose[comma] == ',',
+         "missing-pose fixture must remove one complete frame object");
+  missingPose.erase(start, comma - start + 1);
+  write(scratch.root / "level.json", missingPose);
+  rejects(scratch.root, "incomplete actor pose coverage");
+
+  const std::regex version("\"version\"\\s*:\\s*2([,\\s])");
+  const auto oldVersion = std::regex_replace(original, version, "\"version\": 1$1",
+                                             std::regex_constants::format_first_only);
+  expect(oldVersion != original, "version fixture must find the actual schema version");
+  write(scratch.root / "level.json", oldVersion);
+  rejects(scratch.root, "a retired sprite package version");
+
+  auto capturedPose = original;
+  capturedPose.insert(capturedPose.find("\"clip\""), "\"heading\":0,");
+  write(scratch.root / "level.json", capturedPose);
+  rejects(scratch.root, "sprite heading metadata relabelled as a full-3D pose");
 
   write(scratch.root / "level.json", original);
   const auto mesh = package.visuals.front().mesh.lexically_relative(source);
@@ -198,29 +226,39 @@ void invalidPackages(const fs::path& source, const Package& package) {
   const auto originalMesh = read(source / mesh);
   expect(fs::is_symlink(meshPath), "corrupt-mesh fixture must only replace its own symlink");
   fs::remove(meshPath);
-  const std::string vertices = "v 0 0 0\nv 1 0 0\nv 0 0 1\n";
-  const std::string uvs = "vt 0 0\nvt 1 0\nvt 0 1\n";
+  const std::string vertices = "v 0 0 0 1 0 0\nv 1 0 0 0.25 0.5 1\nv 0 0 1 0 1 0\n";
   const std::string normal = "vn 0 1 0\n";
-  const std::string face = "f 1/1/1 2/2/1 3/3/1\n";
-  write(meshPath, vertices + uvs + normal + face);
-  const auto validTriangle = readCaptureMesh(meshPath);
+  const std::string face = "f 1//1 2//1 3//1\n";
+  write(meshPath, vertices + normal + face);
+  const auto validTriangle = readMesh(meshPath);
   expect(validTriangle.vertices.size() == 3 && validTriangle.vertices[1].position.x == 1 &&
-             validTriangle.vertices[2].v == 1 && validTriangle.vertices[0].normal.y == 1,
-         "bounded capture reader must expand position/UV/normal references correctly");
+             validTriangle.vertices[1].color.x == 0.25f &&
+             validTriangle.vertices[1].color.y == 0.5f && validTriangle.vertices[1].color.z == 1 &&
+             validTriangle.vertices[0].normal.y == 1,
+         "bounded mesh reader must preserve positions, linear colours and normal references");
+  expect(loadPackage(scratch.root).heroFrames.size() == 9,
+         "coloured meshes without UVs or image assets must form a playable package");
   for (const auto& corrupt : {
-           vertices + uvs + "f 1/1 2/2 3/3\n",
-           vertices + normal + "f 1//1 2//1 3//1\n",
-           vertices + uvs + normal + "f 1/1/1 2/2/1 999999/3/1\n",
-           vertices + uvs + normal + "f 1/1/1 2/2/1 3/3/1 1/1/1\n",
-           std::string("v nan 0 0\n") + vertices + uvs + normal + face,
-           vertices + uvs + normal + face + "mtllib arbitrary.mtl\n",
+           vertices + "f 1//1 2//1 3//1\n",
+           vertices + normal + "f 1/1/1 2/2/1 3/3/1\n",
+           vertices + normal + "f 1//1 2//1 999999//1\n",
+           vertices + normal + "f 1//1 2//1 3//1 1//1\n",
+           vertices + "vn 0 0.5 0\n" + face,
+           vertices + "vn 0 nan 0\n" + face,
+           std::string("v nan 0 0 1 1 1\n") + vertices + normal + face,
+           std::string("v 0 0 0\n") + vertices + normal + face,
+           std::string("v 0 0 0 1.01 0 0\n") + vertices + normal + face,
+           std::string("v 0 0 0 0 -0.01 0\n") + vertices + normal + face,
+           std::string("v 0 0 0 0 0 nan\n") + vertices + normal + face,
+           vertices + normal + face + "vt 0 0\n",
+           vertices + normal + face + "mtllib arbitrary.mtl\n",
        }) {
     write(meshPath, corrupt);
-    rejects(scratch.root, "malformed capture geometry before graphics startup");
+    rejects(scratch.root, "malformed mesh geometry or material colours before graphics startup");
   }
   write(meshPath, "# oversized mesh fixture\n");
   fs::resize_file(meshPath, 8 * 1024 * 1024 + 1);
-  rejects(scratch.root, "a capture mesh larger than the explicit 8 MiB limit");
+  rejects(scratch.root, "a mesh larger than the explicit 8 MiB limit");
   fs::remove(meshPath);
   fs::create_symlink(source / mesh, meshPath);
   expect(loadPackage(source).heroFrames.size() == package.heroFrames.size() &&

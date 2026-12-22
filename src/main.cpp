@@ -1,10 +1,12 @@
 #include <raylib.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
 #include <iostream>
+#include <numeric>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -50,6 +52,8 @@ struct Options {
   bool replay = false;
   bool inputCheck = false;
   bool debug = false;
+  std::string lighting;
+  int benchmark = 0;
 };
 Options options(int argc, char** argv) {
   Options result;
@@ -59,7 +63,15 @@ Options options(int argc, char** argv) {
       result.assets = argv[++i];
     else if (arg == "--capture" && i + 1 < argc)
       result.capture = argv[++i];
-    else if (arg == "--smoke")
+    else if (arg == "--lighting" && i + 1 < argc)
+      result.lighting = argv[++i];
+    else if (arg == "--benchmark" && i + 1 < argc) {
+      std::string count = argv[++i];
+      std::size_t used = 0;
+      result.benchmark = std::stoi(count, &used);
+      if (used != count.size() || result.benchmark < 120 || result.benchmark > 36000)
+        throw std::runtime_error("Benchmark frame count must be 120..36000");
+    } else if (arg == "--smoke")
       result.smoke = true;
     else if (arg == "--replay")
       result.replay = true;
@@ -68,15 +80,17 @@ Options options(int argc, char** argv) {
     else if (arg == "--debug")
       result.debug = true;
     else if (arg == "--help") {
-      std::cout << "Lauder [--assets DIRECTORY] [--smoke|--replay|--input-check] [--capture PNG] "
-                   "[--debug]\n"
+      std::cout << "Lauder [--assets DIRECTORY] [--smoke|--replay|--input-check|--benchmark "
+                   "FRAMES] [--capture PNG] "
+                   "[--debug] [--lighting PRESET]\n"
                    "WASD/arrows move; F attack; Q guard; Space dodge; Esc pause; R retry; F1 "
                    "geometry; M mute.\n";
       std::exit(0);
     } else
       throw std::runtime_error("Unknown or incomplete argument: " + arg);
   }
-  if (int(result.smoke) + int(result.replay) + int(result.inputCheck) > 1)
+  if (int(result.smoke) + int(result.replay) + int(result.inputCheck) + int(result.benchmark > 0) >
+      1)
     throw std::runtime_error("Choose one automated check");
   if (result.assets.empty()) {
     auto executable = std::filesystem::canonical("/proc/self/exe");
@@ -133,10 +147,10 @@ int main(int argc, char** argv) {
     Options config = options(argc, argv);
     Package package = loadPackage(config.assets);
     Simulation simulation(package.scene);
-    bool automated = config.smoke || config.replay || config.inputCheck;
+    bool automated = config.smoke || config.replay || config.inputCheck || config.benchmark > 0;
     SetTraceLogLevel(LOG_WARNING);
     SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_MSAA_4X_HINT |
-                   (automated ? FLAG_WINDOW_HIDDEN : 0));
+                   (automated && !config.benchmark ? FLAG_WINDOW_HIDDEN : 0));
     InitWindow(1280, 800, "Lauder | The Doorway");
     if (!IsWindowReady()) throw std::runtime_error("OpenGL window creation failed");
     SetWindowMinSize(960, 640);
@@ -155,13 +169,20 @@ int main(int argc, char** argv) {
     }
     int result = 0;
     {
-      Renderer renderer(package);
+      auto loadingStart = std::chrono::steady_clock::now();
+      Renderer renderer(package, config.lighting);
+      double loadSeconds =
+          std::chrono::duration<double>(std::chrono::steady_clock::now() - loadingStart).count();
+      std::vector<double> frameTimes, gpuTimes;
+      frameTimes.reserve(config.benchmark);
+      gpuTimes.reserve(config.benchmark);
       bool debug = config.debug, muted = false, releaseGate = true;
       bool hadPad = IsGamepadAvailable(0), enemyCrossed = false, capturedPackage = false;
       bool capturedDoorway = false;
       int frames = 0;
       float pausedTime = 0;
       while (!WindowShouldClose()) {
+        auto frameStart = std::chrono::steady_clock::now();
         if (config.inputCheck) inputCheckEvents(frames);
         bool hasPad = IsGamepadAvailable(0);
         if (hasPad != hadPad) {
@@ -212,7 +233,8 @@ int main(int argc, char** argv) {
         float beforeHealth = simulation.hero().health + simulation.enemy().health;
         bool beforePackage = simulation.carryingPackage();
         auto beforeAction = simulation.enemy().action;
-        if (!config.smoke) simulation.update(input, automated ? 1.0f / 60 : GetFrameTime());
+        if (!config.smoke && !config.benchmark)
+          simulation.update(input, automated ? 1.0f / 60 : GetFrameTime());
         if (config.inputCheck) {
           auto require = [](bool condition, const char* reason) {
             if (!condition) throw std::runtime_error(std::string("Input check failed: ") + reason);
@@ -249,7 +271,13 @@ int main(int argc, char** argv) {
             PlaySound(warning);
           if (!beforePackage && simulation.carryingPackage()) PlaySound(pickup);
         }
-        renderer.draw(simulation, debug, muted);
+        double gpuTime = renderer.draw(simulation, debug, muted, config.benchmark > 0);
+        if (config.benchmark && frames >= 60) {
+          gpuTimes.push_back(gpuTime);
+          frameTimes.push_back(std::chrono::duration<double, std::milli>(
+                                   std::chrono::steady_clock::now() - frameStart)
+                                   .count());
+        }
         ++frames;
         if (config.replay && !config.capture.empty() && !capturedDoorway &&
             simulation.enemy().position.z > 3.4f) {
@@ -266,7 +294,8 @@ int main(int argc, char** argv) {
           capturedPackage = true;
         }
         bool finished =
-            config.smoke ? frames >= 3
+            config.benchmark ? frames >= config.benchmark + 60
+            : config.smoke   ? frames >= 3
             : config.inputCheck
                 ? frames >= 95
                 : config.replay && (simulation.outcome() != Outcome::Playing || frames >= 3600);
@@ -276,7 +305,28 @@ int main(int argc, char** argv) {
               std::filesystem::create_directories(config.capture.parent_path());
             capture(config.capture);
           }
-          if (config.replay) {
+          if (config.benchmark) {
+            std::sort(frameTimes.begin(), frameTimes.end());
+            std::sort(gpuTimes.begin(), gpuTimes.end());
+            double gpuMean =
+                std::accumulate(gpuTimes.begin(), gpuTimes.end(), 0.0) / gpuTimes.size();
+            double mean =
+                std::accumulate(frameTimes.begin(), frameTimes.end(), 0.0) / frameTimes.size();
+            std::cout << "Benchmark static startup: frames=" << frameTimes.size()
+                      << " warmup=60 resolution=" << GetRenderWidth() << 'x' << GetRenderHeight()
+                      << " mean_ms=" << mean << " p50_ms=" << frameTimes[frameTimes.size() / 2]
+                      << " p95_ms=" << frameTimes[frameTimes.size() * 95 / 100]
+                      << " fps=" << 1000 / mean << " renderer_load_s=" << loadSeconds
+                      << " loaded_triangles=" << renderer.triangleCount()
+                      << " estimated_texture_bytes=" << renderer.textureBytes() << " lighting="
+                      << (config.lighting.empty() ? package.defaultLighting : config.lighting)
+                      << " visible=true gpu_mean_ms=" << gpuMean
+                      << " gpu_p50_ms=" << gpuTimes[gpuTimes.size() / 2]
+                      << " gpu_p95_ms=" << gpuTimes[gpuTimes.size() * 95 / 100]
+                      << " gpu_renderer=\"" << renderer.gpuDescription() << "\""
+                      << " timing=CPU_wall_including_present_and_GPU_wait "
+                         "GPU_timing=GL_TIME_ELAPSED_shadow_scene_HUD\n";
+          } else if (config.replay) {
             bool passed = simulation.outcome() == Outcome::Won && enemyCrossed &&
                           simulation.enemy().health <= 0;
             std::cout << "Replay " << (passed ? "PASS" : "FAIL") << ": frames=" << frames
