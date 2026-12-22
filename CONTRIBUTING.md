@@ -4,84 +4,101 @@ Read the [README](README.md), [architecture](docs/architecture.md), [prototype p
 
 ## Build and run
 
-Use a C++20 compiler, CMake 3.24 or later, Ninja, Python 3 and clang-format. The build pins raylib 5.5 (`c1ab645ca298a2801097931d1079b10ff7eb9df8`) and nlohmann/json 3.12.0 (`55f93686c01528224f448c19128836e7df245f72`) through hash-checked source archives. The first configure needs network access; dependencies are cached under ignored `build/`. A system raylib package is not needed. See [THIRD_PARTY.md](THIRD_PARTY.md) for notices.
+Use a C++20 compiler, CMake 3.24 or later, Ninja, Python 3 and clang-format. The build pins raylib 5.5 (`c1ab645ca298a2801097931d1079b10ff7eb9df8`) and nlohmann/json 3.12.0 (`55f93686c01528224f448c19128836e7df245f72`) through hash-checked source archives. The first configure downloads dependencies to the ignored `build/` directory. A system raylib package is not needed. See [THIRD_PARTY.md](THIRD_PARTY.md) for notices.
 
-The current build uses OpenGL 3.3 and X11; a Wayland desktop needs XWayland. Install the compiler/build tools and OpenGL/X11 development headers through the distribution's package manager when authorised. The [Ubuntu 24.04 CI configuration](.github/workflows/check.yml) names its exact prerequisites:
+The build uses OpenGL 3.3 and X11. A Wayland desktop needs XWayland. Install the compiler/build tools and OpenGL/X11 development headers through the distribution's package manager when authorised. The [Ubuntu 24.04 CI configuration](.github/workflows/check.yml) names its exact prerequisites.
 
 ```sh
 sudo apt-get install cmake ninja-build g++ clang-format python3 libgl1-mesa-dev libx11-dev libxrandr-dev libxi-dev libxinerama-dev libxcursor-dev xvfb
 ```
 
-On Arch, the corresponding packages are `base-devel`, `cmake`, `ninja`, `clang`, `python`, `mesa`, `libx11`, `libxrandr`, `libxi`, `libxinerama` and `libxcursor`; `xorg-server-xvfb` supplies optional headless rendering. Blender is required only for authoring/export and the saved-source mutation check. The first package was generated with Blender 5.3.0. Normal builds use committed exports without launching Blender.
+On Arch, the corresponding packages are `base-devel`, `cmake`, `ninja`, `clang`, `python`, `mesa`, `libx11`, `libxrandr`, `libxi`, `libxinerama` and `libxcursor`. The package `xorg-server-xvfb` supplies optional headless rendering. Blender is required only for authoring/export and the saved-source mutation check. The Buried Gate was saved with Blender 5.3.0. Normal builds use committed exports without launching Blender.
 
-Repository entry points:
+Fetch all Git LFS payloads for development. The [quick start](README.md#run-the-game)
+only needs the game package.
 
 ```sh
+git lfs pull
 ./scripts/build
 ./scripts/run
-./scripts/export
 ./scripts/assets verify
-./scripts/export-library
 ./scripts/check
 ./scripts/check --render --blender
 ```
 
-`build` creates the Release executable and tests in `build/`. `run` builds first and selects `assets/prototype/`. `export` reads the saved scene and replaces its generated mesh package only after success. Keep scratch captures in `.local/`. Ask before installing missing system tooling unless the assignment already authorises it.
+`build` creates the Release executable and tests in `build/`. `run` builds first
+and selects `assets/buried-gate/`. Keep scratch captures in `.local/`. Ask before
+installing missing system tooling unless the assignment already authorises it.
 
-`run` forwards `--assets DIRECTORY`, `--lighting clear|warm`, `--debug`, `--smoke`, `--replay`, `--input-check`, `--benchmark FRAMES` and `--capture PNG`. Choose at most one automated mode. For example:
+`run` forwards `--assets DIRECTORY`, `--lighting clear|warm`, `--debug`, `--smoke`,
+`--replay`, `--input-check`, `--benchmark FRAMES` and `--capture PNG`. Choose at
+most one automated mode.
 
 ```sh
 ./scripts/run --smoke --capture .local/startup.png
 ./scripts/run --replay --capture .local/return.png
-./scripts/run --assets assets/desert-lookdev --lighting warm
-./scripts/run --assets assets/desert-lookdev --lighting warm --benchmark 1200
+./scripts/run --lighting clear
+./scripts/run --lighting warm --benchmark 1200
 ```
 
-`--smoke` loads and draws the package; `--replay` completes the pursuit/fight/package/return route through simulation commands and also saves `doorway.png` and `package.png` beside the requested capture. `--input-check` injects synthetic raylib keyboard events through normal polling to check movement, Pause, held/opposing-input suppression, fresh attack and Retry. It does not operate a physical keyboard. Automated modes create a hidden graphics window and need a working display/OpenGL context. On a headless Linux runner, use `xvfb-run -a ./scripts/check --render`.
+`--smoke` loads and draws the package. `--replay` attempts the pursuit, combat,
+pickup and return route through simulation commands. `--input-check` injects
+synthetic keyboard events through raylib polling to exercise movement, Pause,
+held and opposing input, fresh attack and Retry. These three modes use a hidden
+graphics window and need a working display and OpenGL context. On a headless
+Linux runner, use `xvfb-run -a ./scripts/check --render`.
 
 `--benchmark` instead uses a visible window, holds the startup scene, skips 60 warmup
 frames and measures 120–36,000 frames. It reports actual framebuffer dimensions,
 CPU wall time including present/GPU completion, completed OpenGL GPU timings, load
-time and a texture allocation estimate. A tiling desktop can resize the window;
-record the reported resolution. The static workload is not a mission or sustained
-performance test. Compare presets under the same desktop conditions.
+time and a texture allocation estimate. A tiling desktop can resize the window.
+Record the reported resolution. This measures only the startup view. Compare presets under the same desktop conditions.
 
 ## GPU rendering
 
-The game uses OpenGL for 3D rendering; simulation and asset loading remain CPU work.
+The game uses OpenGL for 3D rendering. The CPU handles simulation and asset loading.
 On NVIDIA systems, run `nvidia-smi pmon -s um` while the game is running and identify
-its `lauder` process. A process-specific graphics entry/activity is useful evidence;
-GPU availability or aggregate desktop activity alone does not establish game usage.
+its `lauder` process. Check for graphics activity attributed to that process.
 
 Blender's viewport and Cycles have separate settings. For a supported NVIDIA GPU,
 select the device/backend in Blender's Cycles preferences and choose GPU Compute
-for the scene. Verify an actual render: each saved `.blend` can retain its own
+for the scene. Verify an actual render. Each saved `.blend` can retain its own
 CPU/GPU selection. Keep local device preferences out of the repository. The game
-exporter now only evaluates meshes and writes files, so it does not use Cycles or
-need a GPU render.
+exporter runs without a Cycles render.
 
 ## Validation
 
-`./scripts/check` checks C++ formatting, portable export/material contracts, source asset hashes, document links, the Release build and CTest simulation/exported-scene tests. `--render` adds actual startup, synthetic keyboard-path and mission replay checks for the coloured prototype, plus both material lighting presets and its replay. `--blender` enables actual saved-source controls for geometry/collision and material edits, actor origin/pose/privacy handling, and preservation of unrelated output files, including a textured export and rejected missing-UV edit. Ordinary checks report those optional controls as skipped.
+`./scripts/check` checks C++ formatting, the asset contract, source asset
+hashes, document links, the Release build and CTest. Add `--render` to exercise
+the real renderer, both lighting presets, keyboard polling and a mission
+replay. Add `--blender` for saved-source export checks.
 
-Test behaviour at its owning boundary: simulation for movement/pursuit, exported data for camera/geometry agreement, and rendered play for actual occlusion/ground contact. A compiler pass cannot establish the latter. The CI workflow's existence does not establish a remote CI pass; report local and hosted results separately.
+Use simulation tests for movement and pursuit. Use source and package checks
+for geometry, terrain, material and camera agreement. Inspect rendered frames
+on the dunes, through the arch and at pickup to judge occlusion, ground contact
+and readability. Test focus loss, pause and deliberate resumption for input
+changes. Physical gamepads require testing through the playable path.
 
-For renderer changes, inspect the real room/doorway route, including an actor passing in front of and behind geometry. For input changes, test focus loss, pause and deliberate resumption. Only claim gamepad support after input is delivered through the playable path. Record machine, build and workload for performance; automated movement is not evidence of enjoyment.
-
-For documentation changes, check relative links and distinguish implemented behaviour, a required target and unverified results. Keep current results in the plan instead of copying test counts across documents.
+Record machine, build and workload with performance measurements. Distinguish
+local checks from hosted CI and automated missions from human play. Check
+relative links after documentation changes. Keep current evidence in the
+[prototype plan](docs/prototype-plan.md).
 
 ## Authoring
 
-Blender is the single editable authority for visible geometry and poses. The direct exporter produces coloured meshes and spatial data without rendering sprites, compiling or launching the game. The prototype transfers material viewport/base colours and normals; arbitrary Blender shader graphs are not runtime materials. Collision shapes and navigation metadata are simplified derivatives, not another editable layout. Follow the [asset pipeline](docs/asset-pipeline.md).
+Edit and save [The Buried Gate](blender/studies/desert-sanctum/README.md),
+then run `./scripts/export`. A separate headless Blender process reads the
+saved scene and stages the package before publication. The runtime consumes
+GLBs, actor poses, lighting and spatial data as described in the
+[asset pipeline](docs/asset-pipeline.md). Keep the source and generated
+package together in the same change.
 
-The separate [desert library workflow](docs/asset-library.md) prepares supported
-image-based metallic/roughness materials and lighting. `scripts/export-library`
-reads its saved `lookdev.blend` without saving it, stages GLBs, actor poses and HDR
-presets, then publishes only after validation. Keep manual art experiments in separate
-files before rebuilding the generated library scenes. No source downloads or Blender
-renders occur during normal game startup.
-
-Edit and save `blender/prototype/prototype.blend`, then run `./scripts/export`. Its exporter uses a separate headless Blender process and stages output before publication. It never saves the source. See the [authoring contract](blender/prototype/README.md), including source privacy cleanup. `create.py` recreates the original scene and must not run over ordinary authored edits. Missing or invalid assets must produce a clear failure, not an unrelated fallback scene.
+Follow the [desert library workflow](docs/asset-library.md) when adding
+materials, rocks or lighting. Rebuilding the catalog is independent of exporting
+the gate. Check packed images, relative paths and browser history before
+publishing Blender files. The [privacy helper](blender/privacy.py) clears
+file-browser paths and re-saves the selected file, so preserve manual work
+before running it.
 
 ## Changes and review
 

@@ -1,9 +1,8 @@
-"""Build the portable desert material library and a separate playable lookdev scene.
+"""Build the reusable desert Asset Browser catalog and optional GPU previews.
 
 Run Blender --background --factory-startup --python blender/library/build.py.
-Downloads are deliberately separate: scripts/assets fetch and catalog.json own
-third-party provenance. This builder never changes downloaded files or the
-canonical prototype. One Blender unit is one metre; image normals are OpenGL.
+scripts/assets and catalog.json own intake. The builder reads approved sources
+without changing them or opening the game scene.
 """
 
 import argparse
@@ -20,7 +19,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-sys.path.insert(0, str(HERE.parent / "prototype"))
+sys.path.insert(0, str(HERE.parent))
 from privacy import clear_browser_paths
 
 CATALOGS = {name: str(uuid.uuid5(uuid.NAMESPACE_URL, "lauder/desert/" + name)) for name in
@@ -221,45 +220,6 @@ def move_to(obj, collection):
     collection.objects.link(obj)
 
 
-def box_uv(obj, tile_m=1):
-    """Planar world-metre UVs baked into UV0; no texture-transform extension."""
-    uv = obj.data.uv_layers.active or obj.data.uv_layers.new(name="UVMap")
-    for polygon in obj.data.polygons:
-        normal = obj.matrix_world.to_3x3() @ polygon.normal
-        axis = max(range(3), key=lambda i: abs(normal[i]))
-        axes = [(1, 2), (0, 2), (0, 1)][axis]
-        for index in polygon.loop_indices:
-            position = obj.matrix_world @ obj.data.vertices[obj.data.loops[index].vertex_index].co
-            uv.data[index].uv = (position[axes[0]] / tile_m, position[axes[1]] / tile_m)
-
-
-def apply_material(obj, mat):
-    obj.data.materials.clear()
-    obj.data.materials.append(mat)
-    size = mat.get("physical_size_m", [1, 1])
-    box_uv(obj, float(size[0]))
-
-
-def bevel(obj, width=.045, segments=2):
-    mod = obj.modifiers.new("Soft eroded edges", "BEVEL")
-    mod.width, mod.segments = width, segments
-    mod.limit_method = "ANGLE"
-    mod = obj.modifiers.new("Weighted corner normals", "WEIGHTED_NORMAL")
-    mod.keep_sharp = True
-
-
-def cube(name, location, dimensions, material, collection):
-    bpy.ops.mesh.primitive_cube_add(size=1, location=location)
-    obj = bpy.context.object
-    obj.name = name
-    obj.dimensions = dimensions
-    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-    move_to(obj, collection)
-    apply_material(obj, material)
-    bevel(obj)
-    return obj
-
-
 def sphere(name, location, radius, material, collection):
     bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=radius, location=location)
     obj = bpy.context.object
@@ -362,10 +322,10 @@ def set_lighting(scene, recipe, world):
     scene.view_settings.gamma = 1
 
 
-def set_camera(scene, target=(0, .15, 1), vertical_size=15):
+def set_camera(scene, target, vertical_size):
     camera = scene.camera
     if camera is None:
-        camera = bpy.data.objects.new("Isometric camera", bpy.data.cameras.new("Isometric camera"))
+        camera = bpy.data.objects.new("Catalog preview", bpy.data.cameras.new("Catalog preview"))
         scene.collection.objects.link(camera)
     pitch, yaw = math.radians(35), math.radians(45)
     aim = Vector((target[0], -target[2], target[1]))
@@ -373,11 +333,9 @@ def set_camera(scene, target=(0, .15, 1), vertical_size=15):
     camera.location = aim + offset
     camera.rotation_euler = (-offset).to_track_quat("-Z", "Y").to_euler()
     camera.data.type = "ORTHO"
-    # Blender ortho_scale is horizontal at landscape aspect; the game stores vertical.
+    # Convert vertical framing to the width of the 16:10 catalog preview.
     camera.data.ortho_scale = vertical_size * 1.6
     scene.camera = camera
-    scene["camera_target"] = target
-    scene["camera_pitch"], scene["camera_yaw"], scene["camera_vertical_size"] = 35.0, 45.0, vertical_size
     scene.render.resolution_x, scene.render.resolution_y = 1280, 800
     scene.render.resolution_percentage = 100
     scene.render.film_transparent = False
@@ -392,23 +350,20 @@ def save_source(path):
         if image.filepath:
             resolved = Path(bpy.path.abspath(image.filepath))
             if resolved.is_relative_to(HERE):
-                image.filepath = "//" + str(resolved.relative_to(HERE))
+                # Packed glTF textures keep their own source paths. Clear the
+                # old contents of both fixed-size buffers before shortening.
+                relative = "//" + str(resolved.relative_to(HERE))
+                image.filepath_raw = "_" * 1100
+                image.filepath_raw = relative
+                for packed in image.packed_files:
+                    packed.filepath = "_" * 1100
+                    packed.filepath = relative
     for mat in bpy.data.materials:
         mat.use_backface_culling = True
     clear_browser_paths()
     bpy.context.preferences.filepaths.save_version = 0
     bpy.context.scene.render.filepath = "//preview.png"
     bpy.ops.wm.save_as_mainfile(filepath=str(path), compress=True, relative_remap=False)
-
-
-def append_library():
-    """Append reusable asset datablocks, retaining relative source image paths."""
-    with bpy.data.libraries.load(str(HERE / "catalog.blend"), link=False) as (source, target):
-        target.materials = [name for name in source.materials if name.startswith("DS_")]
-        target.worlds = [name for name in source.worlds if name.startswith("DS_")]
-        target.objects = [name for name in source.objects if name.startswith("DS_Boulder05_LOD")]
-        target.node_groups = [name for name in source.node_groups if name in ("erosion", "dust", "footprint_pair")]
-    return {key: bpy.data.materials["DS_" + key] for key in MATERIAL_IDS}
 
 
 def render_asset_previews(library_scene, materials, rocks, worlds, recipes, output):
@@ -458,6 +413,44 @@ def render_asset_previews(library_scene, materials, rocks, worlds, recipes, outp
     bpy.data.collections.remove(samples)
 
 
+def prepare_runtime_textures(catalog, maximum=1024):
+    """Derive bounded PNG maps directly from the approved material and rock files."""
+    directory = HERE / "runtime-textures"
+    directory.mkdir(exist_ok=True)
+    records = []
+    for asset in catalog.values():
+        for entry in asset["files"]:
+            if entry["role"] not in {"base_color", "normal", "roughness", "metallic", "arm"}:
+                continue
+            path = ROOT / entry["path"]
+            source = load_image(entry["path"], entry["color_space"])
+            width, height = source.size
+            ratio = min(1, maximum / max(width, height))
+            resized = source.copy()
+            resized.scale(max(1, round(width * ratio)), max(1, round(height * ratio)))
+            new_width, new_height = resized.size
+            pixels = np.empty(new_width * new_height * 4, dtype=np.float32)
+            resized.pixels.foreach_get(pixels)
+            derivative = bpy.data.images.new("Runtime_" + source.name, new_width, new_height,
+                                             alpha=False, float_buffer=False)
+            derivative.colorspace_settings.name = source.colorspace_settings.name
+            derivative.pixels.foreach_set(pixels)
+            output = directory / (path.stem + "_runtime.png")
+            derivative.file_format = "PNG"
+            derivative.filepath_raw = str(output)
+            derivative.save()
+            records.append({"path": str(output.relative_to(ROOT)), "source": entry["path"],
+                            "source_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+                            "sha256": hashlib.sha256(output.read_bytes()).hexdigest(),
+                            "source_resolution": [width, height], "resolution": [new_width, new_height],
+                            "bit_depth": 8, "color_space": source.colorspace_settings.name,
+                            "operation": "Blender image resize; 8-bit quantization; source unchanged"})
+            bpy.data.images.remove(resized)
+            bpy.data.images.remove(derivative)
+    (directory / "provenance.json").write_text(json.dumps({
+        "generator": "blender/library/build.py", "assets": records}, indent=2) + "\n")
+
+
 def build_library(catalog, render):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
@@ -470,6 +463,7 @@ def build_library(catalog, render):
     for preset, key in (("clear", "goegap"), ("warm", "the_lost_city")):
         worlds[preset], recipes[preset] = build_world(catalog[key], preset)
     rocks = build_rocks(catalog["namaqualand_boulder_05"])
+    prepare_runtime_textures(catalog)
     samples = bpy.data.collections.new("Library previews")
     scene.collection.children.link(samples)
     for index, mat in enumerate(materials.values()):
@@ -507,178 +501,12 @@ def build_library(catalog, render):
                     for key in recipes}}, indent=2) + "\n")
 
 
-def prepare_runtime_textures(collection, maximum=1024):
-    """Make bounded 8-bit map derivatives without editing any approved original."""
-    directory = HERE / "runtime-textures"
-    directory.mkdir(exist_ok=True)
-    replacements, records, materials = {}, [], {}
-    for obj in collection.objects:
-        if obj.type != "MESH":
-            continue
-        # Shared scan mesh data remains shared, but its material is a local derivative.
-        for slot in obj.material_slots:
-            old = slot.material
-            if old is None or old.get("runtime_derivative", False):
-                continue
-            if old.name in materials:
-                slot.material = materials[old.name]
-                continue
-            mat = old.copy()
-            mat.name = old.name + "_runtime"
-            mat["runtime_derivative"] = True
-            mat.asset_clear()
-            mat.use_fake_user = False
-            mat.use_backface_culling = True
-            materials[old.name] = mat
-            slot.material = mat
-            if not mat.use_nodes:
-                continue
-            for node in mat.node_tree.nodes:
-                if node.type != "TEX_IMAGE" or node.image is None:
-                    continue
-                source = node.image
-                if source.name in replacements:
-                    node.image = replacements[source.name]
-                    continue
-                source_path = Path(bpy.path.abspath(source.filepath)).resolve()
-                # Library append may express paths relative to the currently open prototype.
-                if not source_path.exists():
-                    raise RuntimeError("Missing source image for runtime derivative: " + str(source_path))
-                width, height = source.size
-                ratio = min(1, maximum / max(width, height))
-                resized = source.copy()
-                resized.scale(max(1, round(width * ratio)), max(1, round(height * ratio)))
-                new_width, new_height = resized.size
-                pixels = np.empty(new_width * new_height * 4, dtype=np.float32)
-                resized.pixels.foreach_get(pixels)
-                derivative = bpy.data.images.new("Runtime_" + source.name, new_width, new_height, alpha=False, float_buffer=False)
-                derivative.colorspace_settings.name = source.colorspace_settings.name
-                derivative.pixels.foreach_set(pixels)
-                filename = source_path.stem + "_runtime.png"
-                derivative.file_format = "PNG"
-                derivative.filepath_raw = str(directory / filename)
-                derivative.save()
-                derivative.filepath = str(directory / filename)
-                records.append({"path": "blender/library/runtime-textures/" + filename,
-                                "source": str(source_path.relative_to(ROOT)),
-                                "source_sha256": hashlib.sha256(source_path.read_bytes()).hexdigest(),
-                                "sha256": hashlib.sha256((directory / filename).read_bytes()).hexdigest(),
-                                "source_resolution": [width, height], "resolution": [new_width, new_height],
-                                "bit_depth": 8, "color_space": source.colorspace_settings.name,
-                                "operation": "Blender image resize; 8-bit quantization; source unchanged"})
-                bpy.data.images.remove(resized)
-                replacements[source.name] = derivative
-                node.image = derivative
-    (directory / "provenance.json").write_text(json.dumps({"generator": "blender/library/build.py", "assets": records}, indent=2) + "\n")
-
-
-def build_lookdev(render):
-    bpy.ops.wm.open_mainfile(filepath=str(HERE.parent / "prototype" / "prototype.blend"))
-    scene = bpy.context.scene
-    scene.name = "Desert lookdev · prototype route"
-    mats = append_library()
-    room = bpy.data.collections["Room"]
-    for obj in list(room.objects):
-        if obj.type != "MESH":
-            continue
-        if obj.name == "yard":
-            mat = mats["aerial_sand"]
-        elif obj.name == "room_floor":
-            mat = mats["sand_01"]
-        elif obj.name == "crate":
-            mat = mats["hessian_230"]
-        elif obj.name in ("crate_band", "package_band"):
-            mat = mats["rusty_metal_04"]
-        elif obj.name == "package":
-            continue
-        else:
-            mat = mats["sandstone_cracks"]
-        apply_material(obj, mat)
-        if obj.name not in ("yard", "room_floor"):
-            bevel(obj, .025)
-    # Original path/colliders stay intact. The new arch sits above its lintel.
-    for index in range(11):
-        angle = math.pi * index / 10
-        radius = 1.37
-        obj = cube("Portal_voussoir_%02d" % index,
-                   (math.cos(angle) * radius, -3.5, 2.22 + math.sin(angle) * radius),
-                   (.37, .82, .39), mats["sandstone_cracks"], room)
-        obj.rotation_euler.y = angle - math.pi / 2
-        obj["cutaway"] = True
-        obj["collider"] = False
-    for x in (-1.48, 1.48):
-        cube("Portal_foot_" + str(x), (x, -3.5, .15), (.65, .9, .3), mats["rock_boulder_dry"], room)
-    source = bpy.data.objects["DS_Boulder05_LOD1"]
-    for index, (x, y, size, rotation) in enumerate([(-5, -3.2, 1.1, .4), (5, -2.9, .85, 2.2),
-                                                 (4.9, 2.5, 1.2, 1.2), (-5, 2, .7, -1)]):
-        obj = source.copy()
-        obj.data = source.data
-        room.objects.link(obj)
-        obj.name = "Boulder_variant_" + str(index)
-        obj.location = (x, y, 0)
-        obj.scale = (size, size * (1 + .07 * index), size * .9)
-        obj.rotation_euler.z = rotation
-        obj["collider"] = True
-        obj["variant_note"] = "Same scan, placement/scale variant; not a separate scanned asset"
-        obj.asset_clear()
-    # Explicit material/scale witnesses on the exterior side, outside the route.
-    grey = solid_material("DS_reference_grey18", (.18, .18, .18), roughness=1)
-    chrome = solid_material("DS_reference_chrome", (.8, .8, .8), metallic=1, roughness=.08)
-    for index, mat in enumerate([*mats.values(), grey, chrome]):
-        x, y = 5.2, -4.9 + index * 1.25
-        sphere("Reference_" + mat.name, (x, y, .38), .38, mat, room)
-    cube("Reference_one_metre", (-5.1, .2, .5), (1, 1, 1), mats["sandstone_cracks"], room)
-    cube("Reference_half_metre", (-5, -1.3, .25), (.5, .5, .5), mats["rusty_metal_04"], room)
-    # A draped cloth sample with simple editable curved geometry, standard UVs.
-    vertices, faces = [], []
-    for j in range(13):
-        for i in range(17):
-            x, y = i / 16 * 1.25, j / 12 * 1.15
-            vertices.append((x + .67, y - .25, .93 + .065 * math.sin(x * 19) - max(0, y - .75) * 1.8))
-    for j in range(12):
-        for i in range(16):
-            a = j * 17 + i
-            faces.append((a, a + 1, a + 18, a + 17))
-    mesh = bpy.data.meshes.new("Cloth_sample")
-    mesh.from_pydata(vertices, [], faces)
-    mesh.update()
-    obj = bpy.data.objects.new("Cloth_sample", mesh)
-    room.objects.link(obj)
-    apply_material(obj, mats["hessian_230"])
-    for polygon in mesh.polygons:
-        polygon.use_smooth = True
-    prepare_runtime_textures(room)
-    recipes = {key: json.loads(bpy.data.worlds["DS_" + key]["lighting_json"]) for key in ("clear", "warm")}
-    scene["lighting_json"] = json.dumps(recipes)
-    scene["default_lighting"] = "warm"
-    scene["library_source"] = "blender/library/catalog.json"
-    scene["comparison_note"] = "Same geometry, image maps and camera; Cycles/runtime tone and shading differ"
-    set_lighting(scene, recipes["warm"], bpy.data.worlds["DS_warm"])
-    set_camera(scene)
-    scene.frame_set(1)
-    save_source(HERE / "lookdev.blend")
-    if render:
-        print("Cycles lookdev backend:", setup_gpu(scene))
-        output = ROOT / ".local" / "asset-previews"
-        for key in ("clear", "warm"):
-            set_lighting(scene, recipes[key], bpy.data.worlds["DS_" + key])
-            scene.render.filepath = str(output / ("lookdev-" + key + ".png"))
-            bpy.ops.render.render(write_still=True)
-    else:
-        scene.cycles.device = "GPU"
-    set_lighting(scene, recipes["warm"], bpy.data.worlds["DS_warm"])
-    save_source(HERE / "lookdev.blend")
-
-
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--no-render", action="store_true", help="Build saved sources without GPU preview renders")
-    parser.add_argument("--lookdev-only", action="store_true", help="Rebuild lookdev using an existing catalog.blend")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
-    if not args.lookdev_only:
-        build_library(load_catalog(), not args.no_render)
-    build_lookdev(not args.no_render)
-    print("Built portable catalog.blend and lookdev.blend; original prototype unchanged")
+    build_library(load_catalog(), not args.no_render)
+    print("Built portable catalog.blend")
 
 
 if __name__ == "__main__":

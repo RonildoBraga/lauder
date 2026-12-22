@@ -93,11 +93,10 @@ Options options(int argc, char** argv) {
       1)
     throw std::runtime_error("Choose one automated check");
   if (result.assets.empty()) {
-    auto executable = std::filesystem::canonical("/proc/self/exe");
-    auto installed = executable.parent_path() / "../share/lauder/prototype";
-    result.assets = std::filesystem::exists(installed / "level.json")
-                        ? installed
-                        : executable.parent_path() / "../assets/prototype";
+    auto root = std::filesystem::canonical("/proc/self/exe").parent_path().parent_path();
+    auto installed = root / "share/lauder/buried-gate";
+    result.assets =
+        std::filesystem::exists(installed / "level.json") ? installed : root / "assets/buried-gate";
   }
   return result;
 }
@@ -105,7 +104,7 @@ Input replayInput(const Simulation& simulation) {
   Input input;
   const auto& hero = simulation.hero();
   const auto& enemy = simulation.enemy();
-  // Wait in the yard so pursuit must actually cross the doorway. Then fight
+  // Wait on the dune so the sentry must cross the gate. Then fight
   // through ordinary commands and navigate to the package and return marker.
   if (enemy.health > 0) {
     if (distance(hero.position, enemy.position) < 1.27f) {
@@ -151,7 +150,7 @@ int main(int argc, char** argv) {
     SetTraceLogLevel(LOG_WARNING);
     SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_MSAA_4X_HINT |
                    (automated && !config.benchmark ? FLAG_WINDOW_HIDDEN : 0));
-    InitWindow(1280, 800, "Lauder | The Doorway");
+    InitWindow(1280, 720, "Lauder | The Buried Gate");
     if (!IsWindowReady()) throw std::runtime_error("OpenGL window creation failed");
     SetWindowMinSize(960, 640);
     SetExitKey(KEY_NULL);
@@ -177,8 +176,7 @@ int main(int argc, char** argv) {
       frameTimes.reserve(config.benchmark);
       gpuTimes.reserve(config.benchmark);
       bool debug = config.debug, muted = false, releaseGate = true;
-      bool hadPad = IsGamepadAvailable(0), enemyCrossed = false, capturedPackage = false;
-      bool capturedDoorway = false;
+      bool hadPad = IsGamepadAvailable(0), enemyCrossed = false;
       int frames = 0;
       float pausedTime = 0;
       while (!WindowShouldClose()) {
@@ -279,20 +277,14 @@ int main(int argc, char** argv) {
                                    .count());
         }
         ++frames;
-        if (config.replay && !config.capture.empty() && !capturedDoorway &&
-            simulation.enemy().position.z > 3.4f) {
-          capture(config.capture.parent_path() / "doorway.png");
-          capturedDoorway = true;
+        if (config.replay && !enemyCrossed &&
+            simulation.enemy().position.z > package.roomBounds.max.z + Simulation::actorRadius) {
+          if (!config.capture.empty()) capture(config.capture.parent_path() / "gate.png");
+          enemyCrossed = true;
         }
-        enemyCrossed |= simulation.enemy().position.z > 3.9f;
-        if (!config.capture.empty() && config.replay && !capturedPackage &&
-            simulation.carryingPackage()) {
-          if (!config.capture.parent_path().empty())
-            std::filesystem::create_directories(config.capture.parent_path());
-          auto path = config.capture.parent_path() / "package.png";
-          capture(path);
-          capturedPackage = true;
-        }
+        if (config.replay && !config.capture.empty() && !beforePackage &&
+            simulation.carryingPackage())
+          capture(config.capture.parent_path() / "package.png");
         bool finished =
             config.benchmark ? frames >= config.benchmark + 60
             : config.smoke   ? frames >= 3
@@ -300,11 +292,7 @@ int main(int argc, char** argv) {
                 ? frames >= 95
                 : config.replay && (simulation.outcome() != Outcome::Playing || frames >= 3600);
         if (finished) {
-          if (!config.capture.empty()) {
-            if (!config.capture.parent_path().empty())
-              std::filesystem::create_directories(config.capture.parent_path());
-            capture(config.capture);
-          }
+          if (!config.capture.empty()) capture(config.capture);
           if (config.benchmark) {
             std::sort(frameTimes.begin(), frameTimes.end());
             std::sort(gpuTimes.begin(), gpuTimes.end());
@@ -330,7 +318,7 @@ int main(int argc, char** argv) {
             bool passed = simulation.outcome() == Outcome::Won && enemyCrossed &&
                           simulation.enemy().health <= 0;
             std::cout << "Replay " << (passed ? "PASS" : "FAIL") << ": frames=" << frames
-                      << " doorway_pursuit=" << enemyCrossed
+                      << " gate_pursuit=" << enemyCrossed
                       << " package=" << simulation.carryingPackage()
                       << " hero_health=" << simulation.hero().health
                       << " enemy_health=" << simulation.enemy().health << '\n';

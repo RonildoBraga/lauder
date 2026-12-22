@@ -2,6 +2,13 @@
 
 The CMake build downloads pinned, unmodified sources. Original Lauder code and assets use the root MIT licence.
 
+## The Buried Gate
+
+The guardian head and upper neck use the MakeHuman hm08 mesh and morph targets
+under [CC0 1.0](blender/studies/desert-sanctum/assets/makehuman-head/LICENSE.ASSETS.md).
+[Scene credits](blender/studies/desert-sanctum/PROVENANCE.md) record the creators,
+modelling changes, concept art and source files.
+
 ## Desert asset library
 
 The selected Poly Haven materials, HDRIs and Namaqualand Boulder 05 scan use

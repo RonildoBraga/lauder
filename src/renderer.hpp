@@ -34,6 +34,7 @@ class Renderer {
   unsigned int timerQuery_ = 0;
   RenderTexture2D shadowMap_{};
   Environment environment_{};
+  bool warm_ = false;
   const Lighting* lighting_ = nullptr;
   std::map<std::string, std::vector<PbrMaterial>> materials_;
   std::map<std::string, Model> models_;

@@ -14,6 +14,7 @@
 #include <stdexcept>
 #include <string>
 
+#include "camera.hpp"
 #include "mesh_data.hpp"
 #include "pbr_shader.hpp"
 namespace lauder {
@@ -24,94 +25,89 @@ constexpr Color gold{231, 177, 84, 255};
 constexpr Color blue{100, 192, 216, 255};
 constexpr Color red{214, 106, 86, 255};
 Vector3 v3(Vec3 v) { return {v.x, v.y, v.z}; }
-void ring(Vec2 p, float radius, Color color) {
-  DrawCircle3D({p.x, 0.035f, p.z}, radius, {1, 0, 0}, 90, color);
+Vector3 surface(const Scene& scene, Vec2 p, float lift = 0) {
+  return {p.x, groundHeight(scene, p) + lift, p.z};
+}
+void ring(const Scene& scene, Vec2 p, float radius, Color color) {
+  Vector3 previous = surface(scene, {p.x + radius, p.z}, .045f);
+  for (int i = 1; i <= 48; ++i) {
+    float angle = 2 * PI * i / 48;
+    auto next =
+        surface(scene, {p.x + radius * std::cos(angle), p.z + radius * std::sin(angle)}, .045f);
+    DrawLine3D(previous, next, color);
+    previous = next;
+  }
 }
 void panel(int x, int y, int w, int h) {
   DrawRectangleRounded({float(x), float(y), float(w), float(h)}, .12f, 6, {20, 25, 30, 235});
 }
 }  // namespace
 Renderer::Renderer(const Package& package, const std::string& preset) : package_(package) {
-  if (!package.lighting.empty()) {
-    auto selected = package.lighting.find(preset.empty() ? package.defaultLighting : preset);
-    if (selected == package.lighting.end())
-      throw std::runtime_error("Unknown lighting preset: " + preset);
-    lighting_ = &selected->second;
-  } else if (!preset.empty())
-    throw std::runtime_error("This package has no lighting presets");
-  constexpr auto vertex = R"GLSL(#version 330
-in vec3 vertexPosition;
-in vec3 vertexNormal;
-in vec4 vertexColor;
-uniform mat4 mvp;
-uniform mat4 matNormal;
-out vec3 fragNormal;
-out vec4 fragColor;
-void main() {
-  fragNormal = normalize(mat3(matNormal) * vertexNormal);
-  fragColor = vertexColor;
-  gl_Position = mvp * vec4(vertexPosition, 1.0);
-})GLSL";
-  constexpr auto fragment = R"GLSL(#version 330
-in vec3 fragNormal;
-in vec4 fragColor;
-uniform vec4 colDiffuse;
-out vec4 finalColor;
-vec3 srgb(vec3 linear) {
-  linear = clamp(linear, 0.0, 1.0);
-  return mix(12.92 * linear, 1.055 * pow(linear, vec3(1.0 / 2.4)) - 0.055,
-             step(vec3(0.0031308), linear));
-}
-void main() {
-  vec3 lightDirection = normalize(vec3(-0.45, 0.82, 0.35));
-  float diffuse = max(dot(normalize(fragNormal), lightDirection), 0.0);
-  vec3 light = vec3(0.18, 0.22, 0.27) + diffuse * vec3(0.80, 0.73, 0.61);
-  finalColor = vec4(srgb(fragColor.rgb * colDiffuse.rgb * light), 1.0);
-})GLSL";
-  shader_ =
-      LoadShaderFromMemory(lighting_ ? pbrVertex : vertex, lighting_ ? pbrFragment : fragment);
+  auto selected = package.lighting.find(preset.empty() ? package.defaultLighting : preset);
+  if (selected == package.lighting.end())
+    throw std::runtime_error("Unknown lighting preset: " + preset);
+  lighting_ = &selected->second;
+  shader_ = LoadShaderFromMemory(pbrVertex, pbrFragment);
   if (!shader_.id || GetShaderLocation(shader_, "matNormal") < 0)
     throw std::runtime_error("Cannot create full-3D lighting shader");
-  if (lighting_) {
-    shader_.locs[SHADER_LOC_MAP_NORMAL] = GetShaderLocation(shader_, "texture2");
-    shader_.locs[SHADER_LOC_MAP_ROUGHNESS] = GetShaderLocation(shader_, "texture3");
-    shader_.locs[SHADER_LOC_MAP_OCCLUSION] = GetShaderLocation(shader_, "texture4");
-    environment_ = loadEnvironment(*lighting_);
-    SetShaderValueV(shader_, GetShaderLocation(shader_, "sh"), environment_.irradiance.data(),
-                    SHADER_UNIFORM_VEC3, 9);
-    Vector3 sun = Vector3Normalize(v3(lighting_->sunDirection));
-    Vector3 radiance = Vector3Scale(v3(lighting_->sunColor), lighting_->sunEnergy);
-    SetShaderValue(shader_, GetShaderLocation(shader_, "sunDirection"), &sun, SHADER_UNIFORM_VEC3);
-    SetShaderValue(shader_, GetShaderLocation(shader_, "sunRadiance"), &radiance,
-                   SHADER_UNIFORM_VEC3);
-    float rotation = lighting_->rotation * DEG2RAD;
-    SetShaderValue(shader_, GetShaderLocation(shader_, "environmentRotation"), &rotation,
-                   SHADER_UNIFORM_FLOAT);
-    SetShaderValue(shader_, GetShaderLocation(shader_, "environmentStrength"), &lighting_->strength,
-                   SHADER_UNIFORM_FLOAT);
-    SetShaderValue(shader_, GetShaderLocation(shader_, "exposure"), &lighting_->exposure,
-                   SHADER_UNIFORM_FLOAT);
-    depthShader_ = LoadShaderFromMemory(
-        "#version 330\nin vec3 vertexPosition; uniform mat4 mvp; void "
-        "main(){gl_Position=mvp*vec4(vertexPosition,1);}",
-        "#version 330\nvoid main(){}");
-    shadowMap_.id = rlLoadFramebuffer();
-    shadowMap_.texture.width = shadowMap_.texture.height = 2048;
-    shadowMap_.depth = {rlLoadTextureDepth(2048, 2048, false), 2048, 2048, 1, 19};
-    rlEnableFramebuffer(shadowMap_.id);
-    rlFramebufferAttach(shadowMap_.id, shadowMap_.depth.id, RL_ATTACHMENT_DEPTH,
-                        RL_ATTACHMENT_TEXTURE2D, 0);
-    bool complete = rlFramebufferComplete(shadowMap_.id);
-    rlDisableFramebuffer();
-    if (!complete || !depthShader_.id)
-      throw std::runtime_error("Cannot create directional shadow map");
-    SetTextureWrap(shadowMap_.depth, TEXTURE_WRAP_CLAMP);
+  shader_.locs[SHADER_LOC_MAP_NORMAL] = GetShaderLocation(shader_, "texture2");
+  shader_.locs[SHADER_LOC_MAP_ROUGHNESS] = GetShaderLocation(shader_, "texture3");
+  shader_.locs[SHADER_LOC_MAP_OCCLUSION] = GetShaderLocation(shader_, "texture4");
+  environment_ = loadEnvironment(*lighting_);
+  SetShaderValueV(shader_, GetShaderLocation(shader_, "sh"), environment_.irradiance.data(),
+                  SHADER_UNIFORM_VEC3, 9);
+  Vector3 sun = Vector3Normalize(v3(lighting_->sunDirection));
+  Vector3 radiance = Vector3Scale(v3(lighting_->sunColor), lighting_->sunEnergy);
+  SetShaderValue(shader_, GetShaderLocation(shader_, "sunDirection"), &sun, SHADER_UNIFORM_VEC3);
+  SetShaderValue(shader_, GetShaderLocation(shader_, "sunRadiance"), &radiance,
+                 SHADER_UNIFORM_VEC3);
+  warm_ = selected->first == "warm";
+  int warm = warm_;
+  SetShaderValue(shader_, GetShaderLocation(shader_, "warm"), &warm, SHADER_UNIFORM_INT);
+  Vector4 positions[12], axes[12];
+  Vector3 power[12];
+  int count = 0;
+  for (const auto& light : package.lights) {
+    if (!warm && light.outer > -1) continue;
+    if (count >= 12) throw std::runtime_error("Too many local lights");
+    positions[count] = {light.position.x, light.position.y, light.position.z, light.outer};
+    axes[count] = {light.axis.x, light.axis.y, light.axis.z, light.inner};
+    power[count++] = v3(light.energy);
   }
+  SetShaderValue(shader_, GetShaderLocation(shader_, "lightCount"), &count, SHADER_UNIFORM_INT);
+  if (count > 0) {
+    SetShaderValueV(shader_, GetShaderLocation(shader_, "lightPositions"), positions,
+                    SHADER_UNIFORM_VEC4, count);
+    SetShaderValueV(shader_, GetShaderLocation(shader_, "lightAxes"), axes, SHADER_UNIFORM_VEC4,
+                    count);
+    SetShaderValueV(shader_, GetShaderLocation(shader_, "lightEnergy"), power, SHADER_UNIFORM_VEC3,
+                    count);
+  }
+  float rotation = lighting_->rotation * DEG2RAD;
+  SetShaderValue(shader_, GetShaderLocation(shader_, "environmentRotation"), &rotation,
+                 SHADER_UNIFORM_FLOAT);
+  SetShaderValue(shader_, GetShaderLocation(shader_, "environmentStrength"), &lighting_->strength,
+                 SHADER_UNIFORM_FLOAT);
+  SetShaderValue(shader_, GetShaderLocation(shader_, "exposure"), &lighting_->exposure,
+                 SHADER_UNIFORM_FLOAT);
+  depthShader_ = LoadShaderFromMemory(
+      "#version 330\nin vec3 vertexPosition; uniform mat4 mvp; void "
+      "main(){gl_Position=mvp*vec4(vertexPosition,1);}",
+      "#version 330\nvoid main(){}");
+  shadowMap_.id = rlLoadFramebuffer();
+  shadowMap_.texture.width = shadowMap_.texture.height = 2048;
+  shadowMap_.depth = {rlLoadTextureDepth(2048, 2048, false), 2048, 2048, 1, 19};
+  rlEnableFramebuffer(shadowMap_.id);
+  rlFramebufferAttach(shadowMap_.id, shadowMap_.depth.id, RL_ATTACHMENT_DEPTH,
+                      RL_ATTACHMENT_TEXTURE2D, 0);
+  bool complete = rlFramebufferComplete(shadowMap_.id);
+  rlDisableFramebuffer();
+  if (!complete || !depthShader_.id)
+    throw std::runtime_error("Cannot create directional shadow map");
+  SetTextureWrap(shadowMap_.depth, TEXTURE_WRAP_CLAMP);
   for (const auto& visual : package_.visuals) model(visual.mesh);
   for (const auto* frames : {&package_.heroFrames, &package_.enemyFrames})
     for (const auto& frame : *frames) model(frame.mesh);
-  camera_.up = {0, 1, 0};
-  camera_.projection = CAMERA_ORTHOGRAPHIC;
 }
 Renderer::~Renderer() {
   if (timerQuery_) glDeleteQueries(1, &timerQuery_);
@@ -208,10 +204,6 @@ Model& Renderer::model(const std::filesystem::path& mesh) {
   return models_.emplace(key, value).first->second;
 }
 void Renderer::drawModel(Model& value, Vector3 position, float angle, bool shadow) {
-  if (!lighting_) {
-    DrawModelEx(value, position, {0, 1, 0}, angle, {1, 1, 1}, WHITE);
-    return;
-  }
   Matrix transform = MatrixMultiply(
       value.transform, MatrixMultiply(MatrixRotateY(angle * DEG2RAD),
                                       MatrixTranslate(position.x, position.y, position.z)));
@@ -243,14 +235,25 @@ void Renderer::drawModel(Model& value, Vector3 position, float angle, bool shado
   }
 }
 void Renderer::geometry(const Simulation& simulation, bool shadow) {
-  auto p = simulation.hero().position;
-  auto room = package_.roomBounds;
-  bool inside = p.x > room.min.x && p.x < room.max.x && p.z > room.min.z && p.z < room.max.z;
   for (const auto& visual : package_.visuals) {
-    if (visual.cutaway && inside) continue;
-    if ((visual.id == "package" || visual.id == "package_band") && simulation.carryingPackage())
-      continue;
+    if (visual.id == "package" && simulation.carryingPackage()) continue;
+    // The low sun in Blender links only to the foreground and characters.
+    bool foreground = visual.id == "sand" || visual.id == "approach";
+    if (shadow && warm_ && !foreground) continue;
+    if (!shadow) {
+      int surfaceType = visual.id == "fire"      ? 1
+                        : visual.id == "package" ? 2
+                        : visual.id == "sand"    ? 3
+                        : foreground             ? 4
+                                                 : 5;
+      SetShaderValue(shader_, GetShaderLocation(shader_, "surfaceType"), &surfaceType,
+                     SHADER_UNIFORM_INT);
+    }
     drawModel(model(visual.mesh), v3(visual.position), 0, shadow);
+  }
+  if (!shadow) {
+    int off = 0;
+    SetShaderValue(shader_, GetShaderLocation(shader_, "surfaceType"), &off, SHADER_UNIFORM_INT);
   }
 }
 std::size_t Renderer::triangleCount() const {
@@ -275,13 +278,11 @@ std::size_t Renderer::textureBytes() const {
           }
         }
       }
-  if (lighting_) bytes += 2048 * 2048 * 4 + 128 * 64 * 7 * 12;
+  bytes += 2048 * 2048 * 4 + 128 * 64 * 7 * 12;
   return bytes;
 }
 Vec2 Renderer::movement(float right, float forward) const {
-  float yaw = package_.yaw * DEG2RAD;
-  return {right * std::cos(yaw) - forward * std::sin(yaw),
-          -right * std::sin(yaw) - forward * std::cos(yaw)};
+  return cameraMovement(package_, right, forward);
 }
 void Renderer::actor(const Actor& value, bool hero, float elapsed, bool shadow) {
   if (value.health <= 0) return;
@@ -305,13 +306,14 @@ void Renderer::actor(const Actor& value, bool hero, float elapsed, bool shadow) 
   int sample = std::min(count - 1, int(progress * count));
   for (auto& frame : frames) {
     if (frame.clip != clip || frame.sample != sample) continue;
-    drawModel(model(frame.mesh), {value.position.x, 0, value.position.z}, angle, shadow);
+    drawModel(model(frame.mesh), surface(package_.scene, value.position), angle, shadow);
     break;
   }
   if (shadow) return;
-  ring(value.position, .33f, hero ? blue : red);
+  ring(package_.scene, value.position, .33f, hero ? blue : red);
   if (value.guarding) {
-    Vector3 start{value.position.x + value.facing.x * .5f, .05f,
+    Vector3 start{value.position.x + value.facing.x * .5f,
+                  groundHeight(package_.scene, value.position) + .1f,
                   value.position.z + value.facing.z * .5f};
     DrawLine3D({start.x + value.facing.z * .3f, start.y, start.z - value.facing.x * .3f},
                {start.x - value.facing.z * .3f, start.y, start.z + value.facing.x * .3f}, blue);
@@ -328,13 +330,8 @@ std::string Renderer::gpuDescription() const {
   return name ? reinterpret_cast<const char*>(name) : "unknown";
 }
 double Renderer::draw(const Simulation& simulation, bool debug, bool muted, bool measureGpu) {
-  float yaw = package_.yaw * DEG2RAD, pitch = package_.pitch * DEG2RAD;
-  camera_.target = v3(package_.cameraTarget);
-  camera_.position = {camera_.target.x + 30 * std::cos(pitch) * std::sin(yaw),
-                      camera_.target.y + 30 * std::sin(pitch),
-                      camera_.target.z + 30 * std::cos(pitch) * std::cos(yaw)};
-  camera_.fovy =
-      package_.verticalSize * std::max(1.0f, 1.6f * GetScreenHeight() / GetScreenWidth());
+  auto view = gateView(package_, simulation.hero().position, GetScreenWidth(), GetScreenHeight());
+  camera_ = view.camera;
   auto hero = simulation.hero();
   auto enemy = simulation.enemy();
   BeginDrawing();
@@ -344,10 +341,12 @@ double Renderer::draw(const Simulation& simulation, bool debug, bool muted, bool
     if (!timerQuery_) glGenQueries(1, &timerQuery_);
     glBeginQuery(GL_TIME_ELAPSED, timerQuery_);
   }
-  if (lighting_) {
+  {
     Vector3 sun = Vector3Normalize(v3(lighting_->sunDirection));
-    Camera3D lightCamera{Vector3Add(camera_.target, Vector3Scale(sun, 40)),
-                         camera_.target,
+    // Anchor the sun's depth map to the gate so tracking never shifts its texels.
+    Vector3 gate = v3(package_.cameraTarget);
+    Camera3D lightCamera{Vector3Add(gate, Vector3Scale(sun, 40)),
+                         gate,
                          {0, 1, 0},
                          lighting_->shadowExtent,
                          CAMERA_ORTHOGRAPHIC};
@@ -378,19 +377,26 @@ double Renderer::draw(const Simulation& simulation, bool debug, bool muted, bool
                  1);
     rlActiveTextureSlot(0);
   }
-  ClearBackground({41, 49, 53, 255});
+  ClearBackground(ink);
+  int frameX = (GetScreenWidth() - view.width) / 2;
+  int frameY = (GetScreenHeight() - view.height) / 2;
+  BeginScissorMode(frameX, frameY, view.width, view.height);
   BeginMode3D(camera_);
   geometry(simulation, false);
-  ring(simulation.scene().exitPosition, .7f,
-       simulation.carryingPackage() ? gold : Color{109, 126, 117, 255});
-  if (!simulation.carryingPackage()) ring(simulation.scene().packagePosition, .5f, gold);
+  const auto& scene = simulation.scene();
+  if (simulation.carryingPackage())
+    ring(scene, scene.exitPosition, scene.exitRadius, gold);
+  else
+    ring(scene, scene.packagePosition, scene.packageRadius, gold);
   if (enemy.health > 0 && enemy.action == Action::AttackWindup) {
     float t = enemy.actionTime / actionDuration(enemy.action, false);
-    ring(enemy.position, .5f + .65f * t, gold);
-    DrawLine3D(
-        {enemy.position.x, .05f, enemy.position.z},
-        {enemy.position.x + enemy.facing.x * 1.3f, .05f, enemy.position.z + enemy.facing.z * 1.3f},
-        gold);
+    ring(scene, enemy.position, .5f + .65f * t, gold);
+    DrawLine3D(surface(scene, enemy.position, .12f),
+               surface(scene,
+                       {enemy.position.x + enemy.facing.x * 1.3f,
+                        enemy.position.z + enemy.facing.z * 1.3f},
+                       .12f),
+               gold);
   }
   actor(enemy, false, simulation.elapsed());
   actor(hero, true, simulation.elapsed());
@@ -401,42 +407,47 @@ double Renderer::draw(const Simulation& simulation, bool debug, bool muted, bool
     auto path = findPath(simulation.scene(), enemy.position, hero.position);
     Vec2 last = enemy.position;
     for (auto p : path) {
-      DrawLine3D({last.x, .1f, last.z}, {p.x, .1f, p.z}, YELLOW);
+      DrawLine3D(surface(scene, last, .12f), surface(scene, p, .12f), YELLOW);
       last = p;
     }
   }
   EndMode3D();
-  if (!simulation.carryingPackage())
-    label({simulation.scene().packagePosition.x, .8f, simulation.scene().packagePosition.z},
-          "PACKAGE", gold);
-  if (simulation.carryingPackage())
-    label({simulation.scene().exitPosition.x, .2f, simulation.scene().exitPosition.z},
-          "RETURN HERE", gold);
-  panel(22, 20, 306, 94);
-  DrawText("LAUDER", 38, 31, 24, paper);
-  DrawText("THE DOORWAY", 155, 39, 13, gold);
-  DrawRectangle(38, 68, 272, 10, {66, 70, 70, 255});
-  DrawRectangle(38, 68, int(272 * hero.health / 100), 10, blue);
-  DrawText(TextFormat("HEALTH %d", int(hero.health)), 38, 88, 13, paper);
-  DrawText(enemy.health <= 0 ? "PURSUER DEFEATED" : "PURSUER ACTIVE", 151, 88, 13,
+  EndScissorMode();
+  if (simulation.carryingPackage() && simulation.outcome() == Outcome::Playing)
+    label(surface(scene, scene.exitPosition, 1.1f), "RETURN HERE", gold);
+  int bottom = frameY + view.height - 20;
+  int right = frameX + view.width;
+  int textX = frameX + 38;
+  panel(frameX + 22, bottom - 72, 258, 72);
+  DrawText("THE BURIED GATE", textX, bottom - 61, 20, paper);
+  DrawRectangle(textX, bottom - 35, 226, 5, {66, 70, 70, 255});
+  DrawRectangle(textX, bottom - 35, int(226 * hero.health / 100), 5, blue);
+  DrawText(TextFormat("HEALTH %d", int(hero.health)), textX, bottom - 23, 13, paper);
+  DrawText(enemy.health <= 0 ? "SENTRY DEFEATED" : "SENTRY ACTIVE", textX + 94, bottom - 23, 13,
            enemy.health <= 0 ? gold : red);
-  std::string objective = simulation.carryingPackage() ? "Return to the yard with the package"
-                                                       : "Recover the package inside the room";
-  int width = MeasureText(objective.c_str(), 19);
-  panel(GetScreenWidth() - width - 52, 20, width + 30, 46);
-  DrawText(objective.c_str(), GetScreenWidth() - width - 37, 35, 19, paper);
-  panel(22, GetScreenHeight() - 67, GetScreenWidth() - 44, 45);
-  DrawText(
-      "WASD / arrows  Move     F  Attack     Q  Guard     Space  Dodge     Esc  Pause     R  Retry",
-      38, GetScreenHeight() - 51, 15, paper);
-  DrawText(debug ? "F1  Hide geometry" : "F1  Geometry", GetScreenWidth() - 164,
-           GetScreenHeight() - 51, 14, gold);
+  const char* objective = simulation.carryingPackage() ? "Return to the footprints"
+                                                       : "Recover the package inside the gate";
+  int width = MeasureText(objective, 17);
+  int left = (GetScreenWidth() - width) / 2;
+  panel(left - 15, frameY + 20, width + 30, 42);
+  DrawText(objective, left, frameY + 33, 17, paper);
+  if (!simulation.paused() && simulation.outcome() == Outcome::Playing) {
+    panel(right - 151, bottom - 30, 129, 30);
+    DrawText("ESC   Pause", right - 137, bottom - 22, 15, paper);
+  }
   if (debug)
     DrawText(TextFormat("%d FPS | %d meshes | M %s", GetFPS(), int(models_.size()),
                         muted ? "unmute" : "mute"),
-             24, 124, 15, paper);
+             frameX + 24, frameY + 124, 15, paper);
   if (simulation.paused() || simulation.outcome() != Outcome::Playing) {
     DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), {13, 19, 25, 185});
+    if (simulation.paused()) {
+      const char* controls =
+          "WASD / arrows  Move     F  Attack     Q  Guard     Space  Dodge     F1  Geometry     M  "
+          "Sound";
+      DrawText(controls, (GetScreenWidth() - MeasureText(controls, 16)) / 2,
+               GetScreenHeight() / 2 + 60, 16, paper);
+    }
     const char* title = simulation.paused()                    ? "PAUSED"
                         : simulation.outcome() == Outcome::Won ? "PACKAGE RECOVERED"
                                                                : "YOU FELL";

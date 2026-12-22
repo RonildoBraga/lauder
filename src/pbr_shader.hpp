@@ -30,6 +30,12 @@ uniform sampler2D texture4;
 uniform sampler2D environmentMap;
 uniform sampler2D shadowMap;
 uniform vec3 baseColor;
+uniform int surfaceType; // actor, flame, pickup, sand, approach, other stonework
+uniform int warm;
+uniform int lightCount;
+uniform vec4 lightPositions[12]; // w = cosine of outer angle
+uniform vec4 lightAxes[12]; // w = cosine of inner angle
+uniform vec3 lightEnergy[12];
 uniform vec4 materialValues; // roughness, metalness, normal scale, occlusion strength
 uniform vec4 hasMaps; // base color, normal, ORM, AO
 uniform vec3 eye;
@@ -96,12 +102,16 @@ void main() {
    t=normalize(t-n*dot(n,t));
    // glTF flips image V while retaining the authored +Y normal-map frame.
    b=-normalize(cross(n,t))*sign(dot(cross(n,t),b));
-   vec3 map=texture(texture2,uv).xyz*2.-1.; map.xy*=materialValues.z;
+   vec3 map=texture(texture2,uv).xyz*2.-1.; map.xy*=materialValues.z*(surfaceType==3 ? .32 : 1.);
    n=normalize(mat3(t,b,n)*normalize(map));
   }
  }
  vec3 albedo=baseColor*color.rgb;
- if(hasMaps.x>.5)albedo*=texture(texture0,uv).rgb;
+ if(hasMaps.x>.5) {
+   vec3 pigment=texture(texture0,uv).rgb;
+   if(surfaceType==3)albedo*=mix(vec3(.86,.71,.61),pigment,.25);
+   else albedo*=mix(vec3(.20,.123,.11),pigment,.42);
+ }
  vec2 rm=hasMaps.z>.5?texture(texture3,uv).gb:vec2(1);
  float roughness=clamp(materialValues.x*rm.x,.045,1.);
  float metallic=clamp(materialValues.y*rm.y,0.,1.);
@@ -119,7 +129,26 @@ void main() {
  vec2 ab=vec2(-1.04,1.04)*a004+r.zw;
  vec3 fr=f0+(max(vec3(1.-roughness),f0)-f0)*pow(1.-nv,5.);
  vec3 indirect=((1.-fr)*(1.-metallic)*albedo*irradiance(n)+reflection(reflect(-v,n),roughness)*(f0*ab.x+ab.y))*environmentStrength*ao;
- vec3 hdr=max(vec3(0),(direct+indirect)*exp2(exposure));
+ // The two hearths and the cool light inside the passage also light moving actors.
+ vec3 fill=vec3(0.);
+ for(int i=0;i<lightCount;i++) {
+   vec3 delta=lightPositions[i].xyz-worldPosition;
+   float d2=dot(delta,delta);
+   vec3 dir=delta*inversesqrt(max(.0001,d2));
+   float outer=lightPositions[i].w;
+   float cone=outer<0. ? 1. : smoothstep(outer,lightAxes[i].w,dot(-dir,lightAxes[i].xyz));
+   float falloff=(outer<0. ? .91 : 1.4)/(1.+d2);
+   fill+=max(0.,dot(dir,n))*cone*lightEnergy[i]*falloff;
+ }
+ if(warm==1) {
+   if(surfaceType==5||surfaceType==2) direct=vec3(0.);
+   if(surfaceType==3)direct*=vec3(1.5,1.48,1.85);
+   indirect*=vec3(.94,.86,1.25);
+   fill*=vec3(1.,.93,1.19);
+ }
+ vec3 hdr=max(vec3(0),(direct+indirect+albedo*fill/PI)*exp2(exposure));
+ if(surfaceType==1)hdr=vec3(30.,albedo.g*9.,albedo.g*2.1);
+ if(surfaceType==2)hdr+=albedo*.72;
  // Reinhard display mapping; Blender view transforms are intentionally not reproduced.
  finalColor=vec4(srgb(hdr/(vec3(1)+hdr)),1);
 })GLSL";

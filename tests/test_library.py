@@ -52,6 +52,25 @@ class LibraryTests(unittest.TestCase):
                 width, height = entry["resolution"]
                 self.assertEqual(width, height * 2)
 
+    def test_runtime_maps_match_approved_sources_and_recorded_pngs(self):
+        sources = {entry["path"]: entry for asset in self.catalog["assets"] for entry in asset["files"]
+                   if entry["role"] in {"base_color", "normal", "roughness", "metallic", "arm"}}
+        directory = ROOT / "blender/library/runtime-textures"
+        records = json.loads((directory / "provenance.json").read_text())["assets"]
+        self.assertCountEqual((record["source"] for record in records), sources.keys())
+        for record in records:
+            with self.subTest(path=record["path"]):
+                source = sources[record["source"]]
+                self.assertEqual(record["source_sha256"], source["sha256"])
+                self.assertEqual(record["source_resolution"], source["resolution"])
+                self.assertEqual(record["color_space"], source["color_space"])
+                path = INTAKE.safe_path(ROOT, record["path"])
+                self.assertEqual(path, directory / (Path(record["source"]).stem + "_runtime.png"))
+                self.assertEqual(INTAKE.digest(path), record["sha256"])
+                self.assertLessEqual(max(record["resolution"]), 1024)
+                self.assertEqual(record["bit_depth"], 8)
+                self.assertEqual(INTAKE.image_info(path), {"resolution": record["resolution"], "bit_depth": 8})
+
     def test_catalog_rejects_missing_licence_and_unpinned_maps(self):
         altered = copy.deepcopy(self.catalog)
         altered["assets"][0]["license"] = "unknown"
